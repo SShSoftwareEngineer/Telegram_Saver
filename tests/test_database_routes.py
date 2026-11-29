@@ -5,6 +5,7 @@ the rollback). The Telegram handler is a fake object, the database is real (a te
 откатом). Обработчик Telegram - заглушка, база данных - настоящая (временный файл SQLite).
 """
 
+import json
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -171,7 +172,7 @@ def test_export_selected_messages(client: TestClient, db_handler: DatabaseHandle
     media_file.parent.mkdir(parents=True)
     media_file.write_bytes(b'image')
 
-    response = client.post('/db_export_selected_message_to_html', data=checkbox(first, second))
+    response = client.post('/db_export_selected_messages', data=checkbox(first, second))
 
     assert response.status_code == 200
     assert response.ui() == {f'{GlobalConst.select_in_database} {first}': False,
@@ -193,16 +194,98 @@ def test_export_creates_export_folder_without_files(client: TestClient, db_handl
     add_dialog(session, 1, 'First chat')
     grouped_id = add_group(session, 1, 1, 'Only text')
     assert not (work_dir / ProjectDirs.export_dir).exists()
-    response = client.post('/db_export_selected_message_to_html', data=checkbox(grouped_id))
+    response = client.post('/db_export_selected_messages', data=checkbox(grouped_id))
     assert response.status_code == 200
     assert len(list((work_dir / ProjectDirs.export_dir).glob('* - 1 messages.html'))) == 1
 
 
 def test_export_nothing_selected(client: TestClient, work_dir: Path):
     """Without marked messages: an empty JSON and no files"""
-    response = client.post('/db_export_selected_message_to_html')
+    response = client.post('/db_export_selected_messages')
     assert response.status_code == 200
     assert response.ui() == {}
+    assert not (work_dir / ProjectDirs.export_dir).exists()
+
+
+def test_export_writes_json_next_to_html(client: TestClient, db_handler: DatabaseHandler, work_dir: Path):
+    """The JSON file has the name of the HTML file: ISO 8601 dates with the time zone, the source chat, the text, the
+    tags and the files (a missing file is marked `copied: false`, the HTML file of the message is left out)"""
+    session = db_handler.session
+    add_dialog(session, 1, 'First chat')
+    grouped_id = add_group(session, 1, 1, 'Привет', tags=('travel',), file_names=('photo1.jpg', 'missing.jpg'))
+    group = session.get(DbMessageGroup, grouped_id)
+    group.source_chat_id, group.source_chat_title = -100, 'Source chat'
+    group.files.append(DbFile(file_path='chat/1.html', message_id=0, size=5,
+                              file_type_id=MessageFileTypes.CONTENT.type_id))
+    session.commit()
+    media_file = work_dir / ProjectDirs.media_dir / 'chat' / 'photo1.jpg'
+    media_file.parent.mkdir(parents=True)
+    media_file.write_bytes(b'image')
+
+    assert client.post('/db_export_selected_messages', data=checkbox(grouped_id)).status_code == 200
+
+    export_dir = work_dir / ProjectDirs.export_dir
+    json_path = next(export_dir.glob('* - 1 messages.json'))
+    assert json_path.with_suffix('.html').exists()
+    text = json_path.read_text(encoding='utf-8')
+    assert 'Привет' in text  # not escaped as \uXXXX
+    data = json.loads(text)
+    assert data['total_messages'] == 1
+    assert datetime.fromisoformat(data['exported_at']).tzinfo is not None
+    message = data['messages'][0]
+    assert datetime.fromisoformat(message['date']).tzinfo is not None
+    assert message['date'] == group.date.astimezone().isoformat(timespec='seconds')
+    assert (message['message_group_id'], message['dialog_id'], message['dialog_title']) == (grouped_id, 1, 'First chat')
+    assert (message['source_chat_id'], message['source_chat_title']) == (-100, 'Source chat')
+    assert (message['sender_id'], message['text'], message['html'], message['tags']) == (7, 'Привет', 'Привет',
+                                                                                          ['travel'])
+    files = {Path(file['file_path']).name: file for file in message['files']}
+    assert set(files) == {'photo1.jpg', 'missing.jpg'}
+    assert files['photo1.jpg']['copied'] is True and files['photo1.jpg']['size'] == 10
+    assert (export_dir / files['photo1.jpg']['file_path']).read_bytes() == b'image'
+    assert files['missing.jpg']['copied'] is False and files['missing.jpg']['file_path'] == 'chat/missing.jpg'
+
+
+def test_export_json_without_source_has_nulls(client: TestClient, db_handler: DatabaseHandler, work_dir: Path):
+    """A message that is not from "Saved Messages" has no source chat: `null`"""
+    add_dialog(db_handler.session, 1, 'First chat')
+    grouped_id = add_group(db_handler.session, 1, 1, 'Text')
+    client.post('/db_export_selected_messages', data=checkbox(grouped_id))
+    message = json.loads(next((work_dir / ProjectDirs.export_dir).glob('*.json')).read_text(encoding='utf-8'))['messages'][0]
+    assert message['source_chat_id'] is None and message['source_chat_title'] is None and message['files'] == []
+
+
+def test_export_and_delete(client: TestClient, db_handler: DatabaseHandler, work_dir: Path,
+                           two_groups: tuple[str, str]):
+    """Export & Delete: the files are written first, then the group leaves the database (the other one stays)"""
+    first, second = two_groups
+    response = client.post('/db_export_and_delete_selected_messages', data=checkbox(first))
+    assert response.status_code == 200
+    export_dir = work_dir / ProjectDirs.export_dir
+    assert len(list(export_dir.glob('* - 1 messages.html'))) == 1 and len(list(export_dir.glob('*.json'))) == 1
+    assert 'db_messages' in response.json()['html']
+    remaining = db_handler.session.execute(select(DbMessageGroup.grouped_id)).scalars().all()
+    assert remaining == [second]
+
+
+def test_export_and_delete_keeps_messages_when_the_export_fails(
+        client: TestClient, db_handler: DatabaseHandler, two_groups: tuple[str, str], monkeypatch):
+    """An error while exporting: nothing is deleted from the database"""
+    first, _ = two_groups
+
+    def broken(*_args, **_kwargs):
+        raise OSError('disk is full')
+
+    monkeypatch.setattr(database_routes, 'render_fragment', broken)
+    with pytest.raises(OSError):
+        client.post('/db_export_and_delete_selected_messages', data=checkbox(first))
+    assert db_handler.session.get(DbMessageGroup, first) is not None
+
+
+def test_export_and_delete_nothing_selected(client: TestClient, work_dir: Path):
+    """Without marked messages: nothing is exported, nothing is deleted"""
+    response = client.post('/db_export_and_delete_selected_messages')
+    assert response.status_code == 200 and response.ui() == {}
     assert not (work_dir / ProjectDirs.export_dir).exists()
 
 

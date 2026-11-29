@@ -555,27 +555,6 @@ function updateCheckboxCounter(checkboxSelector, modifyElementId) {
     updateCheckedDependentButtons();
 }
 
-// Function to delete selected messages with confirmation / Функция удаления выделенных сообщений с подтверждением
-/**
- * @param {Object} config
- * @param {Array} [config.checkbox_list]
- * @param {string} url
- */
-function deleteSelectedButton(config, url) {
-    // Count selected elements via config selector / Подсчитываем выделенные элементы через config селектор
-    let totalSelected = 0;
-    (config.checkbox_list || []).forEach(field => {
-        const selected = document.querySelectorAll(`${field.selector}:checked`);
-        totalSelected += selected.length;
-    });
-    if (totalSelected > 0) {
-        if (confirm(`Are you sure you want to delete ${totalSelected} messages and their files from disk?\nThis action cannot be undone!`)) {
-            pressFormButton(config, url);
-        }
-    }
-}
-
-
 // The button "Do it" of the Telegram action bar does what the radio buttons say: save the checked messages, delete them
 // from Telegram, or both (the saving goes first, a failure leaves them in Telegram). The deleting actions ask for the
 // confirmation that counts the messages and warns about the ones that are not saved in the database (they are lost for
@@ -616,6 +595,46 @@ function doTgAction(config) {
         pressFormButton(config, saveFirst ? '/tg_save_and_delete_selected_messages' : '/tg_delete_selected_messages', true);
     }
 }
+
+// The button "Do it" of the database action bar does what the radio buttons say: export the checked messages (HTML and
+// JSON files), delete them from the database, or both (the deletion goes only after a successful export). The deleting
+// actions ask for the confirmation that counts the messages. The choice returns to "Export" after each press, whatever
+// the answer: a safeguard against a repeated deletion
+// Кнопка «Do it» панели действий базы данных делает то, что выбрано радиокнопками: экспортировать отмеченные сообщения
+// (файлы HTML и JSON), удалить их из базы данных или и то и другое (удаление идет только после успешного экспорта).
+// Удаляющие действия просят подтверждение с подсчетом сообщений. После каждого нажатия выбор возвращается на «Export»,
+// каким бы ни был ответ: защита от повторного удаления
+/**
+ * @param {Object} config
+ */
+function doDbAction(config) {
+    const modeInput = document.querySelector('input[name="db_action_mode"]:checked');
+    const mode = modeInput ? modeInput.value : 'export';
+    const exportRadio = document.getElementById('db_action_mode_export');
+    if (exportRadio) exportRadio.checked = true;
+    if (mode === 'export') {
+        pressFormButton(config, '/db_export_selected_messages');
+        return;
+    }
+    const total = document.querySelectorAll('.db-message-checkbox:checked').length;
+    if (total === 0) return;
+    const exportFirst = mode === 'export_delete';
+    const text = exportFirst
+        ? `Export ${total} message(s) to HTML and JSON files and then delete them and their files from the database and the disk?
+This action cannot be undone!`
+        : `Are you sure you want to delete ${total} message(s) and their files from the database and the disk?
+This action cannot be undone!`;
+    if (confirm(text)) {
+        pressFormButton(config, exportFirst ? '/db_export_and_delete_selected_messages' : '/db_delete_selected_from_database');
+    }
+}
+
+// The browser may restore the chosen radio button after a reload: the safe action is chosen again
+// Браузер может восстановить выбранную радиокнопку после перезагрузки: снова выбирается безопасное действие
+window.addEventListener('pageshow', () => {
+    const exportRadio = document.getElementById('db_action_mode_export');
+    if (exportRadio) exportRadio.checked = true;
+});
 
 // The deleting actions are available only while "Saved Messages" is open (the list of messages carries the marker
 // `data-favorites`); otherwise the choice is "Save"

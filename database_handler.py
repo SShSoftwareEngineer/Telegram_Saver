@@ -169,15 +169,21 @@ class DbMessageGroup(Base):  # pylint: disable=too-few-public-methods
 
     def get_export_data(self) -> dict:
         """
-        Returns message group data as a dictionary for export to HTML or JSON
-        Возвращает данные группы сообщений в виде словаря для экспорта в HTML или JSON
+        Returns message group data as a dictionary for export to HTML or JSON (`date` is for reading, `date_iso` is
+        ISO 8601 with the time zone for programs)
+        Возвращает данные группы сообщений в виде словаря для экспорта в HTML или JSON (`date` - для чтения, `date_iso` -
+        ISO 8601 с часовым поясом - для программ)
         """
 
         export_data = {'dialog_id': self.dialog_id,
                        'dialog_title': self.dialog.title if self.dialog else '',
+                       'source_chat_id': self.source_chat_id,
+                       'source_chat_title': self.source_chat_title,
                        'message_group_id': self.grouped_id,
                        'date': to_local(self.date).strftime(GlobalConst.message_datetime_format) if self.date else '',
+                       'date_iso': to_local(self.date).isoformat(timespec='seconds') if self.date else None,
                        'html': self.html if self.html else '',
+                       'text': self.plain_text if self.plain_text else '',
                        'sender_id': self.sender_id,
                        'files': [{'file_path': db_file.file_path,
                                   'alt_text': db_file.file_type.alt_text,
