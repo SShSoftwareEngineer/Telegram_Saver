@@ -1,0 +1,33 @@
+# CI: runs the tests (pytest). DISABLED for now: it starts only by hand (Actions -> Tests -> Run workflow), because the
+# code still has warnings and failures. To enable it on every push and pull request, uncomment `push` and `pull_request`.
+# CI: запускает тесты (pytest). ПОКА ОТКЛЮЧЕН: стартует только вручную (Actions -> Tests -> Run workflow), потому что в
+# коде еще есть предупреждения и ошибки. Чтобы включить на каждый push и pull request, раскомментируйте `push` и
+# `pull_request`.
+name: Tests
+
+on:
+  workflow_dispatch:
+  # push:
+  #   branches: [master]
+  # pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Install Poetry and dependencies
+        run: |
+          python -m pip install poetry
+          poetry install --no-root
+      - name: Run pytest
+        run: poetry run pytest -q
+      # Static checks: DISABLED until the warnings are fixed. Uncomment to enable (settings are in pyproject.toml).
+      # Статические проверки: ОТКЛЮЧЕНЫ, пока не исправлены замечания. Раскомментируйте, чтобы включить.
+      # - name: Run mypy
+      #   run: poetry run mypy .
+      # - name: Run pylint
+      #   run: poetry run pylint $(git ls-files '*.py')

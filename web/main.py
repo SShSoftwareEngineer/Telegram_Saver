@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from config import GlobalConst, ProjectDirs, ensure_profile_selected
 from telegram_handler import get_tg_handler
 from database_handler import get_db_handler
+from db_backup import backup_if_stale
 from utils import clean_cache, status_messages
 from web.deps import BASE_DIR
 from web.errors import register_error_handlers
@@ -37,6 +38,11 @@ async def lifespan(_app: FastAPI):
     tg_handler = await to_thread.run_sync(get_tg_handler)
     try:
         await to_thread.run_sync(get_db_handler)
+        # A copy of the database if the newest one is old (after the migrations, so the schema is up to date)
+        # Копия базы, если самая новая устарела (после миграций, чтобы схема была актуальной)
+        await to_thread.run_sync(
+            backup_if_stale, Path(ProjectDirs.data_base_file), Path(ProjectDirs.data_base_dir) / 'backup',
+            GlobalConst.db_backup_max_age_days, GlobalConst.db_backup_keep)
         # The handlers load the chat lists in their constructors (outside any request, so the request middleware does
         # not see it): mark that startup operation as finished, otherwise the spinner would stay
         # Обработчики загружают списки чатов в конструкторах (вне запроса, поэтому middleware запросов этого не видит):

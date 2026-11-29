@@ -137,6 +137,7 @@ class GlobalConst:
     status_list_max_items = 20  # Maximum number of list items (e.g. file names) shown in the status bar report
     maintenance_max_downloads = 100  # Maximum number of missing files that maintenance downloads in one run
     db_backup_keep = 10  # Number of the latest database backups that maintenance keeps (older ones are deleted)
+    db_backup_max_age_days = 14  # If the newest database backup is older, a copy is made at the start (0 = every start)
     cache_max_age_days = 30  # Previews and videos in the cache older than this are deleted at the start
     avatar_parallel_downloads = 5  # Number of chat avatars downloaded from Telegram at the same time
     cache_avatars_dir = '_avatars'  # Subdirectory of the cache with the chat avatars (the cleaning does not touch it)
