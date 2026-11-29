@@ -275,9 +275,9 @@ button[data-needs-checked]:disabled {
 .db-action-bar-grid {
     display: grid;
     grid-template-areas:
-        "select deselect deselect invertsel"
-        "export export delete delete";
-    grid-template-columns: 2fr 1fr 1fr 2fr;
+        "select select select select deselect deselect deselect deselect invertsel invertsel invertsel invertsel"
+        "mode mode mode mode mode mode mode mode mode mode doit doit";
+    grid-template-columns: repeat(12, minmax(0, 1fr));
     min-height: 0;
     height: 100%;
     gap: 5px;
@@ -287,8 +287,9 @@ button[data-needs-checked]:disabled {
 .db-select { grid-area: select }
 .db-deselect { grid-area: deselect }
 .db-invert { grid-area: invertsel }
-.db-export { grid-area: export }
-.db-delete { grid-area: delete }
+.db-action-mode { grid-area: mode; align-self: center; column-gap: 8px; }
+.db-do-it { grid-area: doit }
+.db-do-it .action-bar-button { margin: 2px 0; padding: 1px 4px; }
 /* @formatter:on */
 
 
@@ -446,6 +447,12 @@ button[data-needs-checked]:disabled {
     flex-wrap: wrap;
     align-items: center;
     column-gap: 12px;
+}
+
+/* Plain text after the radio buttons of a row, like the labels: what the action is applied to
+   Простой текст после радиокнопок в строке, как у меток: к чему применяется действие */
+.radio-row-suffix {
+    white-space: nowrap;
 }
 
 /* Radio buttons under a field with a clear button: two columns across the width of the field itself (the clear

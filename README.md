@@ -13,7 +13,7 @@ and messages, and saves the ones you choose to an SQLite database and to a local
 - **Search and filters**: by chat, date, text and tags (any or all of the tags), both in Telegram and in the archive
 - **Tags**: add, remove and rename tags for the checked messages, rename a tag in all messages, sort the tag list,
   pick several tags at once for the tag filter
-- **Export**: selected messages to a standalone HTML page with copied media files
+- **Export**: selected messages to a standalone HTML page and a JSON file with copied media files
 - **Maintenance**: report of media files without database records, recreation of lost message HTML files, re-download
   of missing files (up to 100 per run), database backup
 - **Database abstraction**: SQLAlchemy ORM with SQLite (the schema is designed to be portable to PostgreSQL); the schema
@@ -166,7 +166,7 @@ The detailed plan (in Russian, with the order of work) is in [`ROADMAP.md`](ROAD
 - [ ] Frontend optimization (an explicit contract between the routes and the page)
 - [ ] Alembic migrations (`BigInteger` ID columns), source chats of "Saved Messages" (list of chats and a filter),
   deleting messages from "Saved Messages" in Telegram itself
-- [ ] Export to JSON/CSV/PDF
+- [x] Export to HTML and JSON; Export / Delete / Export & Delete actions of the database tab
 - [ ] Scheduled backups, Docker
 - [ ] Fully asynchronous `TelegramHandler` and async SQLAlchemy sessions instead of the global lock
 - [ ] Optional: pagination of the archive list, PostgreSQL, multi-user mode (state per session instead of global)

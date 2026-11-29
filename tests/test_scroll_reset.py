@@ -15,13 +15,12 @@ from fastapi.testclient import TestClient
 
 SCRIPT = Path(__file__).resolve().parent.parent / 'static' / 'js' / 'my_scripts.js'
 FILTER_ROUTES = ('/tg_dialog_apply_filters', '/tg_message_apply_filters', '/db_message_apply_filters')
-SAME_LIST_ROUTES = ('/db_export_selected_message_to_html',
-                    '/db_delete_selected_from_database', '/db_tag_add', '/db_tag_remove', '/db_tag_update')
+SAME_LIST_ROUTES = ('/db_tag_add', '/db_tag_remove', '/db_tag_update')
 
 
 def press_calls(page: str, route: str) -> list[str]:
-    """The `pressFormButton`/`deleteSelectedButton` calls of the page that use the route / Вызовы кнопок с маршрутом"""
-    return re.findall(rf"(?:pressFormButton|deleteSelectedButton)\([^\n]*?'{route}'(?:, true)?\)", html.unescape(page))
+    """The `pressFormButton` calls of the page that use the route / Вызовы кнопок с маршрутом"""
+    return re.findall(rf"(?:pressFormButton)\([^\n]*?'{route}'(?:, true)?\)", html.unescape(page))
 
 
 def test_filter_buttons_reset_the_scroll(client: TestClient):
@@ -34,7 +33,7 @@ def test_filter_buttons_reset_the_scroll(client: TestClient):
 
 
 def test_buttons_that_change_the_same_list_keep_the_scroll(client: TestClient):
-    """Save, export, delete and the tag buttons do not reset the scroll"""
+    """The tag buttons do not reset the scroll"""
     page = client.get('/').text
     for route in SAME_LIST_ROUTES:
         calls = press_calls(page, route)
@@ -47,6 +46,13 @@ def test_do_it_button_keeps_the_scroll_on_saving_and_resets_it_after_deleting():
     script = SCRIPT.read_text(encoding='utf-8')
     assert "pressFormButton(config, '/tg_save_selected_message_to_db');" in script
     assert "'/tg_save_and_delete_selected_messages' : '/tg_delete_selected_messages', true)" in script
+
+
+def test_db_do_it_button_keeps_the_scroll():
+    """`doDbAction`: export, deletion and both redraw the same list, so no scroll reset flag is passed"""
+    script = SCRIPT.read_text(encoding='utf-8')
+    assert "pressFormButton(config, '/db_export_selected_messages');" in script
+    assert "'/db_export_and_delete_selected_messages' : '/db_delete_selected_from_database');" in script
 
 
 def test_script_passes_the_scroll_flag_on():

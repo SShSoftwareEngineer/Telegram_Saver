@@ -35,25 +35,33 @@ Variables:
         </button>
     </div>
 
-    <div class="db-export action-bar-button-area">
-        {# Export selected messages to HTML / Экспорт выделенных сообщений в HTML #}
-        {# Disabled until a message is checked (see `updateCheckedDependentButtons`) / Неактивна, пока нет отмеченных #}
-        <button class="action-bar-button"
-                disabled data-needs-checked=".db-message-checkbox"
-                title="Exports the checked messages to an HTML file"
-                onclick="pressFormButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/db_export_selected_message_to_html')">
-            Export selection to HTML
-        </button>
+    <div class="db-action-mode radio-row">
+        {# What the button "Do it" does with the checked messages; it returns to "Export" after each press (a safeguard
+           against a repeated deletion) / Что кнопка «Do it» делает с отмеченными сообщениями; после каждого нажатия
+           возвращается «Export» (защита от повторного удаления) #}
+        <span class="radio-option">
+            <input type="radio" id="db_action_mode_export" name="db_action_mode" value="export" checked>
+            <label for="db_action_mode_export" title="Export the checked messages to HTML and JSON files">Export</label>
+        </span>
+        <span class="radio-option">
+            <input type="radio" id="db_action_mode_delete" name="db_action_mode" value="delete">
+            <label for="db_action_mode_delete" title="Delete the checked messages and their files from the database and the disk">Delete</label>
+        </span>
+        <span class="radio-option">
+            <input type="radio" id="db_action_mode_export_delete" name="db_action_mode" value="export_delete">
+            <label for="db_action_mode_export_delete" title="Export the checked messages to HTML and JSON files, then delete them from the database">Export &amp; Delete</label>
+        </span>
+        {# Plain text after the radio buttons: what the action is applied to / Простой текст после радиокнопок: к чему применяется действие #}
+        <span class="radio-row-suffix">(selected)</span>
     </div>
 
-    <div class="db-delete action-bar-button-area">
-        {# Delete selected messages from the database / Удалить выделенные сообщения из базы данных #}
+    <div class="db-do-it action-bar-button-area">
         {# Disabled until a message is checked (see `updateCheckedDependentButtons`) / Неактивна, пока нет отмеченных #}
         <button class="action-bar-button"
                 disabled data-needs-checked=".db-message-checkbox"
-                title="Deletes the checked messages and their files from the database and the disk"
-                onclick="deleteSelectedButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/db_delete_selected_from_database')">
-            Delete selection from the database
+                title="Does the chosen action with the checked messages"
+                onclick="doDbAction({{ form_ctrl_cfg.get_form_cfg(form_cfg) }})">
+            Do it
         </button>
     </div>
 

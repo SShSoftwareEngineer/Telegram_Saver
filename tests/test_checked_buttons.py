@@ -41,10 +41,10 @@ def test_save_button_of_telegram_waits_for_telegram_checkboxes(client: TestClien
 
 
 def test_database_buttons_wait_for_database_checkboxes(client: TestClient):
-    """Export, delete and the three tag buttons that act on the checked messages wait for the database checkboxes"""
+    """The button "Do it" (export / delete / both, see `doDbAction`) and the three tag buttons that act on the checked
+    messages wait for the database checkboxes"""
     page = client.get('/').text
-    routes = ['/db_export_selected_message_to_html', '/db_delete_selected_from_database', '/db_tag_add',
-              '/db_tag_remove', '/db_tag_update\'']
+    routes = ['doDbAction(', '/db_tag_add', '/db_tag_remove', '/db_tag_update\'']
     for route in routes:
         found = [tag for tag in marked(page) if route in tag]
         assert len(found) == 1, route
