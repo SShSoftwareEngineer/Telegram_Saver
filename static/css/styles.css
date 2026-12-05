@@ -49,6 +49,9 @@ button, .header, .group-label {
     --app-min-width: 1100px; /* Below it the window scrolls / Меньше этого окно прокручивается */
     --app-min-height: 600px;
     --filters-col-min: 215px; /* The filter column is never narrower: label + date field fit / Колонка фильтров не уже: метка и поле даты помещаются */
+    --chat-min: 200px; /* The chat list is never narrower / Список чатов не уже */
+    --msg-min: 250px; /* The message list is never narrower (the splitter stops here) / Список сообщений не уже (разделитель упирается) */
+    --det-min: 300px; /* The message details are never narrower / Детали сообщения не уже */
 }
 
 /* ===== LAYOUT ===== */
@@ -164,7 +167,7 @@ button, .header, .group-label {
         "filters chats action_bar details"
         "filters chats messages details"
         "save_to_db chats messages details";
-    grid-template-columns: minmax(var(--filters-col-min), 15fr) minmax(0, 25fr) minmax(0, 30fr) minmax(0, 30fr);
+    grid-template-columns: minmax(var(--filters-col-min), 15fr) minmax(var(--chat-min), var(--split-chat-fr, 25fr)) minmax(var(--msg-min), var(--split-msg-fr, 30fr)) minmax(var(--det-min), var(--split-det-fr, 30fr));
     grid-template-rows: auto auto auto minmax(0, 1fr);
     min-height: 0;
     height: 100%;
@@ -226,7 +229,7 @@ button, .header, .group-label {
         "filters_h messages_h details_h tags_h"
         "filters action_bar details tags"
         "filters messages details tags";
-    grid-template-columns: minmax(var(--filters-col-min), 15fr) minmax(0, 30fr) minmax(0, 40fr) minmax(0, 15fr);
+    grid-template-columns: minmax(var(--filters-col-min), 15fr) minmax(var(--msg-min), var(--split-msg-fr, 30fr)) minmax(var(--det-min), var(--split-det-fr, 40fr)) minmax(0, 15fr);
     grid-template-rows: auto auto minmax(0, 1fr);
     min-height: 0;
     height: 100%;
@@ -260,6 +263,45 @@ button, .header, .group-label {
 
 .db-container-tab_2.favorites-only:has(.db-source select) .db-source {
     display: block;
+}
+
+
+/* A splitter between two columns: a thin strip in the gap at the left edge of the right cell (the script `initSplitters`
+   changes the columns `--split-chat-fr` / `--split-msg-fr` / `--split-det-fr` of the grid)
+   Разделитель между двумя колонками: тонкая полоса в зазоре у левого края правой ячейки (скрипт `initSplitters` меняет
+   колонки `--split-chat-fr` / `--split-msg-fr` / `--split-det-fr` сетки) */
+.tg-messages, .tg-details, .db-details {
+    position: relative;
+}
+
+.col-splitter {
+    position: absolute;
+    left: -5px;
+    top: 0;
+    bottom: 0;
+    width: 5px;
+    z-index: 2;
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+}
+
+/* A wider area to grab, only to the right (to the left is the scroll bar of the message list)
+   Область захвата шире, только вправо (слева полоса прокрутки списка сообщений) */
+.col-splitter::before {
+    content: '';
+    position: absolute;
+    inset: 0 -4px 0 0;
+}
+
+.col-splitter:hover, .col-splitter:focus-visible, .col-splitter.is-dragging {
+    background-color: #90a4ae;
+}
+
+/* The text is not selected and the cursor does not flicker while dragging / При перетаскивании текст не выделяется */
+body.is-resizing {
+    cursor: col-resize;
+    user-select: none;
 }
 
 
@@ -531,7 +573,7 @@ button[data-needs-checked]:disabled {
 /* CSS Grid markup for date pickers from and to / CSS Grid разметки для кнопок выбора дат от и до */
 .date-from-to-buttons-grid {
     display: grid;
-    grid-template-columns: auto minmax(0, 8.5rem); /* the year must fit before the calendar icon; narrower only in a very narrow column */
+    grid-template-columns: auto minmax(0, 8rem); /* the year must fit before the calendar icon; narrower only in a very narrow column */
     align-items: center;
     gap: 5px;
 }
