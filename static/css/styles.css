@@ -11,10 +11,32 @@ html, body {
 
 /* ====== BASE ELEMENTS ======= */
 /* ===== БАЗОВЫЕ ЭЛЕМЕНТЫ ===== */
+/* No margins: they were added to `100vh` of the container and pushed the status bar below the window. The page itself
+   never scrolls; the body scrolls only when the window is smaller than the minimum size of the application
+   Без полей: они прибавлялись к `100vh` контейнера и выталкивали строку статуса за окно. Сама страница не
+   прокручивается; тело прокручивается, только если окно меньше минимального размера приложения */
 html, body {
-    margin: 1px;
+    margin: 0;
     padding: 0;
+}
+
+html {
     overflow: hidden;
+}
+
+body {
+    overflow: auto;
+}
+
+/* Buttons and captions of fields are one line, a long caption is cut with "..." (the text of messages still wraps)
+   Кнопки и подписи полей в одну строку, длинная подпись обрезается многоточием (текст сообщений по-прежнему переносится) */
+button, label, .header, .group-label {
+    white-space: nowrap;
+}
+
+button, .header, .group-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* ===== VARIABLES ====== */
@@ -24,6 +46,8 @@ html, body {
     --status-bar-height: 30px; /* Status bar height / Высота строки статуса */
     --status-bar-padding: 5px; /* Padding above status bar / Отступ сверху строки статуса */
     --status-height: calc(var(--status-bar-height) + var(--status-bar-padding)); /* Total status bar height / Общая высота строки статуса */
+    --app-min-width: 1100px; /* Below it the window scrolls / Меньше этого окно прокручивается */
+    --app-min-height: 600px;
 }
 
 /* ===== LAYOUT ===== */
@@ -32,8 +56,16 @@ html, body {
 /* Main container / Основной контейнер */
 .main-container {
     display: grid;
-    grid-template-rows: var(--tab-height) 1fr var(--status-height); /* var(--status-height); */
-    height: 100vh;
+    /* minmax(0, 1fr): the content row never grows over the window, the lists scroll inside / строка содержимого
+       не вырастает за окно, списки прокручиваются внутри */
+    /* The status bar row is `auto`: the bar (margin, padding, border, the select) takes as much as it needs, so it can't
+       overflow a fixed row and add a few pixels of page scroll / Строка статуса `auto`: строка занимает ровно
+       сколько нужно (поле, отступ, рамка, select), поэтому не вылезает из фиксированной строки и не добавляет
+       несколько пикселей прокрутки страницы */
+    grid-template-rows: var(--tab-height) minmax(0, 1fr) auto;
+    height: 100%;
+    min-width: var(--app-min-width);
+    min-height: var(--app-min-height);
 }
 
 
@@ -132,7 +164,7 @@ html, body {
         "filters chats messages details"
         "save_to_db chats messages details";
     grid-template-columns: minmax(0, 15fr) minmax(0, 25fr) minmax(0, 30fr) minmax(0, 30fr);
-    grid-template-rows: auto auto auto 1fr;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
     min-height: 0;
     height: 100%;
     gap: 5px;
@@ -163,7 +195,7 @@ html, body {
         "filters chats source details"
         "filters chats messages details"
         "save_to_db chats messages details";
-    grid-template-rows: auto auto auto auto 1fr;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
 }
 
 .tg-container-tab_1:has(.tg-source select) .tg-source {

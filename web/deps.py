@@ -25,8 +25,8 @@ from utils import avatar_color, avatar_initials, find_avatar, format_file_size, 
 # Корень проекта: шаблоны и статические файлы ищем относительно него, а не текущей директории
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Temporary solution: one lock for the database and the global state (see ROADMAP.md, F21)
-# Временное решение: один замок на базу данных и глобальное состояние (см. ROADMAP.md, F21)
+# Temporary solution: one lock for the database and the global state (see ROADMAP.md, F22)
+# Временное решение: один замок на базу данных и глобальное состояние (см. ROADMAP.md, F22)
 state_lock = Lock()
 
 
