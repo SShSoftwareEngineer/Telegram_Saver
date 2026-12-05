@@ -13,7 +13,7 @@ Variables:
 {# The list takes all the free height of the column (`fill`), `size` is only a fallback / Список занимает всю свободную
    высоту колонки (`fill`), `size` - только запасное значение #}
 <div class="field-with-clear fill no-margin-top">
-    <label for="{{ form_cfg.dialog_select }}" class="group-label">Filter by chat names</label>
+    <label for="{{ form_cfg.dialog_select }}" class="group-label">By chat names</label>
     <select class="select-element"
             id="{{ form_cfg.dialog_select }}"
             name="{{ form_cfg.dialog_select }}"
@@ -63,17 +63,17 @@ Variables:
 
 
 {# Filter database messages by date / Фильтр сообщений базы данных по дате #}
-<p class="group-label">Filter by message date</p>
+<p class="group-label">By message date</p>
 <div class="date-from-to-buttons-grid">
 {#    Filtering by date from / Фильтр по дате начала периода #}
-    <label for="{{ form_cfg.date_from }}">Date from:</label>
+    <label for="{{ form_cfg.date_from }}">From:</label>
     <input type="date" class="date-from-to-buttons"
            id="{{ form_cfg.date_from }}"
            name="{{ form_cfg.date_from }}"
            min="2013-01-01"
            value="{{ db_mess_date_from }}">
 {#     Filtering by date to / Фильтр по дате конца периода #}
-    <label for="{{ form_cfg.date_to }}">Date to:</label>
+    <label for="{{ form_cfg.date_to }}">To:</label>
     <input type="date" class="date-from-to-buttons"
            id="{{ form_cfg.date_to }}"
            name="{{ form_cfg.date_to }}"
@@ -84,7 +84,7 @@ Variables:
 
 {# Filtering database messages by message text / Фильтр по фрагменту текста сообщений #}
 <div class="field-with-clear">
-    <label for="{{ form_cfg.message_query }}" class="group-label">Filter by message text</label>
+    <label for="{{ form_cfg.message_query }}" class="group-label">By message text</label>
     <input type="text"
            id="{{ form_cfg.message_query }}"
            name="{{ form_cfg.message_query }}"
@@ -99,7 +99,7 @@ Variables:
 
 {# Filtering database messages by tags / Фильтр по тегам сообщений #}
 <div class="field-with-clear">
-    <label for="{{ form_cfg.tag_query }}" class="group-label">Filter by tags</label>
+    <label for="{{ form_cfg.tag_query }}" class="group-label">By tags</label>
     {% set placeholder_text = "Keywords separated by \"" ~ constants.tag_filter_separator ~ "\". For example: travel; recipes; work" %}
     <textarea class="filter_tags-textarea"
               id="{{ form_cfg.tag_query }}"

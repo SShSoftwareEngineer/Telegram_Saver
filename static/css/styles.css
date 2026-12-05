@@ -48,7 +48,9 @@ button, .header, .group-label {
     --status-height: calc(var(--status-bar-height) + var(--status-bar-padding)); /* Total status bar height / Общая высота строки статуса */
     --app-min-width: 1100px; /* Below it the window scrolls / Меньше этого окно прокручивается */
     --app-min-height: 600px;
-    --filters-col-min: 215px; /* The filter column is never narrower: label + date field fit / Колонка фильтров не уже: метка и поле даты помещаются */
+    --tg-filters-w: 205px; /* Width of the filter column of the Telegram tab (the date field needs ~205) / Ширина колонки фильтров вкладки Telegram (полю даты нужно ~205) */
+    --db-filters-w: 205px; /* The same for the database tab / То же для вкладки БД */
+    --tags-w: 205px; /* Width of the tag column of the database tab (with a scrollbar the sort labels need ~200) / Ширина колонки тегов вкладки БД (с полосой прокрутки подписям сортировки нужно ~200) */
     --chat-min: 200px; /* The chat list is never narrower / Список чатов не уже */
     --msg-min: 250px; /* The message list is never narrower (the splitter stops here) / Список сообщений не уже (разделитель упирается) */
     --det-min: 300px; /* The message details are never narrower / Детали сообщения не уже */
@@ -167,7 +169,7 @@ button, .header, .group-label {
         "filters chats action_bar details"
         "filters chats messages details"
         "save_to_db chats messages details";
-    grid-template-columns: minmax(var(--filters-col-min), 15fr) minmax(var(--chat-min), var(--split-chat-fr, 25fr)) minmax(var(--msg-min), var(--split-msg-fr, 30fr)) minmax(var(--det-min), var(--split-det-fr, 30fr));
+    grid-template-columns: var(--tg-filters-w) minmax(var(--chat-min), var(--split-chat-fr, 25fr)) minmax(var(--msg-min), var(--split-msg-fr, 40fr)) minmax(var(--det-min), var(--split-det-fr, 40fr));
     grid-template-rows: auto auto auto minmax(0, 1fr);
     min-height: 0;
     height: 100%;
@@ -229,7 +231,7 @@ button, .header, .group-label {
         "filters_h messages_h details_h tags_h"
         "filters action_bar details tags"
         "filters messages details tags";
-    grid-template-columns: minmax(var(--filters-col-min), 15fr) minmax(var(--msg-min), var(--split-msg-fr, 30fr)) minmax(var(--det-min), var(--split-det-fr, 40fr)) minmax(0, 15fr);
+    grid-template-columns: var(--db-filters-w) minmax(var(--msg-min), var(--split-msg-fr, 50fr)) minmax(var(--det-min), var(--split-det-fr, 55fr)) var(--tags-w);
     grid-template-rows: auto auto minmax(0, 1fr);
     min-height: 0;
     height: 100%;
@@ -573,7 +575,7 @@ button[data-needs-checked]:disabled {
 /* CSS Grid markup for date pickers from and to / CSS Grid разметки для кнопок выбора дат от и до */
 .date-from-to-buttons-grid {
     display: grid;
-    grid-template-columns: auto minmax(0, 8rem); /* the year must fit before the calendar icon; narrower only in a very narrow column */
+    grid-template-columns: auto minmax(0, 7.5rem); /* the year must fit before the calendar icon; narrower only in a very narrow column */
     align-items: center;
     gap: 5px;
 }

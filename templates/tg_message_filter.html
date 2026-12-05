@@ -20,17 +20,17 @@ Variables:
 
 
 {# Filter Telegram messages by date / Фильтр сообщений Telegram по дате #}
-<p class="group-label">Filter by message date</p>
+<p class="group-label">By message date</p>
 <div class="date-from-to-buttons-grid">
 {#    Filtering by date from / Фильтр по дате начала периода #}
-    <label for="{{ form_cfg.date_from }}">Date from:</label>
+    <label for="{{ form_cfg.date_from }}">From:</label>
     <input type="date" class="date-from-to-buttons"
            id="{{ form_cfg.date_from }}"
            name="{{ form_cfg.date_from }}"
            min="2013-01-01"
            value="{{ tg_mess_date_from }}">
 {#     Filtering by date to / Фильтр по дате конца периода #}
-    <label for="{{ form_cfg.date_to }}">Date to:</label>
+    <label for="{{ form_cfg.date_to }}">To:</label>
     <input type="date" class="date-from-to-buttons"
            id="{{ form_cfg.date_to }}"
            name="{{ form_cfg.date_to }}"
@@ -41,7 +41,7 @@ Variables:
 
 {# Filtering Telegram message by text / Фильтр по фрагменту текста сообщений Telegram #}
 <div class="field-with-clear">
-    <label for="{{ form_cfg.message_query }}" class="group-label">Filter by message text</label>
+    <label for="{{ form_cfg.message_query }}" class="group-label">By message text</label>
     <input type="text"
            id="{{ form_cfg.message_query }}"
            name="{{ form_cfg.message_query }}"

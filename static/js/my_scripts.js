@@ -668,14 +668,14 @@ const SPLIT_GROUPS = {
         container: '.tg-container-tab_1',
         cells: ['.tg-chats', '.tg-messages', '.tg-details'],
         shareVars: ['--split-chat-fr', '--split-msg-fr', '--split-det-fr'],
-        defaultFr: [25, 30, 30],
+        defaultFr: [25, 40, 40],
         minVars: ['--chat-min', '--msg-min', '--det-min'],
     },
     db: {
         container: '.db-container-tab_2',
         cells: ['.db-messages', '.db-details'],
         shareVars: ['--split-msg-fr', '--split-det-fr'],
-        defaultFr: [30, 40],
+        defaultFr: [50, 55],
         minVars: ['--msg-min', '--det-min'],
     },
 };

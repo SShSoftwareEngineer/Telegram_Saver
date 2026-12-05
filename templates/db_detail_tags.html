@@ -60,7 +60,7 @@ Variables:
         disabled data-needs-checked=".db-message-checkbox"
         title="Adds the tag to the checked messages"
         onclick="pressFormButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/db_tag_add');">
-    Add tag
+    Add
 </button>
 
 
@@ -69,7 +69,7 @@ Variables:
         disabled data-needs-checked=".db-message-checkbox"
         title="Removes the tag from the checked messages"
         onclick="pressFormButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/db_tag_remove')">
-    Remove tag
+    Remove
 </button>
 
 
@@ -79,7 +79,7 @@ Variables:
         title="Changes the tag in the checked messages that have it"
         onclick="pressFormButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/db_tag_update');
                 clearFormFields([{{ clear_tag_fields }}])">
-    Update tag
+    Update
 </button>
 
 
@@ -88,7 +88,7 @@ Variables:
         title="Renames the tag in all messages that have it, checked or not"
         onclick="pressFormButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/db_tag_update_everywhere');
                 clearFormFields([{{ clear_tag_fields }}])">
-    Update tag everywhere
+    Update everywhere
 </button>
 
 
