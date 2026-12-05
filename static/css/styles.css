@@ -699,6 +699,11 @@ button[data-needs-checked]:disabled {
     text-decoration: underline;
 }
 
+/* "Saved Messages" in the list of chats / «Избранное» в списке чатов */
+.chat-list a .favorites-title {
+    font-weight: bold;
+}
+
 /* Odd alternating colored rows, white color / Нечетные чередующиеся цветные строки в списках, цвет белый */
 .alternating-lines-white {
     padding-top: 9px;

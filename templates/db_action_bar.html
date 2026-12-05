@@ -14,6 +14,7 @@ Variables:
     <div class="db-select action-bar-button-area">
         {# Select all messages / Выбрать все сообщения #}
         <button type="button" class="action-bar-button"
+                title="Checks all the messages in the list"
                 onclick="selectAllCB('.db-message-checkbox', 'db-messages-count');">
             Select all
         </button>
@@ -22,6 +23,7 @@ Variables:
     <div class="db-deselect action-bar-button-area">
         {# Deselect all messages / Снять выделение со всех сообщений #}
         <button type="button" class="action-bar-button"
+                title="Unchecks all the messages in the list"
                 onclick="deSelectAllCB('.db-message-checkbox', 'db-messages-count');">
             Deselect all
         </button>
@@ -30,6 +32,7 @@ Variables:
     <div class="db-invert action-bar-button-area">
         {# Invert selection / Инвертировать выделенное #}
         <button type="button" class="action-bar-button"
+                title="Inverts the check of every message in the list"
                 onclick="invertSelectionCB('.db-message-checkbox', 'db-messages-count');">
             Invert selection
         </button>

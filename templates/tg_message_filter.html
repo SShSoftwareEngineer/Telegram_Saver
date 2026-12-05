@@ -47,6 +47,7 @@ Variables:
            name="{{ form_cfg.message_query }}"
            placeholder="Message text fragment">
     <button type="button"
+            title="Clears the message text filter"
             onclick="clearFormFields(['{{ form_cfg.message_query }}'])"
             class="clear-button X-button"> ✖
     </button>
@@ -55,6 +56,7 @@ Variables:
 
 {# Apply message filters button / Кнопка применения фильтра #}
 <button class="apply-filters-buttons"
+        title="Reloads the messages of the open chat with the sorting, the dates and the text filter above"
         onclick="pressFormButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/tg_message_apply_filters', true)">
     Apply message filters
 </button>

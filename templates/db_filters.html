@@ -27,6 +27,7 @@ Variables:
         {% endfor %}
     </select>
     <button type="button"
+            title="Clears the selection in the list of chats"
             onclick="clearFormFields(['{{ form_cfg.dialog_select }}']); syncDbSourceFilter()"
             class="clear-button X-button"> ✖
     </button>
@@ -89,6 +90,7 @@ Variables:
            name="{{ form_cfg.message_query }}"
            placeholder="Message text fragment">
     <button type="button"
+            title="Clears the message text filter"
             onclick="clearFormFields(['{{ form_cfg.message_query }}'])"
             class="clear-button X-button"> ✖
     </button>
@@ -106,6 +108,7 @@ Variables:
               placeholder="{{ placeholder_text|escape }}"
               title="{{ placeholder_text|escape }}"></textarea>
     <button type="button"
+            title="Clears the tag filter"
             onclick="clearFormFields(['{{ form_cfg.tag_query }}'])"
             class="clear-button X-button"> ✖
     </button>
@@ -127,6 +130,7 @@ Variables:
 
 {# Apply database message filters button / Кнопка применения фильтра #}
 <button class="apply-filters-buttons"
+        title="Shows the saved messages that match all the filters of this column (chats, dates, text, tags)"
         onclick="pressFormButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/db_message_apply_filters', true)">
     Apply message filters
 </button>

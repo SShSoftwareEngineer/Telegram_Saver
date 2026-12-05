@@ -791,6 +791,27 @@ function initSplitters() {
 document.addEventListener('DOMContentLoaded', initSplitters);
 
 
+// A tooltip with the full text for the buttons and captions that are cut with "..." (a text that fits gets no tooltip;
+// a tooltip written in the template is never replaced)
+// Подсказка с полным текстом для кнопок и подписей, обрезанных многоточием (текст, который помещается, подсказки не
+// получает; подсказка, написанная в шаблоне, не заменяется)
+const TRUNCATABLE_SELECTOR = 'button, .header, .group-label';
+
+document.addEventListener('mouseover', event => {
+    const element = event.target instanceof Element ? event.target.closest(TRUNCATABLE_SELECTOR) : null;
+    if (!element) return;
+    const automatic = element.dataset.autoTitle === '1';
+    if (element.title && !automatic) return;
+    if (element.scrollWidth > element.clientWidth) {
+        element.title = element.textContent.replace(/\s+/g, ' ').trim();
+        element.dataset.autoTitle = '1';
+    } else if (automatic) {
+        element.removeAttribute('title');  // the window became wider: the text fits now / окно стало шире: текст помещается
+        delete element.dataset.autoTitle;
+    }
+});
+
+
 // Functions for working with notifications
 // Функции для работы с уведомлениями
 

@@ -14,6 +14,7 @@ Variables:
     <div class="tg-select action-bar-button-area">
         {# Select all messages / Выбрать все сообщения #}
         <button type="button" class="action-bar-button"
+                title="Checks all the messages in the list"
                 onclick="selectAllCB('.tg-message-checkbox', 'tg-messages-count');">
             Select all
         </button>
@@ -22,6 +23,7 @@ Variables:
     <div class="tg-deselect action-bar-button-area">
         {# Deselect all messages / Снять выделение со всех сообщений #}
         <button type="button" class="action-bar-button"
+                title="Unchecks all the messages in the list"
                 onclick="deSelectAllCB('.tg-message-checkbox', 'tg-messages-count');">
             Deselect all
         </button>
@@ -30,6 +32,7 @@ Variables:
     <div class="tg-invert action-bar-button-area">
         {# Invert selection / Инвертировать выделенное #}
         <button type="button" class="action-bar-button"
+                title="Inverts the check of every message in the list"
                 onclick="invertSelectionCB('.tg-message-checkbox', 'tg-messages-count');">
             Invert selection
         </button>
