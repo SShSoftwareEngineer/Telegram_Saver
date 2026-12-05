@@ -52,6 +52,7 @@ Variables:
                 <div class="grid tg-save_to_db save_to_db_area_format">
                     {# Database maintenance button / Кнопка обслуживания базы данных#}
                     <button id="synchronize_files" class="button-in-cell"
+                            title="Checks the saved files against the database, restores the missing ones, backs up the database and refreshes the chats and tags"
                             onclick="callHandler('/db_database_maintenance')">
                         Database maintenance
                     </button>
@@ -75,6 +76,9 @@ Variables:
                    показан (заполняет сервер, см. tg_source_filter.html и CSS) #}
                 <div class="tg-source" id="{{ form_ctrl_cfg.tg_message_filter.source_filter }}">{% include "tg_source_filter.html" %}</div>
                 <div class="tg-messages">
+                    {# The splitter between the chat list and the message list / Разделитель между чатами и сообщениями #}
+                    <div class="col-splitter" role="separator" aria-orientation="vertical" tabindex="0"
+                         title="Drag to resize, double-click to reset" data-key="tg" data-index="0"></div>
                     <div class="grid scroll" id="tg_messages">
                         {# Displaying a list of Telegram message groups / Вывод списка групп сообщений Telegram #}
                         {% if tg_messages %}
@@ -83,6 +87,12 @@ Variables:
                     </div>
                 </div>
                 <div class="tg-details">
+                    {# The splitter between the message list and the details (see `initSplitters`): drag to resize,
+                       double click to reset; `data-index` is the number of the cell on its left in the group
+                       Разделитель между списком сообщений и деталями (см. `initSplitters`): перетащить - изменить
+                       ширину, двойной щелчок - сбросить; `data-index` - номер ячейки слева от него в группе #}
+                    <div class="col-splitter" role="separator" aria-orientation="vertical" tabindex="0"
+                         title="Drag to resize, double-click to reset" data-key="tg" data-index="1"></div>
                     {# Details of selected Telegram message / Детали выбранного сообщения Telegram #}
                     <div class="grid scroll" id="tg_details">
                         {% if tg_details %}
@@ -124,6 +134,9 @@ Variables:
                     </div>
                 </div>
                 <div class="db-details">
+                    {# The splitter between the message list and the details / Разделитель между списком и деталями #}
+                    <div class="col-splitter" role="separator" aria-orientation="vertical" tabindex="0"
+                         title="Drag to resize, double-click to reset" data-key="db" data-index="0"></div>
                     {# Details of the selected message from the database / Детали выбранного сообщения из базы данных #}
                     <div class="grid scroll" id="db_details">
                         {% if db_details %}

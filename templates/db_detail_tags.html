@@ -41,8 +41,8 @@ Variables:
 
 
 {# Selected tag editing field / Поле редактирования выбранного тега #}
-<label for="{{ form_cfg.edit_tag_name }}" class="group-label vertical-spread-detail-tags">Edit Tag Name</label>
-<div class="control-X-button">
+<div class="field-with-clear vertical-spread-detail-tags">
+    <label for="{{ form_cfg.edit_tag_name }}" class="group-label">Edit Tag Name</label>
     <input type="text" id="{{ form_cfg.edit_tag_name }}" name="{{ form_cfg.edit_tag_name }}">
     <button type="button"
             title="Clears the tag name"
@@ -60,7 +60,7 @@ Variables:
         disabled data-needs-checked=".db-message-checkbox"
         title="Adds the tag to the checked messages"
         onclick="pressFormButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/db_tag_add');">
-    Add tag
+    Add
 </button>
 
 
@@ -69,7 +69,7 @@ Variables:
         disabled data-needs-checked=".db-message-checkbox"
         title="Removes the tag from the checked messages"
         onclick="pressFormButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/db_tag_remove')">
-    Remove tag
+    Remove
 </button>
 
 
@@ -79,7 +79,7 @@ Variables:
         title="Changes the tag in the checked messages that have it"
         onclick="pressFormButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/db_tag_update');
                 clearFormFields([{{ clear_tag_fields }}])">
-    Update tag
+    Update
 </button>
 
 
@@ -88,14 +88,19 @@ Variables:
         title="Renames the tag in all messages that have it, checked or not"
         onclick="pressFormButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/db_tag_update_everywhere');
                 clearFormFields([{{ clear_tag_fields }}])">
-    Update tag everywhere
+    Update everywhere
 </button>
 
 
 {# All tags list sorting / Сортировка списка всех тегов #}
-<label for="{{ form_cfg.all_detail_tags }}" class="group-label vertical-spread-detail-tags">All tags</label>
+{# The label with the clear button (right) is the first row, the sorting the second, the list (it takes all the free
+   height, `fill`) the third; in the DOM (and for Tab) the list goes before the button
+   Метка с кнопкой очистки (справа) - первая строка, сортировка - вторая, список (занимает всю свободную высоту,
+   `fill`) - третья; в DOM (и для Tab) список идет перед кнопкой #}
+<div class="field-with-clear has-extra-row fill vertical-spread-detail-tags">
+<label for="{{ form_cfg.all_detail_tags }}" class="group-label">All tags</label>
 
-<form onchange="pressFormButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/db_tag_all_sorting')">
+<form class="field-extra-row" onchange="pressFormButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/db_tag_all_sorting')">
     <div id="{{ form_cfg.tag_sorting_field }}">
         <input type="radio" id="db_tag_sort_field_0" name="{{ form_cfg.tag_sorting_field }}" value="0" checked>
         <label for="db_tag_sort_field_0">Sort by name</label><br>
@@ -111,12 +116,11 @@ Variables:
    filled only when exactly one tag is selected
    Список всех тегов: можно выбрать несколько тегов (Ctrl/Shift), чтобы добавить их в фильтр по тегам сразу; поле имени
    тега заполняется, только когда выбран ровно один тег #}
-<div class="control-X-button vertical-spread-detail-tags">
     <select class="select-element"
             id="{{ form_cfg.all_detail_tags }}"
             name="{{ form_cfg.all_detail_tags }}"
             title="Select a tag for actions; Ctrl or Shift selects several tags for the filter"
-            size="14"
+            size="6"
             multiple
             onchange="selectTagForEdit(this, '{{ form_cfg.edit_tag_name }}', '{{ form_cfg.old_tag_name }}');">
         {{ db_all_tags_select }}

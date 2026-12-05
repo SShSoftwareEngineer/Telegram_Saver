@@ -49,13 +49,14 @@ Variables:
 
 
 {# Filtering by dialog title / Фильтр по фрагменту названия чата #}
-<label for="{{ form_cfg.dialog_title_query }}" class="group-label">Filter by chat name</label>
-<div class="control-X-button">
+<div class="field-with-clear">
+    <label for="{{ form_cfg.dialog_title_query }}" class="group-label">By chat name</label>
     <input type="text"
            id="{{ form_cfg.dialog_title_query }}"
            name="{{ form_cfg.dialog_title_query }}"
            placeholder="Chat name fragment">
     <button type="button"
+            title="Clears the chat name filter"
             onclick="clearFormFields(['{{ form_cfg.dialog_title_query }}'])"
             class="clear-button X-button"> ✖
     </button>
@@ -64,6 +65,7 @@ Variables:
 
 {# Apply dialog filters button / Кнопка применения фильтра #}
 <button class="apply-filters-buttons"
+        title="Reloads the list of chats with the sorting, the type and the name filter above"
         onclick="pressFormButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/tg_dialog_apply_filters', true)">
     Apply chat filters
 </button>

@@ -17,7 +17,8 @@ Variables:
             <a href="/tg_messages/{{ tg_dialog.dialog_id }}"
                onclick="loadURL('{{ url_for('tg_get_messages', dialog_id=tg_dialog.dialog_id) }}'); return false;">
                 {{ avatar(tg_dialog.dialog_id, tg_dialog.title) }}
-                <span class="dialog-title">{{ tg_dialog.title }}</span>
+                {# "Saved Messages" (the chat with yourself) is bold / «Избранное» (чат с самим собой) выделено жирным #}
+                <span class="dialog-title{% if tg_me and tg_dialog.dialog_id == tg_me.id %} favorites-title{% endif %}">{{ tg_dialog.title }}</span>
             </a>
         </li>
     {% endfor %}

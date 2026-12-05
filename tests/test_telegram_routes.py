@@ -51,6 +51,15 @@ def test_get_dialogs(client: TestClient, tg_handler: SimpleNamespace):
     assert len(tg_handler.current_state.dialog_list) == 2
 
 
+def test_saved_messages_chat_is_bold_in_the_dialog_list(client: TestClient, tg_handler: SimpleNamespace):
+    """Only the chat with yourself ("Saved Messages", `tg_me.id`) gets the bold class in the list of chats
+    Только чат с самим собой («Избранное», `tg_me.id`) получает класс выделения в списке чатов"""
+    tg_handler.get_dialog_list.return_value = [make_dialog(tg_handler.me.id, 'Saved Messages'), make_dialog(42, 'Friend')]
+    page = client.get('/tg_dialogs').ui()['tg_dialogs']
+    assert page.count('favorites-title') == 1
+    assert 'favorites-title">Saved Messages' in page
+
+
 def test_get_messages_clears_details(client: TestClient, tg_handler: SimpleNamespace):
     """Opening another dialog clears the message details in the state, not only in the response
     Открытие другого диалога очищает детали сообщения в состоянии, а не только в ответе"""

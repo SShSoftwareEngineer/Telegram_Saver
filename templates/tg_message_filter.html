@@ -20,17 +20,17 @@ Variables:
 
 
 {# Filter Telegram messages by date / Фильтр сообщений Telegram по дате #}
-<p class="group-label">Filter by message date</p>
+<p class="group-label">By message date</p>
 <div class="date-from-to-buttons-grid">
 {#    Filtering by date from / Фильтр по дате начала периода #}
-    <label for="{{ form_cfg.date_from }}">Date from:</label>
+    <label for="{{ form_cfg.date_from }}">From:</label>
     <input type="date" class="date-from-to-buttons"
            id="{{ form_cfg.date_from }}"
            name="{{ form_cfg.date_from }}"
            min="2013-01-01"
            value="{{ tg_mess_date_from }}">
 {#     Filtering by date to / Фильтр по дате конца периода #}
-    <label for="{{ form_cfg.date_to }}">Date to:</label>
+    <label for="{{ form_cfg.date_to }}">To:</label>
     <input type="date" class="date-from-to-buttons"
            id="{{ form_cfg.date_to }}"
            name="{{ form_cfg.date_to }}"
@@ -40,13 +40,14 @@ Variables:
 
 
 {# Filtering Telegram message by text / Фильтр по фрагменту текста сообщений Telegram #}
-<label for="{{ form_cfg.message_query }}" class="group-label">Filter by message text</label>
-<div class="control-X-button">
+<div class="field-with-clear">
+    <label for="{{ form_cfg.message_query }}" class="group-label">By message text</label>
     <input type="text"
            id="{{ form_cfg.message_query }}"
            name="{{ form_cfg.message_query }}"
            placeholder="Message text fragment">
     <button type="button"
+            title="Clears the message text filter"
             onclick="clearFormFields(['{{ form_cfg.message_query }}'])"
             class="clear-button X-button"> ✖
     </button>
@@ -55,6 +56,7 @@ Variables:
 
 {# Apply message filters button / Кнопка применения фильтра #}
 <button class="apply-filters-buttons"
+        title="Reloads the messages of the open chat with the sorting, the dates and the text filter above"
         onclick="pressFormButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/tg_message_apply_filters', true)">
     Apply message filters
 </button>

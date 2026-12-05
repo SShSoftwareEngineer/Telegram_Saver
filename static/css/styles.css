@@ -11,10 +11,32 @@ html, body {
 
 /* ====== BASE ELEMENTS ======= */
 /* ===== БАЗОВЫЕ ЭЛЕМЕНТЫ ===== */
+/* No margins: they were added to `100vh` of the container and pushed the status bar below the window. The page itself
+   never scrolls; the body scrolls only when the window is smaller than the minimum size of the application
+   Без полей: они прибавлялись к `100vh` контейнера и выталкивали строку статуса за окно. Сама страница не
+   прокручивается; тело прокручивается, только если окно меньше минимального размера приложения */
 html, body {
-    margin: 1px;
+    margin: 0;
     padding: 0;
+}
+
+html {
     overflow: hidden;
+}
+
+body {
+    overflow: auto;
+}
+
+/* Buttons and captions of fields are one line, a long caption is cut with "..." (the text of messages still wraps)
+   Кнопки и подписи полей в одну строку, длинная подпись обрезается многоточием (текст сообщений по-прежнему переносится) */
+button, label, .header, .group-label {
+    white-space: nowrap;
+}
+
+button, .header, .group-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* ===== VARIABLES ====== */
@@ -24,6 +46,14 @@ html, body {
     --status-bar-height: 30px; /* Status bar height / Высота строки статуса */
     --status-bar-padding: 5px; /* Padding above status bar / Отступ сверху строки статуса */
     --status-height: calc(var(--status-bar-height) + var(--status-bar-padding)); /* Total status bar height / Общая высота строки статуса */
+    --app-min-width: 1100px; /* Below it the window scrolls / Меньше этого окно прокручивается */
+    --app-min-height: 600px;
+    --tg-filters-w: 205px; /* Width of the filter column of the Telegram tab (the date field needs ~205) / Ширина колонки фильтров вкладки Telegram (полю даты нужно ~205) */
+    --db-filters-w: 205px; /* The same for the database tab / То же для вкладки БД */
+    --tags-w: 205px; /* Width of the tag column of the database tab (with a scrollbar the sort labels need ~200) / Ширина колонки тегов вкладки БД (с полосой прокрутки подписям сортировки нужно ~200) */
+    --chat-min: 200px; /* The chat list is never narrower / Список чатов не уже */
+    --msg-min: 250px; /* The message list is never narrower (the splitter stops here) / Список сообщений не уже (разделитель упирается) */
+    --det-min: 300px; /* The message details are never narrower / Детали сообщения не уже */
 }
 
 /* ===== LAYOUT ===== */
@@ -32,8 +62,16 @@ html, body {
 /* Main container / Основной контейнер */
 .main-container {
     display: grid;
-    grid-template-rows: var(--tab-height) 1fr var(--status-height); /* var(--status-height); */
-    height: 100vh;
+    /* minmax(0, 1fr): the content row never grows over the window, the lists scroll inside / строка содержимого
+       не вырастает за окно, списки прокручиваются внутри */
+    /* The status bar row is `auto`: the bar (margin, padding, border, the select) takes as much as it needs, so it can't
+       overflow a fixed row and add a few pixels of page scroll / Строка статуса `auto`: строка занимает ровно
+       сколько нужно (поле, отступ, рамка, select), поэтому не вылезает из фиксированной строки и не добавляет
+       несколько пикселей прокрутки страницы */
+    grid-template-rows: var(--tab-height) minmax(0, 1fr) auto;
+    height: 100%;
+    min-width: var(--app-min-width);
+    min-height: var(--app-min-height);
 }
 
 
@@ -131,8 +169,8 @@ html, body {
         "filters chats action_bar details"
         "filters chats messages details"
         "save_to_db chats messages details";
-    grid-template-columns: minmax(0, 15fr) minmax(0, 25fr) minmax(0, 30fr) minmax(0, 30fr);
-    grid-template-rows: auto auto auto 1fr;
+    grid-template-columns: var(--tg-filters-w) minmax(var(--chat-min), var(--split-chat-fr, 25fr)) minmax(var(--msg-min), var(--split-msg-fr, 40fr)) minmax(var(--det-min), var(--split-det-fr, 40fr));
+    grid-template-rows: auto auto auto minmax(0, 1fr);
     min-height: 0;
     height: 100%;
     gap: 5px;
@@ -163,7 +201,7 @@ html, body {
         "filters chats source details"
         "filters chats messages details"
         "save_to_db chats messages details";
-    grid-template-rows: auto auto auto auto 1fr;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
 }
 
 .tg-container-tab_1:has(.tg-source select) .tg-source {
@@ -193,7 +231,7 @@ html, body {
         "filters_h messages_h details_h tags_h"
         "filters action_bar details tags"
         "filters messages details tags";
-    grid-template-columns: minmax(0, 15fr) minmax(0, 30fr) minmax(0, 40fr) minmax(0, 15fr);
+    grid-template-columns: var(--db-filters-w) minmax(var(--msg-min), var(--split-msg-fr, 50fr)) minmax(var(--det-min), var(--split-det-fr, 55fr)) var(--tags-w);
     grid-template-rows: auto auto minmax(0, 1fr);
     min-height: 0;
     height: 100%;
@@ -230,13 +268,52 @@ html, body {
 }
 
 
+/* A splitter between two columns: a thin strip in the gap at the left edge of the right cell (the script `initSplitters`
+   changes the columns `--split-chat-fr` / `--split-msg-fr` / `--split-det-fr` of the grid)
+   Разделитель между двумя колонками: тонкая полоса в зазоре у левого края правой ячейки (скрипт `initSplitters` меняет
+   колонки `--split-chat-fr` / `--split-msg-fr` / `--split-det-fr` сетки) */
+.tg-messages, .tg-details, .db-details {
+    position: relative;
+}
+
+.col-splitter {
+    position: absolute;
+    left: -5px;
+    top: 0;
+    bottom: 0;
+    width: 5px;
+    z-index: 2;
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+}
+
+/* A wider area to grab, only to the right (to the left is the scroll bar of the message list)
+   Область захвата шире, только вправо (слева полоса прокрутки списка сообщений) */
+.col-splitter::before {
+    content: '';
+    position: absolute;
+    inset: 0 -4px 0 0;
+}
+
+.col-splitter:hover, .col-splitter:focus-visible, .col-splitter.is-dragging {
+    background-color: #90a4ae;
+}
+
+/* The text is not selected and the cursor does not flicker while dragging / При перетаскивании текст не выделяется */
+body.is-resizing {
+    cursor: col-resize;
+    user-select: none;
+}
+
+
 /* ===== Action bars for selecting messages from a list ===== */
 /* ===== Панели действий для выбора сообщений из списка ===== */
 
 /* Action bar button / Кнопка панели действий */
 .action-bar-button {
     width: 100%;
-    margin: 2px 6px;
+    margin: 2px 0; /* no side margins: the buttons are as wide as the radio buttons and "Do it" under them */
 }
 
 /* A button that waits for a checked item is not clickable / Кнопка, ожидающая отмеченного элемента, не нажимается */
@@ -376,6 +453,88 @@ button[data-needs-checked]:disabled {
     display: block;
 }
 
+/* A field with a clear button: the label and the button "✖" are in the first row (the button at the right edge of the
+   field), the field takes the full width under them. In the DOM the field goes before the button, so Tab goes to the
+   field first. A block of extra controls (`field-extra-row`, e.g. sorting of the list) can stand between the label and the
+   field, then the block has the class `has-extra-row`; `fill` makes the field take all the free height of the column
+   Поле с кнопкой очистки: метка и кнопка «✖» в первой строке (кнопка у правого края поля), поле на всю ширину под ними.
+   В DOM поле идет перед кнопкой, поэтому Tab сначала попадает в поле. Между меткой и полем может стоять блок
+   дополнительных элементов (`field-extra-row`, например сортировка списка), тогда у блока класс `has-extra-row`;
+   `fill` - поле занимает всю свободную высоту колонки */
+.field-with-clear {
+    display: grid;
+    grid-template-areas:
+        "label clear"
+        "field field";
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-rows: auto auto;
+    column-gap: 5px;
+    row-gap: 5px;
+    align-items: center;
+    margin-top: 10px;
+}
+
+.field-with-clear > .group-label {
+    grid-area: label;
+    margin: 0;
+}
+
+.field-with-clear > .X-button {
+    grid-area: clear;
+}
+
+.field-with-clear > :not(.group-label):not(.X-button):not(.field-extra-row) {
+    grid-area: field;
+    width: 100%;
+}
+
+.field-with-clear.has-extra-row {
+    grid-template-areas:
+        "label clear"
+        "extra extra"
+        "field field";
+    grid-template-rows: auto auto auto;
+}
+
+.field-with-clear > .field-extra-row {
+    grid-area: extra;
+}
+
+/* The field takes all the free height of the column, but not less than the minimum (the column scrolls below it)
+   Поле занимает всю свободную высоту колонки, но не меньше минимума (ниже колонка прокручивается) */
+.field-with-clear.fill {
+    flex: 1 1 0;
+    min-height: 8rem;
+    grid-template-rows: auto minmax(0, 1fr);
+}
+
+.field-with-clear.fill.has-extra-row {
+    min-height: 13rem;
+    grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.field-with-clear.fill > select {
+    height: 100%;
+    min-height: 0;
+}
+
+/* The filter and tag columns of the database tab: a column, so that a `fill` list takes the free height; scrolls when
+   even the minimums do not fit / Колонки фильтров и тегов вкладки БД: колонка, чтобы список `fill` занимал свободную
+   высоту; прокручивается, когда не помещаются даже минимумы */
+.db-filters, .db-tags {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+}
+
+.db-filters > *, .db-tags > * {
+    flex: 0 0 auto;
+}
+
+.db-filters > .fill, .db-tags > .fill {
+    flex: 1 1 0;
+}
+
 /* No indent from the top / Без отступа сверху */
 .no-margin-top {
     margin-top: 0;
@@ -416,14 +575,14 @@ button[data-needs-checked]:disabled {
 /* CSS Grid markup for date pickers from and to / CSS Grid разметки для кнопок выбора дат от и до */
 .date-from-to-buttons-grid {
     display: grid;
-    grid-template-columns: auto max-content;
+    grid-template-columns: auto minmax(0, 7.5rem); /* the year must fit before the calendar icon; narrower only in a very narrow column */
     align-items: center;
     gap: 5px;
 }
 
 /* From and to date selection buttons / Кнопки выбора дат от и до */
 .date-from-to-buttons {
-    width: 110px;
+    width: 100%;
 }
 
 /* Filter application buttons / Кнопки применения фильтров */
@@ -462,7 +621,6 @@ button[data-needs-checked]:disabled {
 .radio-row-under-field {
     display: grid;
     grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
-    margin-right: calc(1.25rem + 5px); /* the width of .X-button and the gap of .control-X-button */
 }
 
 /* A radio button with its label: never split between lines / Радиокнопка с меткой: не разрывается между строками */
@@ -541,6 +699,11 @@ button[data-needs-checked]:disabled {
 
 .chat-list a .dialog-title {
     text-decoration: underline;
+}
+
+/* "Saved Messages" in the list of chats / «Избранное» в списке чатов */
+.chat-list a .favorites-title {
+    font-weight: bold;
 }
 
 /* Odd alternating colored rows, white color / Нечетные чередующиеся цветные строки в списках, цвет белый */

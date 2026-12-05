@@ -652,6 +652,166 @@ function syncTgActionModes() {
 document.addEventListener('DOMContentLoaded', syncTgActionModes);
 
 
+// Splitters between the columns of a tab. A group is the set of columns whose borders can be moved: the cells, the CSS
+// variables with the shares of the columns (`fr`), the default shares and the CSS variables with the minimum widths. A
+// splitter is `.col-splitter` with `data-key` (the group) and `data-index` (it stands between the cells `index` and
+// `index + 1`). The sum of the shares of the group is constant, so the other columns of the tab do not move; the
+// minimum widths are also in the CSS (`--chat-min`, `--msg-min`, `--det-min`). The position (the shares of the group,
+// their sum is 1) is kept in `localStorage`
+// Разделители между колонками вкладки. Группа - набор колонок, границы которых можно двигать: ячейки, переменные CSS
+// с долями колонок (`fr`), доли по умолчанию и переменные CSS с минимальной шириной. Разделитель - `.col-splitter` с
+// `data-key` (группа) и `data-index` (стоит между ячейками `index` и `index + 1`). Сумма долей группы постоянна, поэтому
+// остальные колонки вкладки не двигаются; минимальные ширины есть и в CSS (`--chat-min`, `--msg-min`, `--det-min`).
+// Положение (доли группы, их сумма равна 1) хранится в `localStorage`
+const SPLIT_GROUPS = {
+    tg: {
+        container: '.tg-container-tab_1',
+        cells: ['.tg-chats', '.tg-messages', '.tg-details'],
+        shareVars: ['--split-chat-fr', '--split-msg-fr', '--split-det-fr'],
+        defaultFr: [25, 40, 40],
+        minVars: ['--chat-min', '--msg-min', '--det-min'],
+    },
+    db: {
+        container: '.db-container-tab_2',
+        cells: ['.db-messages', '.db-details'],
+        shareVars: ['--split-msg-fr', '--split-det-fr'],
+        defaultFr: [50, 55],
+        minVars: ['--msg-min', '--det-min'],
+    },
+};
+const SPLITTER_KEY_PREFIX = 'telegram_saver.split.';
+const SPLITTER_KEY_STEP_PX = 20;
+
+function readSplitShares(key, count) {
+    try {
+        const shares = JSON.parse(localStorage.getItem(SPLITTER_KEY_PREFIX + key));
+        const valid = Array.isArray(shares) && shares.length === count && shares.every(share => share > 0 && share < 1)
+            && Math.abs(shares.reduce((sum, share) => sum + share, 0) - 1) < 0.01;
+        return valid ? shares : null;
+    } catch (error) {
+        return null;  // no storage or an old format: the default widths / нет хранилища или старый формат: по умолчанию
+    }
+}
+
+function writeSplitShares(key, shares) {
+    try {
+        if (shares === null) localStorage.removeItem(SPLITTER_KEY_PREFIX + key);
+        else localStorage.setItem(SPLITTER_KEY_PREFIX + key, JSON.stringify(shares));
+    } catch (error) {
+        // not saved: the next load uses the default widths / не сохранено: при следующей загрузке ширина по умолчанию
+    }
+}
+
+// Sets the shares of the columns of the group (null: the defaults from the CSS)
+// Задает доли колонок группы (null: значения по умолчанию из CSS)
+function applySplitShares(group, shares) {
+    const container = document.querySelector(group.container);
+    if (!container) return;
+    const sum = group.defaultFr.reduce((total, fr) => total + fr, 0);
+    group.shareVars.forEach((name, i) => {
+        if (shares === null) container.style.removeProperty(name);
+        else container.style.setProperty(name, `${(sum * shares[i]).toFixed(3)}fr`);
+    });
+}
+
+function splitCellWidths(group) {
+    return group.cells.map(selector => document.querySelector(selector).getBoundingClientRect().width);
+}
+
+// Moves the border `index` by `delta` px from the widths `widths` (within the minimums); returns the shares
+// Двигает границу `index` на `delta` px от ширин `widths` (в пределах минимумов); возвращает доли
+function shiftSplitBorder(group, index, widths, delta) {
+    const rootStyle = getComputedStyle(document.documentElement);
+    const mins = group.minVars.map(name => parseFloat(rootStyle.getPropertyValue(name)) || 0);
+    const lowest = mins[index] - widths[index];
+    const highest = widths[index + 1] - mins[index + 1];
+    const shift = lowest > highest ? 0 : Math.min(Math.max(delta, lowest), highest);
+    const total = widths.reduce((sum, width) => sum + width, 0);
+    const moved = widths.slice();
+    moved[index] += shift;
+    moved[index + 1] -= shift;
+    const shares = moved.map(width => width / total);
+    applySplitShares(group, shares);
+    return shares;
+}
+
+function initSplitter(splitter) {
+    const key = splitter.dataset.key;
+    const index = Number(splitter.dataset.index);
+    const group = SPLIT_GROUPS[key];
+    if (!group) return;
+
+    let start = null;
+    splitter.addEventListener('pointerdown', event => {
+        if (event.button !== 0) return;
+        start = {x: event.clientX, widths: splitCellWidths(group)};
+        splitter.setPointerCapture(event.pointerId);
+        splitter.classList.add('is-dragging');
+        document.body.classList.add('is-resizing');
+        event.preventDefault();
+    });
+    splitter.addEventListener('pointermove', event => {
+        if (!start) return;
+        shiftSplitBorder(group, index, start.widths, event.clientX - start.x);
+    });
+    const stopDragging = event => {
+        if (!start) return;
+        writeSplitShares(key, shiftSplitBorder(group, index, start.widths, event.clientX - start.x));
+        start = null;
+        splitter.classList.remove('is-dragging');
+        document.body.classList.remove('is-resizing');
+    };
+    splitter.addEventListener('pointerup', stopDragging);
+    splitter.addEventListener('pointercancel', stopDragging);
+
+    // A double click returns the default widths of the whole group / Двойной щелчок возвращает ширину по умолчанию
+    splitter.addEventListener('dblclick', () => {
+        applySplitShares(group, null);
+        writeSplitShares(key, null);
+    });
+
+    // The arrow keys move the border by a step / Стрелки двигают границу на шаг
+    splitter.addEventListener('keydown', event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        const step = event.key === 'ArrowLeft' ? -SPLITTER_KEY_STEP_PX : SPLITTER_KEY_STEP_PX;
+        writeSplitShares(key, shiftSplitBorder(group, index, splitCellWidths(group), step));
+        event.preventDefault();
+    });
+}
+
+function initSplitters() {
+    // The saved positions first (no measuring: a tab may be hidden), then the handlers
+    // Сначала сохраненные положения (без измерений: вкладка может быть скрыта), затем обработчики
+    Object.entries(SPLIT_GROUPS).forEach(([key, group]) => {
+        const saved = readSplitShares(key, group.cells.length);
+        if (saved !== null) applySplitShares(group, saved);
+    });
+    document.querySelectorAll('.col-splitter').forEach(initSplitter);
+}
+document.addEventListener('DOMContentLoaded', initSplitters);
+
+
+// A tooltip with the full text for the buttons and captions that are cut with "..." (a text that fits gets no tooltip;
+// a tooltip written in the template is never replaced)
+// Подсказка с полным текстом для кнопок и подписей, обрезанных многоточием (текст, который помещается, подсказки не
+// получает; подсказка, написанная в шаблоне, не заменяется)
+const TRUNCATABLE_SELECTOR = 'button, .header, .group-label';
+
+document.addEventListener('mouseover', event => {
+    const element = event.target instanceof Element ? event.target.closest(TRUNCATABLE_SELECTOR) : null;
+    if (!element) return;
+    const automatic = element.dataset.autoTitle === '1';
+    if (element.title && !automatic) return;
+    if (element.scrollWidth > element.clientWidth) {
+        element.title = element.textContent.replace(/\s+/g, ' ').trim();
+        element.dataset.autoTitle = '1';
+    } else if (automatic) {
+        element.removeAttribute('title');  // the window became wider: the text fits now / окно стало шире: текст помещается
+        delete element.dataset.autoTitle;
+    }
+});
+
+
 // Functions for working with notifications
 // Функции для работы с уведомлениями
 
