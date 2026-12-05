@@ -31,6 +31,8 @@ and messages, and saves the ones you choose to an SQLite database and to a local
 - Python 3.14 or newer
 - [Poetry](https://python-poetry.org/) for dependency management
 - A Telegram account and API credentials (see below)
+- A current browser: Chrome and Edge are the tested ones; Firefox works (the font is a little smaller); Safari is not
+  tested. The interface needs a window of at least 1100 x 600 px (below that the page scrolls)
 
 ## Installation
 
