@@ -40,8 +40,8 @@ Variables:
 
 
 {# Filtering Telegram message by text / Фильтр по фрагменту текста сообщений Telegram #}
-<label for="{{ form_cfg.message_query }}" class="group-label">Filter by message text</label>
-<div class="control-X-button">
+<div class="field-with-clear">
+    <label for="{{ form_cfg.message_query }}" class="group-label">Filter by message text</label>
     <input type="text"
            id="{{ form_cfg.message_query }}"
            name="{{ form_cfg.message_query }}"

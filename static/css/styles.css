@@ -48,6 +48,7 @@ button, .header, .group-label {
     --status-height: calc(var(--status-bar-height) + var(--status-bar-padding)); /* Total status bar height / Общая высота строки статуса */
     --app-min-width: 1100px; /* Below it the window scrolls / Меньше этого окно прокручивается */
     --app-min-height: 600px;
+    --filters-col-min: 215px; /* The filter column is never narrower: label + date field fit / Колонка фильтров не уже: метка и поле даты помещаются */
 }
 
 /* ===== LAYOUT ===== */
@@ -163,7 +164,7 @@ button, .header, .group-label {
         "filters chats action_bar details"
         "filters chats messages details"
         "save_to_db chats messages details";
-    grid-template-columns: minmax(0, 15fr) minmax(0, 25fr) minmax(0, 30fr) minmax(0, 30fr);
+    grid-template-columns: minmax(var(--filters-col-min), 15fr) minmax(0, 25fr) minmax(0, 30fr) minmax(0, 30fr);
     grid-template-rows: auto auto auto minmax(0, 1fr);
     min-height: 0;
     height: 100%;
@@ -225,7 +226,7 @@ button, .header, .group-label {
         "filters_h messages_h details_h tags_h"
         "filters action_bar details tags"
         "filters messages details tags";
-    grid-template-columns: minmax(0, 15fr) minmax(0, 30fr) minmax(0, 40fr) minmax(0, 15fr);
+    grid-template-columns: minmax(var(--filters-col-min), 15fr) minmax(0, 30fr) minmax(0, 40fr) minmax(0, 15fr);
     grid-template-rows: auto auto minmax(0, 1fr);
     min-height: 0;
     height: 100%;
@@ -268,7 +269,7 @@ button, .header, .group-label {
 /* Action bar button / Кнопка панели действий */
 .action-bar-button {
     width: 100%;
-    margin: 2px 6px;
+    margin: 2px 0; /* no side margins: the buttons are as wide as the radio buttons and "Do it" under them */
 }
 
 /* A button that waits for a checked item is not clickable / Кнопка, ожидающая отмеченного элемента, не нажимается */
@@ -408,6 +409,88 @@ button[data-needs-checked]:disabled {
     display: block;
 }
 
+/* A field with a clear button: the label and the button "✖" are in the first row (the button at the right edge of the
+   field), the field takes the full width under them. In the DOM the field goes before the button, so Tab goes to the
+   field first. A block of extra controls (`field-extra-row`, e.g. sorting of the list) can stand between the label and the
+   field, then the block has the class `has-extra-row`; `fill` makes the field take all the free height of the column
+   Поле с кнопкой очистки: метка и кнопка «✖» в первой строке (кнопка у правого края поля), поле на всю ширину под ними.
+   В DOM поле идет перед кнопкой, поэтому Tab сначала попадает в поле. Между меткой и полем может стоять блок
+   дополнительных элементов (`field-extra-row`, например сортировка списка), тогда у блока класс `has-extra-row`;
+   `fill` - поле занимает всю свободную высоту колонки */
+.field-with-clear {
+    display: grid;
+    grid-template-areas:
+        "label clear"
+        "field field";
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-rows: auto auto;
+    column-gap: 5px;
+    row-gap: 5px;
+    align-items: center;
+    margin-top: 10px;
+}
+
+.field-with-clear > .group-label {
+    grid-area: label;
+    margin: 0;
+}
+
+.field-with-clear > .X-button {
+    grid-area: clear;
+}
+
+.field-with-clear > :not(.group-label):not(.X-button):not(.field-extra-row) {
+    grid-area: field;
+    width: 100%;
+}
+
+.field-with-clear.has-extra-row {
+    grid-template-areas:
+        "label clear"
+        "extra extra"
+        "field field";
+    grid-template-rows: auto auto auto;
+}
+
+.field-with-clear > .field-extra-row {
+    grid-area: extra;
+}
+
+/* The field takes all the free height of the column, but not less than the minimum (the column scrolls below it)
+   Поле занимает всю свободную высоту колонки, но не меньше минимума (ниже колонка прокручивается) */
+.field-with-clear.fill {
+    flex: 1 1 0;
+    min-height: 8rem;
+    grid-template-rows: auto minmax(0, 1fr);
+}
+
+.field-with-clear.fill.has-extra-row {
+    min-height: 13rem;
+    grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.field-with-clear.fill > select {
+    height: 100%;
+    min-height: 0;
+}
+
+/* The filter and tag columns of the database tab: a column, so that a `fill` list takes the free height; scrolls when
+   even the minimums do not fit / Колонки фильтров и тегов вкладки БД: колонка, чтобы список `fill` занимал свободную
+   высоту; прокручивается, когда не помещаются даже минимумы */
+.db-filters, .db-tags {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+}
+
+.db-filters > *, .db-tags > * {
+    flex: 0 0 auto;
+}
+
+.db-filters > .fill, .db-tags > .fill {
+    flex: 1 1 0;
+}
+
 /* No indent from the top / Без отступа сверху */
 .no-margin-top {
     margin-top: 0;
@@ -448,14 +531,14 @@ button[data-needs-checked]:disabled {
 /* CSS Grid markup for date pickers from and to / CSS Grid разметки для кнопок выбора дат от и до */
 .date-from-to-buttons-grid {
     display: grid;
-    grid-template-columns: auto max-content;
+    grid-template-columns: auto minmax(0, 8.5rem); /* the year must fit before the calendar icon; narrower only in a very narrow column */
     align-items: center;
     gap: 5px;
 }
 
 /* From and to date selection buttons / Кнопки выбора дат от и до */
 .date-from-to-buttons {
-    width: 110px;
+    width: 100%;
 }
 
 /* Filter application buttons / Кнопки применения фильтров */
@@ -494,7 +577,6 @@ button[data-needs-checked]:disabled {
 .radio-row-under-field {
     display: grid;
     grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
-    margin-right: calc(1.25rem + 5px); /* the width of .X-button and the gap of .control-X-button */
 }
 
 /* A radio button with its label: never split between lines / Радиокнопка с меткой: не разрывается между строками */

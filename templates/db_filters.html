@@ -10,12 +10,14 @@ Variables:
 
 
 {# Database dialog filter / Фильтр по списку чатов в базе данных #}
-<label for="{{ form_cfg.dialog_select }}" class="group-label no-margin-top">Filter by chat names</label>
-<div class="control-X-button">
+{# The list takes all the free height of the column (`fill`), `size` is only a fallback / Список занимает всю свободную
+   высоту колонки (`fill`), `size` - только запасное значение #}
+<div class="field-with-clear fill no-margin-top">
+    <label for="{{ form_cfg.dialog_select }}" class="group-label">Filter by chat names</label>
     <select class="select-element"
             id="{{ form_cfg.dialog_select }}"
             name="{{ form_cfg.dialog_select }}"
-            size="14"
+            size="6"
             title="For multiple selections, hold down Ctrl/Cmd"
             data-favorites-id="{{ tg_me.id }}"
             onchange="syncDbSourceFilter()"
@@ -80,8 +82,8 @@ Variables:
 
 
 {# Filtering database messages by message text / Фильтр по фрагменту текста сообщений #}
-<label for="{{ form_cfg.message_query }}" class="group-label">Filter by message text</label>
-<div class="control-X-button">
+<div class="field-with-clear">
+    <label for="{{ form_cfg.message_query }}" class="group-label">Filter by message text</label>
     <input type="text"
            id="{{ form_cfg.message_query }}"
            name="{{ form_cfg.message_query }}"
@@ -94,8 +96,8 @@ Variables:
 
 
 {# Filtering database messages by tags / Фильтр по тегам сообщений #}
-<label for="{{ form_cfg.tag_query }}" class="group-label">Filter by tags</label>
-<div class="control-X-button">
+<div class="field-with-clear">
+    <label for="{{ form_cfg.tag_query }}" class="group-label">Filter by tags</label>
     {% set placeholder_text = "Keywords separated by \"" ~ constants.tag_filter_separator ~ "\". For example: travel; recipes; work" %}
     <textarea class="filter_tags-textarea"
               id="{{ form_cfg.tag_query }}"
