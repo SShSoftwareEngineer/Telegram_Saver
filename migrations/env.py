@@ -6,6 +6,13 @@ The application passes an open connection (`config.attributes['connection']`, se
 the command line (`alembic ...`), the environment opens the database of the selected profile itself.
 Приложение передает открытое соединение (`config.attributes['connection']`, см. `schema_migrations.py`). При запуске из
 командной строки (`alembic ...`) окружение само открывает базу данных выбранного профиля.
+
+Alembic config (`alembic.ini`): the database is not set there, a new migration is made by
+`alembic revision --autogenerate -m "..."` with the profile chosen by `TELEGRAM_SAVER_PROFILE`; the file is ASCII-only
+(Alembic reads it in the system encoding, cp1251 on Russian Windows).
+Конфигурация Alembic (`alembic.ini`): база данных там не задана, новая миграция создается командой
+`alembic revision --autogenerate -m "..."` с профилем из `TELEGRAM_SAVER_PROFILE`; файл только из ASCII (Alembic
+читает его в системной кодировке, на русской Windows это cp1251).
 """
 
 from alembic import context
