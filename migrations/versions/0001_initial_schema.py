@@ -1,4 +1,7 @@
-"""Initial schema: the tables as they were before the migrations (created by `create_all`)
+"""
+Initial schema: the tables as they were before the migrations (created by `create_all`)
+
+Начальная схема: таблицы в том виде, в каком они были до миграций (созданные через `create_all`)
 
 Revision ID: 0001
 Revises: 

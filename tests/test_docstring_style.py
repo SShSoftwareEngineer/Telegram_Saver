@@ -28,11 +28,6 @@ MIGRATION_FUNCTIONS = ('upgrade', 'downgrade')
 # списка, иначе его тест сообщит «неожиданно прошел». Список опустошается пунктом F21.
 PENDING: set[str] = {
     'database_handler.py',
-    'migrations/env.py',
-    'migrations/versions/0001_initial_schema.py',
-    'migrations/versions/0002_biginteger_ids_unavailable_reason.py',
-    'migrations/versions/0003_source_chat_of_the_forwarded_messages.py',
-    'schema_migrations.py',
     'telegram_handler.py',
 }
 CYRILLIC = re.compile('[а-яА-ЯёЁ]')

@@ -1,4 +1,7 @@
-"""source chat of the forwarded messages
+"""
+Source chat of the forwarded messages
+
+Чат-источник пересланных сообщений
 
 Revision ID: 0003
 Revises: 0002

@@ -16,7 +16,7 @@ Alembic config (`alembic.ini`): the database is not set there, a new migration i
 """
 
 from alembic import context
-from sqlalchemy import create_engine
+from sqlalchemy import Connection, create_engine
 from config import ProjectDirs, ensure_profile_selected
 from database_handler import Base
 
@@ -24,23 +24,24 @@ config = context.config
 target_metadata = Base.metadata
 
 
-def _configure(connection) -> None:
+def _configure(connection: Connection) -> None:
     """
-    Common settings: the batch mode (SQLite cannot change a column in place, a table is rebuilt instead) and the
-    comparison of column types (`BigInteger` instead of `Integer`).
-    Общие настройки: пакетный режим (SQLite не умеет менять столбец на месте, таблица пересоздается) и сравнение типов
-    столбцов (`BigInteger` вместо `Integer`).
-    """
+    Set the common settings: the batch mode (SQLite cannot change a column in place, a table is rebuilt instead) and
+    the comparison of column types (`BigInteger` instead of `Integer`)
+    Задает общие настройки: пакетный режим (SQLite не умеет менять столбец на месте, таблица пересоздается) и
+    сравнение типов столбцов (`BigInteger` вместо `Integer`)
 
+    Args:
+        connection: The connection the migrations run on
+    """
     context.configure(connection=connection, target_metadata=target_metadata, render_as_batch=True, compare_type=True)
 
 
 def run_migrations() -> None:
     """
-    Runs the migrations on the passed connection or on the database of the selected profile
+    Run the migrations on the passed connection or on the database of the selected profile
     Выполняет миграции на переданном соединении или на базе данных выбранного профиля
     """
-
     connection = config.attributes.get('connection')
     if connection is not None:
         _configure(connection)

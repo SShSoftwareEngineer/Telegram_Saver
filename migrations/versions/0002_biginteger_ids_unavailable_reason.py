@@ -1,4 +1,7 @@
-"""BigInteger for the Telegram IDs (dialog_id, sender_id, message_id), the column files.unavailable_reason
+"""
+BigInteger for the Telegram IDs (dialog_id, sender_id, message_id), the column files.unavailable_reason
+
+BigInteger для ID Telegram (dialog_id, sender_id, message_id), столбец files.unavailable_reason
 
 Revision ID: 0002
 Revises: 0001
