@@ -1,19 +1,6 @@
 """
-The module contains the project configuration: profile, directories, constants and web form settings.
-Модуль содержит конфигурацию проекта: профиль, директории, константы и настройки веб-форм.
-
-BASE_DIR: the project root, the base of all paths
-PROFILE: the profile (environment variable `TELEGRAM_SAVER_PROFILE`): the name of the directory `profiles/<PROFILE>/`
-         with all the data of one Telegram account
-HOST, PORT: the address of the local web server
-class ProjectDirs: directories and files of the profile (settings, session, database, media, export, cache)
-class GlobalConst: constants of the project (limits, formats, labels, key names)
-class DialogTypes(Enum): IDs and names of the dialog types in Telegram
-class UnavailableReason(StrEnum): why a file of a saved message is not available (stored in the database)
-class MessageFileTypes(Enum): names, types, extensions and signatures of message files
-class TableNames: names of the database tables
-class FormCfg: configurations of the web interface form controls
-class TagsSorting: tag sorting options
+Project configuration: profile, directories, constants and web form settings
+Конфигурация проекта: профиль, каталоги, константы и настройки веб-форм
 """
 
 import os
@@ -43,10 +30,11 @@ PROFILE = read_profile(os.environ) or (_existing_profiles[0] if len(_existing_pr
 
 def ensure_profile_selected() -> None:
     """
-    Raises an error if no profile is selected (the application must not create its data outside a profile).
-    Выбрасывает ошибку, если профиль не выбран (приложение не должно создавать свои данные вне профиля).
+    Raise an error if no profile is selected (the application must not create its data outside a profile)
+    Выбрасывает ошибку, если профиль не выбран (приложение не должно создавать свои данные вне профиля)
+    Raises:
+        RuntimeError: If no profile is selected
     """
-
     if not PROFILE:
         raise RuntimeError('No profile selected: start the application with `python telegram_saver.py` or set '
                            f'{PROFILE_ENV_VAR} / Профиль не выбран: запустите `python telegram_saver.py` '
@@ -70,10 +58,9 @@ _profile_dir = PROFILES_DIR / (PROFILE or '_not_selected')
 @dataclass(frozen=True)
 class ProjectDirs:
     """
-    A class to hold the directory paths of the selected profile.
-    Класс для хранения путей к каталогам выбранного профиля.
-    All paths are absolute (built from the project root).
-    Все пути абсолютные (строятся от корня проекта).
+    Directory paths of the selected profile; all paths are absolute (built from the project root)
+    Пути к каталогам выбранного профиля; все пути абсолютные (строятся от корня проекта)
+
     Attributes:
         profile_dir (Path): Directory of the profile (`profiles/<PROFILE>/`)
         media_dir_name (str): Name of the media directory, also the URL prefix of the media files
@@ -106,8 +93,8 @@ class ProjectDirs:
 @dataclass(frozen=True)
 class GlobalConst:
     """
-    A class to hold constant values for the project.
-    Класс для хранения констант проекта.
+    Constant values of the project (limits, formats, labels, key names)
+    Константы проекта (лимиты, форматы, подписи, имена ключей)
     """
 
     # Download of the message files by size (see `telegram_handler.download_level`): up to `auto_preview_size` the file is
@@ -145,8 +132,8 @@ class GlobalConst:
 
 class DialogTypes(Enum):
     """
-    The class holds the IDs and names of the dialog types in Telegram.
-    Класс содержит ID и названия типов диалогов в Telegram.
+    IDs and names of the dialog types in Telegram
+    ID и названия типов диалогов в Telegram
     """
 
     CHANNEL = 1
@@ -157,16 +144,16 @@ class DialogTypes(Enum):
     @staticmethod
     def get_type_name(is_channel: bool, is_group: bool, is_user: bool) -> str:
         """
-        Returns the type name for a given dialog type.
-        Возвращает название типа для заданного типа диалога.
-        Attributes:
-            is_channel (bool): True if the dialog is a channel
-            is_group (bool): True if the dialog is a group
-            is_user (bool): True if the dialog is a user
-        Returns:
-            str: The type name of the dialog
-        """
+        Return the type name for the given dialog flags
+        Возвращает название типа для заданных признаков диалога
 
+        Args:
+            is_channel: True if the dialog is a channel
+            is_group: True if the dialog is a group
+            is_user: True if the dialog is a user
+        Returns:
+            The type name of the dialog (`UNKNOWN` if no flag is set)
+        """
         if is_channel:
             return DialogTypes.CHANNEL.name
         if is_group:
@@ -178,8 +165,8 @@ class DialogTypes(Enum):
 
 class UnavailableReason(StrEnum):
     """
-    Why a file of a saved message is not available (the values are stored in `files.unavailable_reason`).
-    Почему файл сохраненного сообщения недоступен (значения хранятся в `files.unavailable_reason`).
+    Why a file of a saved message is not available (the values are stored in `files.unavailable_reason`)
+    Почему файл сохраненного сообщения недоступен (значения хранятся в `files.unavailable_reason`)
     """
 
     TOO_LARGE = 'too_large'  # Over the download limit, not downloaded / Больше лимита, не загружен
@@ -189,8 +176,8 @@ class UnavailableReason(StrEnum):
 
 class MessageFileTypes(Enum):
     """
-    The class contains the names, types, extensions, and signatures of message files.
-    Класс содержит названия, типы, расширения и подписи файлов сообщений.
+    Names, types, extensions and signatures of message files
+    Названия, типы, расширения и подписи файлов сообщений
     """
 
     PHOTO = (1, 'Image', '.jpg', 'pho')
@@ -202,17 +189,17 @@ class MessageFileTypes(Enum):
     CONTENT = (7, 'Content', '.html', 'ctx')
     UNKNOWN = (10, 'Unknown', '.unk', 'unk')
 
-    def __init__(self, type_id: int, alt_text: str, default_ext: str, sign: str):
+    def __init__(self, type_id: int, alt_text: str, default_ext: str, sign: str) -> None:
         """
-        Initializes the MessageFileTypes enum.
-        Инициализация MessageFileTypes enum.
-        Attributes:
-            type_id (int): The ID of the file type.
-            alt_text (str): The alternative text for the file type.
-            default_ext (str): The default file extension for the file type.
-            sign (str): The short sign for the file type.
-        """
+        Set the attributes of a file type from the member value
+        Задает атрибуты типа файла из значения члена перечисления
 
+        Args:
+            type_id: The ID of the file type
+            alt_text: The alternative text for the file type
+            default_ext: The default file extension for the file type
+            sign: The short sign for the file type
+        """
         self.type_id = type_id
         self.alt_text = alt_text
         self.default_ext = default_ext
@@ -221,23 +208,24 @@ class MessageFileTypes(Enum):
     @classmethod
     def get_file_type_by_type_id(cls, type_id: int) -> 'MessageFileTypes':
         """
-        Returns the MessageFileTypes for a given file type_id.
-        Возвращает MessageFileTypes для заданного type_id файла.
-        Attributes:
-            type_id (int): The ID of the file type.
-        Returns:
-            MessageFileTypes: The corresponding MessageFileTypes enum member.
-        """
+        Return the member for the given file type ID
+        Возвращает член перечисления для заданного ID типа файла
 
+        Args:
+            type_id: The ID of the file type
+        Returns:
+            The corresponding member (`UNKNOWN` if the ID is not found)
+        """
         result = MessageFileTypes.UNKNOWN
         for item in cls:
             if item.type_id == type_id:
                 result = item
         return result
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """
-        Returns a string representation of the MessageFileTypes enum.
+        Return a string representation of the member
+        Возвращает строковое представление члена перечисления
         """
         return f'{self.__class__.__name__}.{self.name}'
 
@@ -245,8 +233,8 @@ class MessageFileTypes(Enum):
 @dataclass
 class TableNames:
     """
-    The class contains database tables names.
-    Класс содержит имена таблиц базы данных.
+    Names of the database tables
+    Имена таблиц базы данных
     """
 
     dialogs = 'dialogs'
@@ -262,16 +250,17 @@ class TableNames:
 class FormCfg:
     """
     Configurations of form controls in the web interface that allow you to obtain the values of all forms using
-    a single processing function.
+    a single processing function
     Конфигурации элементов управления форм в веб-интерфейсе, которые позволяют получать значения всех форм с помощью
-    одной функции обработки.
+    одной функции обработки
+
     Attributes:
-        tg_dialog_filter (dict): Telegram dialog filter form configuration
-        tg_message_filter (dict): Telegram message filter form configuration
-        db_message_filter (dict): Database message filter form configuration
-        db_detail_tags (dict): Database tag control form configuration
-        tg_checkbox_list (dict): Configuration of checkboxes Telegram messages list
-        db_checkbox_list (dict): Configuration of checkboxes database messages list
+        tg_dialog_filter: Telegram dialog filter form configuration
+        tg_message_filter: Telegram message filter form configuration
+        db_message_filter: Database message filter form configuration
+        db_detail_tags: Database tag control form configuration
+        tg_checkbox_list: Configuration of checkboxes Telegram messages list
+        db_checkbox_list: Configuration of checkboxes database messages list
     """
 
     # Telegram dialog filter form configuration / Конфигурация формы фильтра диалогов Telegram
@@ -316,14 +305,14 @@ class FormCfg:
     @staticmethod
     def get_form_cfg(form_cfg: dict) -> dict:
         """
-        Returns the configuration of controls of a given form for the form processing button.
-        Возвращает конфигурацию элементов управления заданной формы для кнопки обработки формы.
-        Attributes:
-            form_cfg (dict): The form configuration dictionary.
-        Returns:
-            dict: The button configuration dictionary.
-        """
+        Return the configuration of controls of the given form for the form processing button
+        Возвращает конфигурацию элементов управления заданной формы для кнопки обработки формы
 
+        Args:
+            form_cfg: The form configuration dictionary
+        Returns:
+            The button configuration dictionary
+        """
         result: dict[str, list[Any]] = {'radio': [], 'input': [], 'select': [], 'checkbox': [],
                                         'checkbox_list': []}  # Default structure, do not change key names
         for key, value in result.items():
@@ -342,8 +331,8 @@ class FormCfg:
 @dataclass
 class TagsSorting:
     """
-    The class contains tag sorting options.
-    Класс содержит опции сортировки тегов.
+    Tag sorting options
+    Варианты сортировки тегов
     """
 
     NAME_ASC = {'field': 'name', 'order': 'asc'}

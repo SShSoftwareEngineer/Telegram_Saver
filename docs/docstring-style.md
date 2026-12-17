@@ -9,8 +9,11 @@
 - Сначала описание по-английски, сразу под ним (без пустой строки) то же по-русски.
 - Затем одна пустая строка и секции Google: `Args:`, `Returns:`, `Yields:`, `Raises:`, `Attributes:`. Между секциями
   пустых строк нет.
-- Секции пишутся один раз и только по-английски (не переводятся). Пишутся тогда, когда есть что писать; в приватные
-  хелперы и dunder-методы добавляются, если смысл неочевиден.
+- Секции пишутся один раз и только по-английски (не переводятся). Пишутся тогда, когда есть что писать (решение
+  F21): `Raises` - всегда, если функция намеренно бросает исключение; `Returns` - если возвращается словарь, кортеж или
+  значение с единицами; `Args` - только для неочевидных параметров. В приватные хелперы и dunder-методы добавляются,
+  если смысл неочевиден. В `Args` и `Returns` типы не пишутся: они есть в аннотациях. Секция `Attributes` - только у
+  классов (поля dataclass и атрибуты), у функций ее нет.
 - Docstring модуля - только пара EN + RU, без перечня функций (он быстро устаревает).
 - Тесты оформляются так же: у `test_*` пара EN + RU, секции не нужны.
 - Длина строки 120.
@@ -71,7 +74,6 @@ Database access: a connection per unit of work
 # Seconds to wait for a connection / Секунды ожидания соединения
 CONNECT_TIMEOUT = 10
 
-
 def save_messages(message_ids: list[int]) -> dict[str, int]:
     """
     Save the checked messages and their files into the database
@@ -79,10 +81,8 @@ def save_messages(message_ids: list[int]) -> dict[str, int]:
 
     Args:
         message_ids: IDs of the Telegram messages to save
-
     Returns:
         Numbers of the saved and of the skipped messages
-
     Raises:
         DatabaseError: If the write fails (nothing is saved)
     """

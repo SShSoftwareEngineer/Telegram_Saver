@@ -7,8 +7,6 @@ one way (`TgMessageGroup._append_text`). The result is kept in the message text,
 геопозиция, место, контакт. Telegram отдает его структурированными полями; здесь он превращается в текстовый блок
 в двух видах (обычный текст для поиска и обрезки, безопасный HTML для показа), поэтому любое медиа попадает в группу
 сообщений одним способом (`TgMessageGroup._append_text`). Результат хранится в тексте сообщения, столбец БД не нужен.
-
-describe_media: builds the text block of the media of a message, or None if the media has no text
 """
 
 from html import escape
@@ -30,43 +28,66 @@ MAP_URLS = {'openstreetmap': 'https://www.openstreetmap.org/?mlat={lat}&mlon={lo
 
 def get_map_url_template() -> str:
     """
-    The link template of the map service chosen in `GlobalConst.map_service`; OpenStreetMap if the name is unknown
-    Шаблон ссылки сервиса карт, выбранного в `GlobalConst.map_service`; OpenStreetMap, если имя неизвестно
+    Return the link template of the map service chosen in `GlobalConst.map_service`
+    Возвращает шаблон ссылки сервиса карт, выбранного в `GlobalConst.map_service`
+    Returns:
+        The template with `{lat}` and `{lon}` (OpenStreetMap if the name is unknown)
     """
-
     return MAP_URLS.get(GlobalConst.map_service.strip().lower(), MAP_URLS['openstreetmap'])
 
 
 def _text_of(value: Any) -> str:
     """
-    Text of a Telethon field that is a string or, in new layers, `TextWithEntities` (the text is in `.text`)
-    Текст поля Telethon, которое является строкой или (в новых слоях) `TextWithEntities` (текст в `.text`)
-    """
+    Return the text of a Telethon field that is a string or, in new layers, `TextWithEntities` (the text is in `.text`)
+    Возвращает текст поля Telethon, которое является строкой или (в новых слоях) `TextWithEntities` (текст в `.text`)
 
+    Args:
+        value: The field value
+    Returns:
+        The text, an empty string for an empty field
+    """
     return str(getattr(value, 'text', value) or '')
 
 
 def _join(blocks: list[MediaText], plain_separator: str = '\n', html_separator: str = '<br>') -> MediaText:
     """
-    Joins the blocks: the plain texts and the HTMLs separately / Склеивает блоки: обычные тексты и HTML отдельно
-    """
+    Join the blocks: the plain texts and the HTMLs separately
+    Склеивает блоки: обычные тексты и HTML отдельно
 
+    Args:
+        blocks: Text blocks to join
+        plain_separator: Separator of the plain texts
+        html_separator: Separator of the HTMLs
+    Returns:
+        The joined block (empty parts are skipped)
+    """
     return (plain_separator.join(plain for plain, _ in blocks if plain),
             html_separator.join(html for _, html in blocks if html))
 
 
 def _plain_block(text: str) -> MediaText:
-    """A block of plain text without links / Блок обычного текста без ссылок"""
+    """
+    Make a block of plain text without links
+    Делает блок обычного текста без ссылок
 
+    Args:
+        text: The plain text
+    Returns:
+        The block: the text and its safe HTML
+    """
     return text, plain_text_to_html(text)
 
 
 def _describe_web_page(media: MessageMediaWebPage) -> MediaText | None:
     """
-    A web page preview: the address as a link and the shortened description
-    Превью веб-страницы: адрес ссылкой и сокращенное описание
-    """
+    Describe a web page preview: the address as a link and the shortened description
+    Описывает превью веб-страницы: адрес ссылкой и сокращенное описание
 
+    Args:
+        media: The web page media of a message
+    Returns:
+        The block, or None if the page has neither an address nor a description
+    """
     page = media.webpage
     url = getattr(page, 'url', None)
     description = getattr(page, 'description', None)
@@ -80,10 +101,15 @@ def _describe_web_page(media: MessageMediaWebPage) -> MediaText | None:
 
 def _location_block(geo: Any, prefix: str) -> MediaText | None:
     """
-    Coordinates and a link to the map (OpenStreetMap or Google Maps by the setting, no scripts of the map are loaded); None if there is no point
-    Координаты и ссылка на карту (OpenStreetMap или Google Maps по настройке, скрипты карты не загружаются); None, если точки нет
-    """
+    Describe a point: the coordinates and a link to the map (by the setting, no scripts of the map are loaded)
+    Описывает точку: координаты и ссылку на карту (по настройке, скрипты карты не загружаются)
 
+    Args:
+        geo: Telethon geo point
+        prefix: Label before the coordinates
+    Returns:
+        The block, or None if there is no point
+    """
     lat, lon = getattr(geo, 'lat', None), getattr(geo, 'long', None)
     if lat is None or lon is None:
         return None
@@ -94,10 +120,14 @@ def _location_block(geo: Any, prefix: str) -> MediaText | None:
 
 def _describe_location(media: MessageMediaGeo | MessageMediaGeoLive | MessageMediaVenue) -> MediaText | None:
     """
-    A location, a live location (the point at the moment of receiving) or a venue (a place with a title and address)
-    Геопозиция, живая геопозиция (точка на момент получения) или место (с названием и адресом)
-    """
+    Describe a location, a live location (the point at the moment of receiving) or a venue (title and address)
+    Описывает геопозицию, живую геопозицию (точка на момент получения) или место (с названием и адресом)
 
+    Args:
+        media: The location media of a message
+    Returns:
+        The block, or None if there is nothing to show
+    """
     blocks: list[MediaText] = []
     if isinstance(media, MessageMediaVenue):
         title = ', '.join(filter(None, [media.title, media.address]))
@@ -110,22 +140,30 @@ def _describe_location(media: MessageMediaGeo | MessageMediaGeoLive | MessageMed
 
 def _describe_contact(media: MessageMediaContact) -> MediaText:
     """
-    A contact: the name and the phone number (the vCard is not shown)
-    Контакт: имя и номер телефона (vCard не показывается)
-    """
+    Describe a contact: the name and the phone number (the vCard is not shown)
+    Описывает контакт: имя и номер телефона (vCard не показывается)
 
+    Args:
+        media: The contact media of a message
+    Returns:
+        The block
+    """
     name = ' '.join(filter(None, [media.first_name, media.last_name]))
     return _plain_block('Contact: ' + ', '.join(filter(None, [name, media.phone_number])))
 
 
 def _describe_poll(media: MessageMediaPoll) -> MediaText:
     """
-    A poll: the question, the answers and, if Telegram gave the results, the number of votes of each answer.
-    It is a snapshot at the moment of receiving the message.
-    Опрос: вопрос, варианты и, если Telegram отдал итоги, число голосов за каждый вариант.
-    Это снимок на момент получения сообщения.
-    """
+    Describe a poll: the question, the answers and, if Telegram gave the results, the votes of each answer
+    (a snapshot at the moment of receiving the message)
+    Описывает опрос: вопрос, варианты и, если Telegram отдал итоги, голоса за каждый вариант
+    (снимок на момент получения сообщения)
 
+    Args:
+        media: The poll media of a message
+    Returns:
+        The block
+    """
     poll = media.poll
     results = getattr(media.results, 'results', None) or []
     voters = {result.option: result for result in results}
@@ -159,14 +197,14 @@ _DESCRIBERS: tuple[tuple[type, Callable[[Any], MediaText | None]], ...] = (
 
 def describe_media(media: Any) -> MediaText | None:
     """
-    Builds the text block of the media of a message
+    Build the text block of the media of a message
     Строит текстовый блок медиа сообщения
-    Attributes:
-        media (Any): `message.media` (None for a message without media)
-    Returns:
-        MediaText | None: (plain text, safe HTML), or None if the media is of another kind or has no text
-    """
 
+    Args:
+        media: `message.media` (None for a message without media)
+    Returns:
+        (plain text, safe HTML), or None if the media is of another kind or has no text
+    """
     for media_class, describer in _DESCRIBERS:
         if isinstance(media, media_class):
             return describer(media)

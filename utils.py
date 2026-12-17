@@ -1,21 +1,6 @@
 """
-The module contains classes, functions, and variables that are used in other modules.
-Модуль содержит классы, функции и переменные, которые используются в других модулях.
-
-class StatusMessages: a class to hold status messages for the web interface.
-OPERATION_RUNNING, OPERATION_DONE, OPERATION_ERROR: states of the operation shown in the status bar
-request_status_touches: a context variable that tells the request middleware the request used the status bar
-parse_date_string: a function to parse a filter date (ISO) into the start or the end of that local day
-local_day_start: a function returning the start of the local day, the given number of days ago
-to_utc: a function to convert a datetime to UTC (naive datetimes are local time)
-to_local: a function to convert a datetime to the local time zone of the system (naive datetimes are local time)
-clean_file_path: a function to clean a file or directory name from invalid characters
-format_files_report: a function to form the summary line of the files of a message group (`2 Images, Video`)
-class ChatSource: the chat a message of "Saved Messages" was forwarded from (key and label of a filter option)
-split_source_keys: a function for the filter by the source chat
-limit_list: a function to cut a long list of report lines and mark the continuation
-delete_media_files: a function to delete media files and the directories left empty
-status_messages: a global instance of StatusMessages
+Shared helpers: status messages of the web interface, dates, file names, avatars, cache and media cleaning
+Общие помощники: статусные сообщения веб-интерфейса, даты, имена файлов, аватарки, очистка кэша и медиа
 """
 
 import base64
@@ -46,15 +31,16 @@ request_status_touches: ContextVar[list[bool] | None] = ContextVar('request_stat
 @dataclass
 class StatusMessages:
     """
-    A class to hold status messages for the web interface.
-    Класс для хранения статусных сообщений для веб-интерфейса.
+    Status messages for the web interface
+    Статусные сообщения для веб-интерфейса
+
     Attributes:
-        operation (str): Current operation.
-        state (str): State of the operation: running, done or error (empty before the first operation).
-        progress (str): Progress of the running operation (e.g. `37%`), shown right after the spinner.
-        report_list (list[str] | None): Report messages.
-        messages (dict): Messages for the web interface.
-        version (int): Counter of updates; the page sends the last one it has seen, so unchanged messages are not
+        operation: Current operation
+        state: State of the operation: running, done or error (empty before the first operation)
+        progress: Progress of the running operation (e.g. `37%`), shown right after the spinner
+        report_list: Report messages
+        messages: Messages for the web interface
+        version: Counter of updates; the page sends the last one it has seen, so unchanged messages are not
             sent and not redrawn.
     """
 
@@ -66,22 +52,22 @@ class StatusMessages:
     version: int = 0
 
     def mess_update(self, operation: str, report: str, new_list: bool = False, state: str = OPERATION_RUNNING,
-                    progress: str = ''):
+                    progress: str = '') -> None:
         """
         Sets the current status messages for the web interface. Every call marks the operation as running; the end
         of the operation is marked by `finish` (the request middleware calls it when the request is over).
         Устанавливает текущие статусные сообщения для веб-интерфейса. Каждый вызов помечает операцию как идущую;
         конец операции отмечает `finish` (его вызывает middleware запросов, когда запрос завершен).
-        Attributes:
-            operation (str): Current operation description
-            report (str): Report message to add
-            new_list (bool): If True, starts a new report list
-            state (str): State of the operation (`OPERATION_RUNNING` by default; the error handler passes
+
+        Args:
+            operation: Current operation description
+            report: Report message to add
+            new_list: If True, starts a new report list
+            state: State of the operation (`OPERATION_RUNNING` by default; the error handler passes
                 `OPERATION_ERROR`)
-            progress (str): Progress of the operation (e.g. `37%`); every call sets it, so a call without it
+            progress: Progress of the operation (e.g. `37%`); every call sets it, so a call without it
                 clears the progress
         """
-
         touched = request_status_touches.get()
         if touched is not None:
             touched.append(True)  # The current request has changed the status bar / Текущий запрос менял строку статуса
@@ -114,16 +100,16 @@ class StatusMessages:
         # Вывод сообщения отчета в консоль
         print(f'{current_time}  {self.operation} - {report}')
 
-    def finish(self, error: bool = False):
+    def finish(self, error: bool = False) -> None:
         """
         Marks the current operation as finished (a check mark or a cross instead of the spinner). Does nothing if there
         is no operation or it is already marked. The reports are not touched.
         Помечает текущую операцию как завершенную (галочка или крестик вместо крутилки). Ничего не делает, если
         операции нет или она уже отмечена. Отчеты не меняются.
-        Attributes:
-            error (bool): The operation has failed
-        """
 
+        Args:
+            error: The operation has failed
+        """
         new_state = OPERATION_ERROR if error else OPERATION_DONE
         if not self.operation or self.state == new_state:
             return
@@ -139,7 +125,6 @@ class StatusMessages:
         HTML заголовка операции: метка, значок состояния (всегда на одном месте, сразу после метки) и экранированный
         текст операции. Крутилка - CSS-анимация, поэтому странице не нужен для нее скрипт.
         """
-
         mark = {OPERATION_RUNNING: '<span class="sb-spinner" title="In progress"></span> ',
                 OPERATION_DONE: '<span class="sb-mark" title="Finished">✅</span> ',
                 OPERATION_ERROR: '<span class="sb-mark" title="Failed">❌</span> '}.get(self.state, '')
@@ -158,7 +143,6 @@ def format_file_size(size: int | None) -> str:
     File size in the units the user knows: `12.3 MB`, `45.6 KB`, `789 B` (1 MB = 2**20 bytes, as the download limit)
     Размер файла в понятных единицах: `12.3 MB`, `45.6 KB`, `789 B` (1 MB = 2**20 байт, как и предельный размер)
     """
-
     size = size or 0
     if size >= 2 ** 20:
         return f'{size / 2 ** 20:.1f} MB'
@@ -177,13 +161,13 @@ def parse_date_string(date_str: str | None, end_of_day: bool = False) -> datetim
     времени системы: 00:00:00 или, при `end_of_day`, 23:59:59.999999. Результат aware, чтобы Telethon (наивную дату он
     считает UTC) и база данных (хранит UTC) получали верный момент. Любой другой формат - не дата формы: результат
     None, фильтр выключен.
-    Attributes:
-        date_str (str | None): date string from the form
-        end_of_day (bool): the end of the day instead of its start
-    Returns:
-        datetime | None: aware datetime in the local time zone, or None if the string is empty or not a valid date
-    """
 
+    Args:
+        date_str: date string from the form
+        end_of_day: the end of the day instead of its start
+    Returns:
+        aware datetime in the local time zone, or None if the string is empty or not a valid date
+    """
     if not date_str:
         return None
     try:
@@ -199,12 +183,12 @@ def local_day_start(days_ago: int = 0) -> datetime:
     """
     Start (00:00:00) of the local day, the given number of days ago, as an aware datetime
     Начало (00:00:00) локального дня, заданное число дней назад, как aware дата-время
-    Attributes:
-        days_ago (int): number of days back from today
-    Returns:
-        datetime: aware datetime in the local time zone
-    """
 
+    Args:
+        days_ago: number of days back from today
+    Returns:
+        aware datetime in the local time zone
+    """
     day = (datetime.now() - timedelta(days=days_ago)).replace(hour=0, minute=0, second=0, microsecond=0)
     return to_local(day)
 
@@ -213,12 +197,12 @@ def to_utc(value: datetime) -> datetime:
     """
     Converts a datetime to UTC. A naive datetime is local time of the system (the Python rule), not UTC.
     Переводит дату-время в UTC. Наивная дата-время - это локальное время системы (правило Python), а не UTC.
-    Attributes:
-        value (datetime): date and time
-    Returns:
-        datetime: aware datetime in UTC
-    """
 
+    Args:
+        value: date and time
+    Returns:
+        aware datetime in UTC
+    """
     return value.astimezone(timezone.utc)
 
 
@@ -228,12 +212,12 @@ def to_local(value: datetime) -> datetime:
     already local time: it only gets the time zone.
     Переводит дату-время в локальный часовой пояс системы (пояс из настроек ОС). Наивная дата-время уже локальная:
     ей только присваивается часовой пояс.
-    Attributes:
-        value (datetime): date and time
-    Returns:
-        datetime: aware datetime in the local time zone
-    """
 
+    Args:
+        value: date and time
+    Returns:
+        aware datetime in the local time zone
+    """
     return value.astimezone()
 
 
@@ -241,12 +225,12 @@ def clean_file_path(file_path: str | None) -> str | None:
     """
     A function to clean a file or directory name from invalid characters
     Функция очищает имя файла или директории от недопустимых символов
-    Attributes:
-        file_path (str | None): The original file or directory name
-    Returns:
-        str | None: The cleaned file or directory name
-    """
 
+    Args:
+        file_path: The original file or directory name
+    Returns:
+        The cleaned file or directory name
+    """
     clean_filepath = None
     if file_path:
         # Replace invalid Windows/Linux/URL characters: spaces, apostrophes, parentheses, ampersands, percent signs
@@ -281,12 +265,12 @@ def format_files_report(file_type_ids: Iterable[int]) -> str:
     файлами есть число и множественная форма, у одного файла - только название типа, типы идут по алфавиту, тип без
     файлов не показывается. Служебный файл с HTML самого сообщения и картинки-превью видео не считаются
     (`UNCOUNTED_FILE_TYPES`). Строка не хранится: она формируется при каждом показе списка.
-    Attributes:
-        file_type_ids (Iterable[int]): type IDs (`MessageFileTypes.type_id`) of the group files, one per file
-    Returns:
-        str: the summary line, empty if there are no counted files
-    """
 
+    Args:
+        file_type_ids: type IDs (`MessageFileTypes.type_id`) of the group files, one per file
+    Returns:
+        the summary line, empty if there are no counted files
+    """
     counts = Counter(file_type.alt_text for file_type in map(MessageFileTypes.get_file_type_by_type_id, file_type_ids)
                      if file_type not in UNCOUNTED_FILE_TYPES)
     return ', '.join(f'{count} {alt_text}s' if count > 1 else alt_text for alt_text, count in sorted(counts.items()))
@@ -300,12 +284,13 @@ SOURCE_NAME_PREFIX = 'name:'
 @dataclass(frozen=True)
 class ChatSource:
     """
-    The chat a message of "Saved Messages" was forwarded from (the filter by the source of the forwarding).
-    Чат, из которого переслано сообщение «Избранного» (фильтр по источнику пересылки).
+    The chat a message of "Saved Messages" was forwarded from (the filter by the source of the forwarding)
+    Чат, из которого переслано сообщение «Избранного» (фильтр по источнику пересылки)
+
     Attributes:
-        chat_id (int | None): the marked ID of the chat (the same as `dialog_id`), None if Telegram gives only a name
+        chat_id: the marked ID of the chat (the same as `dialog_id`), None if Telegram gives only a name
             (the author hides the link to the account)
-        title (str): the title of the chat, or the name of the author if there is no ID
+        title: the title of the chat, or the name of the author if there is no ID
     """
 
     chat_id: int | None
@@ -321,7 +306,10 @@ class ChatSource:
 
     @property
     def label(self) -> str:
-        """The text of the option: the title, or the ID if the title is not known / Текст пункта: название или ID"""
+        """
+        The text of the option: the title, or the ID if the title is not known
+        Текст пункта: название или ID
+        """
         return self.title or f'Chat {self.chat_id}'
 
 
@@ -331,12 +319,12 @@ def split_source_keys(keys: Iterable[str]) -> tuple[list[int], list[str]]:
     a key that is neither is ignored
     Делит выбранные ключи фильтра источников (`ChatSource.key`) на ID чатов и имена авторов без ID; ключ, который не
     относится ни к тем, ни к другим, пропускается
-    Attributes:
-        keys (Iterable[str]): selected keys
-    Returns:
-        tuple[list[int], list[str]]: the chat IDs and the names
-    """
 
+    Args:
+        keys: selected keys
+    Returns:
+        the chat IDs and the names
+    """
     chat_ids: list[int] = []
     names: list[str] = []
     for key in keys:
@@ -354,13 +342,13 @@ def limit_list(items: list[str], max_items: int) -> list[str]:
     """
     Cuts a long list of report lines to `max_items` and adds '...' as a sign of the continuation
     Обрезает длинный список строк отчета до `max_items` и добавляет '...' как признак продолжения
-    Attributes:
-        items (list[str]): Report lines
-        max_items (int): Maximum number of lines to keep
-    Returns:
-        list[str]: The same lines or the first `max_items` of them and '...'
-    """
 
+    Args:
+        items: Report lines
+        max_items: Maximum number of lines to keep
+    Returns:
+        The same lines or the first `max_items` of them and '...'
+    """
     if len(items) <= max_items:
         return items
     return [*items[:max_items], '...']
@@ -374,13 +362,13 @@ def delete_media_files(media_dir: str | Path, file_paths: Iterable[str]) -> tupl
     Удаляет файлы медиа (пути относительно директории медиа), затем директории, оставшиеся пустыми, поднимаясь вверх по
     дереву до директории медиа (она остается всегда). Непустая директория останавливает подъем. Ошибки не прерывают
     работу: файл остается, а его ошибка возвращается. Путь вне директории медиа никогда не затрагивается.
-    Attributes:
-        media_dir (str | Path): Media directory
-        file_paths (Iterable[str]): File paths relative to the media directory
-    Returns:
-        tuple[int, list[str]]: Number of deleted files and the error descriptions
-    """
 
+    Args:
+        media_dir: Media directory
+        file_paths: File paths relative to the media directory
+    Returns:
+        Number of deleted files and the error descriptions
+    """
     root = Path(media_dir).resolve()
     deleted_count = 0
     errors: list[str] = []
@@ -416,7 +404,6 @@ def find_avatar(cache_dir: Path, dialog_id: int) -> str | None:
     Ищет аватарку диалога в кэше: файл `_avatars/<dialog_id>/<photo_id>.jpg` (самый новый, если их несколько).
     Возвращает его путь относительно директории кэша или None, если ее нет (без сети и базы данных).
     """
-
     avatar_dir = cache_dir / GlobalConst.cache_avatars_dir / str(dialog_id)
     try:
         files = [path for path in avatar_dir.glob('*.jpg') if path.is_file()]
@@ -433,7 +420,6 @@ def avatar_data_uri(cache_dir: Path, dialog_id: int, max_bytes: int = 200 * 2 **
     Аватарка диалога из кэша в виде адреса `data:` для автономного HTML файла (файл открывается с диска, поэтому
     ссылаться на кэш он не может). None, если аватарки нет или она неожиданно большая.
     """
-
     relative_path = find_avatar(cache_dir, dialog_id)
     if not relative_path:
         return None
@@ -453,7 +439,6 @@ def avatar_initials(title: str | None) -> str:
     Инициалы для чата без фото, как в Telegram: первые буквы первых двух слов названия (одна буква для одного слова,
     '?', если букв нет совсем).
     """
-
     words = re.findall(r'[^\W_]+', title or '')[:2]
     return ''.join(word[0] for word in words).upper() or '?'
 
@@ -465,7 +450,6 @@ def avatar_color(dialog_id: int) -> str:
     Цвет фона заглушки аватарки: зависит только от ID диалога, поэтому у чата один и тот же цвет на обеих вкладках и
     после каждого запуска.
     """
-
     return f'hsl({abs(int(dialog_id)) * 47 % 360}, 45%, 48%)'
 
 
@@ -476,7 +460,6 @@ def remove_empty_dirs(directory: Path, stop: Path) -> None:
     Удаляет `directory`, затем его родителей, пока они пусты, вплоть до `stop` (он остается). Каталог вне `stop` не
     затрагивается никогда.
     """
-
     while directory != stop and stop in directory.parents:
         try:
             directory.rmdir()
@@ -490,7 +473,6 @@ def _cache_files(cache_dir: Path) -> list[Path]:
     The files of the cache without the chat avatars (`GlobalConst.cache_avatars_dir`): the previews and the videos
     Файлы кэша без аватарок чатов (`GlobalConst.cache_avatars_dir`): превью и видео
     """
-
     if not cache_dir.is_dir():
         return []
     avatars_dir = cache_dir / GlobalConst.cache_avatars_dir
@@ -505,14 +487,14 @@ def clean_cache(cache_dir: Path, max_age_days: int, now: datetime | None = None)
     Удаляет кэшированные превью и видео, измененные последний раз более `max_age_days` дней назад, и оставшиеся пустыми
     директории. Аватарки чатов не удаляются никогда. Ошибки не прерывают работу: файл остается, а его ошибка
     возвращается.
-    Attributes:
-        cache_dir (Path): Cache directory
-        max_age_days (int): Maximum age of a file in days
-        now (datetime | None): The current time (for tests)
-    Returns:
-        tuple[int, list[str]]: Number of deleted files and the error descriptions
-    """
 
+    Args:
+        cache_dir: Cache directory
+        max_age_days: Maximum age of a file in days
+        now: The current time (for tests)
+    Returns:
+        Number of deleted files and the error descriptions
+    """
     limit = ((now or datetime.now()) - timedelta(days=max_age_days)).timestamp()
     deleted_count = 0
     errors: list[str] = []
