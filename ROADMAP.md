@@ -588,7 +588,7 @@ _Решение пользователя: код сначала, портфол�
   `web`; (2) `web/main.py`, `web/middleware.py`, `web/routers/service.py`, `web/routers/telegram.py`;
   (3) `schema_migrations.py`, `migrations/env.py`, три ревизии; (4) `database_handler.py`; (5) `telegram_handler.py`
   (только docstring и аннотации).
-  Прогресс прохода 1: группа 1 сделана (из `PENDING` убраны 5 файлов), группа 2 сделана (4 файла веб-слоя), группа 3 сделана (`schema_migrations.py`, `migrations/env.py`, три ревизии; остались 2: `database_handler.py` и `telegram_handler.py`). Шаблон `migrations/script.py.mako` пока создает ревизии в старом виде (сообщение сразу после `"""`, без русского перевода), хотя `docs/docstring-style.md` описывает его как уже приведенный: привести в проходе 2 (вопрос 2); в `docs/docstring-style.md` исправлен
+  Прогресс прохода 1: группа 1 сделана (из `PENDING` убраны 5 файлов), группа 2 сделана (4 файла веб-слоя), группа 3 сделана (`schema_migrations.py`, `migrations/env.py`, три ревизии; остался 1: `telegram_handler.py`), группа 4 сделана (`database_handler.py`; новые аннотации открыли `mypy` тела функций: ошибок в файле стало 5 вместо 1, это замечания к коду для прохода 2, не к аннотациям). Шаблон `migrations/script.py.mako` пока создает ревизии в старом виде (сообщение сразу после `"""`, без русского перевода), хотя `docs/docstring-style.md` описывает его как уже приведенный: привести в проходе 2 (вопрос 2); в `docs/docstring-style.md` исправлен
   образец (между секциями нет пустых строк, как требуют правило и тест).
 
 - [ ] P25. `get_dialogs()` лишний раз: `TelegramHandler.get_dialog_list` обращается к Telegram при каждом применении фильтра

@@ -1,24 +1,6 @@
 """
-The module contains model classes and functions for working with an SQLite database using SQLAlchemy.
-Модуль содержит классы моделей и функции для работы с базой данных SQLite через SQLAlchemy.
-
-class DatabaseHandler: a class to represent handle database operations.
-class Base(DeclarativeBase): a declarative class for creating tables in the database
-class DbDialog(Base): a class to represent a dialog (chat) in the database.
-class DbDialogType(Base): a class to represent a type of dialog (chat) in the database.
-class DbFile(Base): a class to represent a file associated with a message group in the database.
-class DbFileType(Base): a class to represent a type of file associated with a message group in the database.
-class DbMessageGroup(Base): a class to represent a message group in the database.
-class UtcDateTime(TypeDecorator): a column type for date and time stored in UTC
-utc_now: a function returning the current moment as an aware datetime in UTC
-class DbTag(Base): a class to represent a tag associated with a message group in the database.
-is_no_tags_name: a function telling whether a name is the special "(No tags)" name of the tag filter
-class TagChange: the result of a tag operation for the page (the number of changed groups, the SELECT strings)
-class DbCurrentState: a class representing the current state of the database client
-class DbMessageSortFilter: a class to represent sorting and filtering of message groups in the database.
-get_db_handler: a function returning the shared DatabaseHandler (created lazily on the first call)
-message_group_tag_links: a relationship table for many-to-many relationship between message groups and tags
-ModelType: a TypeVar for model classes, bound to Base
+Database access: the SQLAlchemy models, the sorting and filter of the messages and the handler of the SQLite database
+Доступ к базе данных: модели SQLAlchemy, сортировка и фильтр сообщений и обработчик базы данных SQLite
 """
 
 from collections.abc import Iterable
@@ -62,11 +44,29 @@ class UtcDateTime(TypeDecorator):  # pylint: disable=too-many-ancestors,abstract
     cache_ok = True
 
     def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:
-        """Converts a value to UTC before writing to the database / Переводит значение в UTC перед записью в БД"""
+        """
+        Convert a value to UTC before writing to the database
+        Переводит значение в UTC перед записью в БД
+
+        Args:
+            value: Date and time (naive means local time)
+            dialect: SQLAlchemy dialect (not used)
+        Returns:
+            The aware value in UTC, or None
+        """
         return to_utc(value) if value is not None else None
 
     def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:
-        """Marks a value read from the database as UTC / Помечает значение, прочитанное из БД, как UTC"""
+        """
+        Mark a value read from the database as UTC
+        Помечает значение, прочитанное из БД, как UTC
+
+        Args:
+            value: Date and time as read from the database
+            dialect: SQLAlchemy dialect (not used)
+        Returns:
+            The aware value in UTC, or None
+        """
         if value is None:
             return None
         return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
@@ -77,7 +77,6 @@ def utc_now() -> datetime:
     Current moment as an aware datetime in UTC (a column default)
     Текущий момент как aware дата-время в UTC (значение столбца по умолчанию)
     """
-
     return datetime.now(timezone.utc)
 
 
@@ -114,12 +113,12 @@ def escape_like(value: str) -> str:
     search query is matched literally
     Экранирует символы, имеющие особый смысл в шаблоне LIKE (%, _ и сам символ экранирования), чтобы поисковый запрос
     сравнивался буквально
-    Attributes:
-        value (str): search query
-    Returns:
-        str: the query for use in a LIKE pattern with `escape=LIKE_ESCAPE_CHAR`
-    """
 
+    Args:
+        value: search query
+    Returns:
+        the query for use in a LIKE pattern with `escape=LIKE_ESCAPE_CHAR`
+    """
     return (value.replace(LIKE_ESCAPE_CHAR, LIKE_ESCAPE_CHAR * 2)
             .replace('%', f'{LIKE_ESCAPE_CHAR}%').replace('_', f'{LIKE_ESCAPE_CHAR}_'))
 
@@ -130,7 +129,6 @@ def _unicode_lower(value: Any) -> Any:
     Приводит строку к нижнему регистру для любого алфавита (встроенная `lower()` в SQLite умеет только ASCII);
     остальные значения не меняются
     """
-
     return value.lower() if isinstance(value, str) else value
 
 
@@ -174,7 +172,6 @@ class DbMessageGroup(Base):  # pylint: disable=too-few-public-methods
         Возвращает данные группы сообщений в виде словаря для экспорта в HTML или JSON (`date` - для чтения, `date_iso` -
         ISO 8601 с часовым поясом - для программ)
         """
-
         export_data = {'dialog_id': self.dialog_id,
                        'dialog_title': self.dialog.title if self.dialog else '',
                        'source_chat_id': self.source_chat_id,
@@ -242,9 +239,8 @@ class DbDialogType(Base):  # pylint: disable=too-few-public-methods
 
 class DbFile(Base):  # pylint: disable=too-few-public-methods
     """
-    A class to represent a file associated with a message group in the database.
-    Класс для представления файла, связанного с группой сообщений в базе данных.
-    is_exists: Check for the existing file in the file system
+    A file associated with a message group in the database
+    Файл, связанный с группой сообщений в базе данных
     """
 
     __tablename__ = TableNames.files  # Table name in the database / Имя таблицы в базе данных
@@ -293,18 +289,19 @@ class DbFileType(Base):  # pylint: disable=too-few-public-methods
 @dataclass
 class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
     """
-    A class to represent sorting and filtering of message groups in the database.
-    Класс для представления параметров сортировки и фильтра для групп сообщений в базе данных.
+    Sorting and filtering of message groups in the database
+    Параметры сортировки и фильтра для групп сообщений в базе данных
+
     Attributes:
-        selected_dialog_list (list[int] | None): list of selected dialog IDs for filtering messages
-        selected_source_list (list[str] | None): keys of the selected chats the messages were forwarded from
-        sorting_field (str): field to sort messages by (date or dialog)
-        sort_order (bool): sort order: descending (True) or ascending (False)
-        date_from (datetime | None): date from which to get messages
-        date_to (datetime | None): date to which to get messages
-        message_query (str | None): filter by message text
-        tag_query (list[str] | None): filter by message tags
-        tag_match_all (bool): the tag filter mode: every keyword must match (True, AND) or any (False, OR)
+        selected_dialog_list: list of selected dialog IDs for filtering messages
+        selected_source_list: keys of the selected chats the messages were forwarded from
+        sorting_field: field to sort messages by (date or dialog)
+        sort_order: sort order: descending (True) or ascending (False)
+        date_from: date from which to get messages
+        date_to: date to which to get messages
+        message_query: filter by message text
+        tag_query: filter by message tags
+        tag_match_all: the tag filter mode: every keyword must match (True, AND) or any (False, OR)
     """
 
     _selected_dialog_list: list[int] | None = None
@@ -328,12 +325,13 @@ class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
         return self._selected_dialog_list
 
     @selected_dialog_list.setter
-    def selected_dialog_list(self, value: list[int]):
+    def selected_dialog_list(self, value: list[int]) -> None:
         """
         Sets the list of selected dialogs for filtering messages by dialogs
         Задает список выбранных диалогов для фильтрации сообщений по диалогам
-        Attributes:
-            value (list[int]): selected dialog IDs
+
+        Args:
+            value: selected dialog IDs
         """
         if value:
             self._selected_dialog_list = value
@@ -349,17 +347,18 @@ class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
         return self._selected_source_list
 
     @selected_source_list.setter
-    def selected_source_list(self, value: list[str] | None):
+    def selected_source_list(self, value: list[str] | None) -> None:
         """
         Sets the keys of the selected source chats (an empty list or None: no filter)
         Задает ключи выбранных чатов-источников (пустой список или None: фильтра нет)
-        Attributes:
-            value (list[str] | None): keys of the selected sources
+
+        Args:
+            value: keys of the selected sources
         """
         self._selected_source_list = list(value) if value else None
 
     @property
-    def sorting_field(self):
+    def sorting_field(self) -> str | None:
         """
         Returns the field by which messages are sorted
         Возвращает поле, по которому сортируются сообщения
@@ -367,7 +366,7 @@ class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
         return self._sorting_field
 
     @sorting_field.setter
-    def sorting_field(self, value: str):
+    def sorting_field(self, value: str) -> None:
         """
         Sets the field by which messages are sorted
         Задает поле, по которому сортируются сообщения
@@ -379,18 +378,19 @@ class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
         """
         Returns the sort order of messages by a specified field
         Возвращает порядок сортировки сообщений по заданному полю
-        Return:
-            bool: sort order
+        Returns:
+            sort order
         """
         return self._sort_order
 
     @sort_order.setter
-    def sort_order(self, value: str):
+    def sort_order(self, value: str) -> None:
         """
         Sets the order of sorting messages by a specified field
         Устанавливает порядок сортировки сообщений по заданному полю
-        Attributes:
-            value (str): form data
+
+        Args:
+            value: form data
         """
         self._sort_order = value != '0'  # False if value == '0' else True
 
@@ -399,18 +399,19 @@ class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
         """
         Returns the date from which to receive messages
         Возвращает дату, с которой получать сообщения
-        Return:
-            datetime | None: date from which to receive messages
+        Returns:
+            date from which to receive messages
         """
         return self._date_from
 
     @date_from.setter
-    def date_from(self, value: str):
+    def date_from(self, value: str) -> None:
         """
         Sets the date from which to receive messages
         Устанавливает дату, с которой получать сообщения
-        Attributes:
-            value (str): form data
+
+        Args:
+            value: form data
         """
         self._date_from = parse_date_string(value)
 
@@ -419,18 +420,19 @@ class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
         """
         Returns the date until which messages should be received
         Возвращает дату, до которой получать сообщения
-        Return:
-            datetime | None: date until which messages should be received
+        Returns:
+            date until which messages should be received
         """
         return self._date_to
 
     @date_to.setter
-    def date_to(self, value: str):
+    def date_to(self, value: str) -> None:
         """
         Sets the date until which to receive messages
         Устанавливает дату, до которой получать сообщения
-        Attributes:
-            value (str): form data
+
+        Args:
+            value: form data
         """
         self._date_to = parse_date_string(value, end_of_day=True)  # the last day is included / последний день включен
 
@@ -439,18 +441,19 @@ class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
         """
         Returns a filter by message text
         Возвращает фильтр по тексту сообщений
-        Return:
-            str | None: message text fragment
+        Returns:
+            message text fragment
         """
         return self._message_query
 
     @message_query.setter
-    def message_query(self, value: str):
+    def message_query(self, value: str) -> None:
         """
         Sets a filter by message text
         Устанавливает фильтр по тексту сообщений
-        Attributes:
-            value (str): form data
+
+        Args:
+            value: form data
         """
         self._message_query = value if value else None
 
@@ -459,13 +462,13 @@ class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
         """
         Returns a list of filters by message tags
         Возвращает список фильтров по тегам сообщений
-        Return:
-            list[str] | None: message tag fragments
+        Returns:
+            message tag fragments
         """
         return self._tag_query
 
     @tag_query.setter
-    def tag_query(self, value: str):
+    def tag_query(self, value: str) -> None:
         """
         Sets a list of filters by message tags. The keywords are the parts between the separators (the spaces inside a
         part stay: `art ad` is one keyword); the edges are trimmed, the empty parts are dropped (an empty keyword would
@@ -473,8 +476,9 @@ class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
         Устанавливает список фильтров по тегам сообщений. Ключевые слова - части между разделителями (пробелы внутри
         части сохраняются: `art ad` - одно слово); края обрезаются, пустые части отбрасываются (пустое слово совпало бы
         с любым тегом). Нет слов: фильтр выключен.
-        Attributes:
-            value (str): form data
+
+        Args:
+            value: form data
         """
         keywords = [tag.strip() for tag in value.split(GlobalConst.tag_filter_separator)] if value else []
         self._tag_query = [keyword for keyword in keywords if keyword] or None
@@ -484,20 +488,21 @@ class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
         """
         Returns the mode of the tag filter: True - every keyword must match (AND), False - any keyword (OR)
         Возвращает режим фильтра по тегам: True - должны совпасть все слова (И), False - любое слово (ИЛИ)
-        Return:
-            bool: the AND mode
+        Returns:
+            the AND mode
         """
         return self._tag_match_all
 
     @tag_match_all.setter
-    def tag_match_all(self, value: str):
+    def tag_match_all(self, value: str) -> None:
         """
         Sets the mode of the tag filter from the radio buttons of the form: '1' - AND, anything else (also a missing
         value) - OR, the default
         Устанавливает режим фильтра по тегам по радиокнопкам формы: '1' - И, все остальное (в том числе отсутствие
         значения) - ИЛИ, режим по умолчанию
-        Attributes:
-            value (str): form data
+
+        Args:
+            value: form data
         """
         self._tag_match_all = value == '1'
 
@@ -508,7 +513,6 @@ class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
         Устанавливает фильтры вкладки по умолчанию: последние `db_last_days_by_default` дней (с начала локального дня),
         сортировка по дате, сначала новые (как выставлены радиокнопки формы фильтра), других фильтров нет.
         """
-
         self._selected_dialog_list = None
         self.sorting_field = '0'  # by date / по дате
         self.sort_order = '1'  # descending / по убыванию
@@ -525,11 +529,12 @@ class TagChange:
     """
     The result of a tag operation for the page
     Результат операции с тегами для страницы
+
     Attributes:
-        changed (int): the number of message groups the operation really changed
-        current_tags_select (str | None): SELECT string with the tags of the open message, None if the open message was
+        changed: the number of message groups the operation really changed
+        current_tags_select: SELECT string with the tags of the open message, None if the open message was
             not processed (the field of the page stays as it is)
-        all_tags_select (str): SELECT string with all tags
+        all_tags_select: SELECT string with all tags
     """
 
     changed: int
@@ -540,14 +545,15 @@ class TagChange:
 @dataclass
 class DbCurrentState:
     """
-    A class representing the current state of the database client
-    Класс, содержащий текущее состояние клиента базы данных.
+    The current state of the database client
+    Текущее состояние клиента базы данных
+
     Attributes:
-        dialog_list (list[DbDialog]): dialog list
-        message_group_list (list[DbMessageGroup]): message group list
-        selected_message_group_id (str): selected message group ID
-        message_details (dict[str, Any]): selected message details
-        all_tags_list_sorting (dict): sorting options for the list of all tags
+        dialog_list: dialog list
+        message_group_list: message group list
+        selected_message_group_id: selected message group ID
+        message_details: selected message details
+        all_tags_list_sorting: sorting options for the list of all tags
     """
 
     dialog_list: list[DbDialog] = field(default_factory=list)
@@ -560,13 +566,14 @@ class DbCurrentState:
 
 class DatabaseHandler:
     """
-    A class to represent handle database operations.
-    Класс для представления операций с базой данных.
+    Handler of the database operations
+    Обработчик операций с базой данных
+
     Attributes:
-        all_dialogues_list (list[DbDialog] | None): list of all database dialogs
-        all_tags_list (list[DbTag] | None): list of all database tags
-        message_sort_filter (DbMessageSortFilter): current message filter
-        current_state (DbCurrentState): current state of the database
+        all_dialogues_list: list of all database dialogs
+        all_tags_list: list of all database tags
+        message_sort_filter: current message filter
+        current_state: current state of the database
     """
 
     all_dialogues_list: list[DbDialog] | None = None
@@ -580,14 +587,14 @@ class DatabaseHandler:
         """
         Universal function for searching and updating/creating records in any database model
         Универсальная функция для поиска и обновления/создания записи в любой модели БД
-        Attributes:
-            model_class (Type[ModelType]): model class in which to search/create a record
-            filter_fields (dict[str, Any]): fields for searching the record
-            update_fields (dict[str, Any]): fields for updating/creating the record
-        Returns:
-            ModelType: the found or created/updated record
-        """
 
+        Args:
+            model_class: model class in which to search/create a record
+            filter_fields: fields for searching the record
+            update_fields: fields for updating/creating the record
+        Returns:
+            the found or created/updated record
+        """
         # Checking the record for existence / Проверяем запись на существование
         existing = self.session.query(model_class).filter_by(**filter_fields).first()
         if filter_fields and existing:
@@ -610,7 +617,6 @@ class DatabaseHandler:
         Yields:
             Session: the shared database session
         """
-
         try:
             yield self.session
             self.session.commit()
@@ -620,15 +626,22 @@ class DatabaseHandler:
             self.session.rollback()
             raise
 
-    def setup_database_connection(self):
+    def setup_database_connection(self) -> None:
         """
         Configuring SQLite database connection settings
         Настройка параметров подключения к базе данных SQLite
         """
-
         # Enforce foreign key constraints in SQLite
         @event.listens_for(self.engine, "connect")
-        def set_sqlite_pragma(dbapi_conn, _):  # _ используется вместо необязательного параметра connection_record
+        def set_sqlite_pragma(dbapi_conn: Any, _: Any) -> None:
+            """
+            Set the SQLite options of every new connection: foreign keys, a Unicode-aware `lower()`, WAL and caches
+            Задает параметры SQLite каждого нового соединения: внешние ключи, `lower()` с поддержкой Unicode, WAL и кэши
+
+            Args:
+                dbapi_conn: The raw DBAPI connection
+                _: The connection record (not used)
+            """
             # SQLite `lower()` changes only ASCII letters, and SQLAlchemy renders `ilike` as `lower(a) LIKE lower(b)`.
             # Replace it with a Unicode-aware function, so the search ignores the case of Cyrillic text too.
             # `lower()` в SQLite меняет только ASCII-буквы, а SQLAlchemy превращает `ilike` в `lower(a) LIKE lower(b)`.
@@ -642,12 +655,11 @@ class DatabaseHandler:
             cursor.execute("PRAGMA temp_store=MEMORY")  # Временные данные в RAM
             cursor.close()
 
-    def __init__(self):
+    def __init__(self) -> None:
         """
         Initializes the database handler by creating an engine, a session, and the necessary tables.
         Инициализирует обработчик базы данных, создавая движок, сессию и необходимые таблицы.
         """
-
         # SQLite creates the database file but not its folder (a fresh clone has no `database/`)
         # SQLite создает файл базы данных, но не его папку (в свежем клоне нет `database/`)
         Path(ProjectDirs.data_base_dir).mkdir(parents=True, exist_ok=True)
@@ -702,7 +714,6 @@ class DatabaseHandler:
         Getting a list of dialogs available in the database, taking into account filters and sorting
         Получение списка диалогов, имеющихся в БД с учетом фильтров и сортировки
         """
-
         # Getting the IDs of all dialogs / Получаем множество ID всех диалогов
         all_dialogs_id = set(self.session.execute(select(DbDialog.dialog_id)).scalars().all())
         # Getting a set of dialog IDs that are referenced in message groups
@@ -729,7 +740,6 @@ class DatabaseHandler:
                                                                                         current_state.sorting_tags
         Получение списка всех тегов, имеющихся в БД с учетом сортировки, установленной в current_state.sorting_tags
         """
-
         # Updating tag usage rates / Обновляем частоту использования тегов
         update_stmt = (update(DbTag).values(
             usage_count=select(func.count())  # pylint: disable=not-callable
@@ -766,7 +776,6 @@ class DatabaseHandler:
         Содержимое списка всех тегов для страницы: особый пункт «(No tags)» (ID 0, жирный, всегда первый, при любой
         сортировке), затем теги из `all_tags_list`. Пункт не тег БД: он только переносится в фильтр по тегам.
         """
-
         no_tags_option = (f'<option value="{GlobalConst.no_tags_id}" class="no-tags-option" '
                           f'title="Not a tag: in the filter it adds the messages without tags to the result" >'
                           f'{escape(GlobalConst.no_tags_name)}</option>')
@@ -778,7 +787,6 @@ class DatabaseHandler:
         Getting a list of message groups based on filters and sorting
         Получение списка групп сообщений с учетом фильтров и сортировки
         """
-
         # We uncheck the “marked” flag for all message groups / Сбрасываем флаг "отмечено" у всех групп сообщений
         update_stmt = update(DbMessageGroup).values(selected=False)
         self.session.execute(update_stmt)
@@ -860,9 +868,8 @@ class DatabaseHandler:
         пересылали последний раз (как в Telegram). Если чат сохранен под разными названиями (переименован), берется
         название его самого нового сообщения.
         Returns:
-            list[ChatSource]: the sources
+            the sources
         """
-
         stmt = (select(DbMessageGroup.source_chat_id, DbMessageGroup.source_chat_title)
                 .where(or_(DbMessageGroup.source_chat_id.is_not(None), DbMessageGroup.source_chat_title.is_not(None)))
                 .order_by(DbMessageGroup.date.desc()))
@@ -880,7 +887,6 @@ class DatabaseHandler:
         Сбрасывает фильтр по чату-источнику, если у чата не осталось сохраненных сообщений (после удаления): в списке
         фильтра его уже нет, поэтому выбор не должен оставаться на сервере и скрывать все
         """
-
         selected = self.message_sort_filter.selected_source_list
         if selected:
             existing = {source.key for source in self.get_source_list()}
@@ -892,7 +898,6 @@ class DatabaseHandler:
         Formats a string for a tag in HTML format for the content of <select>
         Формирует строку для тега в HTML формате для содержимого <select>
         """
-
         if not db_object_list:
             return ''
         # The values (dialog titles, tag names) are escaped: the string goes to the page as HTML
@@ -907,12 +912,12 @@ class DatabaseHandler:
         """
         Getting message by dialog ID and message group ID
         Получение сообщения по id диалога и id группы сообщений
-        Attributes:
-            message_group_id (str): message group ID
-        Returns:
-            dict: message details
-        """
 
+        Args:
+            message_group_id: message group ID
+        Returns:
+            message details
+        """
         # Get the current group of messages by id / Получаем текущую группу сообщений по id
         current_message_group = self.session.query(DbMessageGroup).filter(
             DbMessageGroup.grouped_id == message_group_id).one()
@@ -950,12 +955,12 @@ class DatabaseHandler:
         """
         Checks whether a group of messages with the specified grouped_id exists
         Проверяет, существует ли группа сообщений с заданным grouped_id
-        Attributes:
-            grouped_id (str): message group ID
-        Returns:
-            bool: True if the message group exists, False otherwise
-        """
 
+        Args:
+            grouped_id: message group ID
+        Returns:
+            True if the message group exists, False otherwise
+        """
         stmt = select(DbMessageGroup).filter(DbMessageGroup.grouped_id == grouped_id)
         query_result = bool(self.session.execute(stmt).scalars().first())
         return query_result
@@ -964,12 +969,12 @@ class DatabaseHandler:
         """
         Gets a list of files with specified extensions from the database
         Получает из базы данных список файлов с заданными расширениями
-        Attributes:
-            file_ext (list): list of file extensions
-        Returns:
-            list[str]: list of file paths
-        """
 
+        Args:
+            file_ext: list of file extensions
+        Returns:
+            list of file paths
+        """
         stmt = select(DbFile.file_path).filter(or_(*[DbFile.file_path.endswith(ext) for ext in file_ext]))
         query_result = self.session.execute(stmt).scalars().all()
         return list(query_result)
@@ -978,12 +983,12 @@ class DatabaseHandler:
         """
         Gets a file object from the database via a local path
         Получает из базы данных объект файл по локальному пути
-        Attributes:
-            local_path (str): local file path
-        Returns:
-            dict[str, Any] | None: file information dictionary or None if not found
-        """
 
+        Args:
+            local_path: local file path
+        Returns:
+            file information dictionary or None if not found
+        """
         stmt = select(DbFile).filter(DbFile.file_path == local_path)
         query_result = self.session.execute(stmt).scalars().first()
         db_file_info = None
@@ -1001,10 +1006,10 @@ class DatabaseHandler:
         example, the page was not refreshed after the group was deleted) is skipped.
         Получает группы сообщений по их ID. Повторяющийся ID учитывается один раз; ID несуществующей группы (например,
         страница не обновилась после удаления группы) пропускается.
-        Attributes:
-            message_group_ids (Iterable[str]): message group IDs
-        """
 
+        Args:
+            message_group_ids: message group IDs
+        """
         unique_ids = list(dict.fromkeys(message_group_ids))
         if not unique_ids:
             return []
@@ -1017,13 +1022,13 @@ class DatabaseHandler:
         transaction.
         Добавляет тег к группе сообщений, создавая тег, если его нет.
         Не делает commit: транзакцией управляет вызывающий.
-        Attributes:
-            message_group (DbMessageGroup): message group
-            tag_name (str): tag name
-        Returns:
-            bool: True if the tag was added, False if the group already had it
-        """
 
+        Args:
+            message_group: message group
+            tag_name: tag name
+        Returns:
+            True if the tag was added, False if the group already had it
+        """
         tag = self.session.query(DbTag).filter(DbTag.name == tag_name).first()
         # Add the tag to the database if it is not there / Добавляем тег в базу данных, если его там нет
         if not tag:
@@ -1041,13 +1046,13 @@ class DatabaseHandler:
         """
         Removes a tag from a message group if the group has it. It does not commit: the caller owns the transaction.
         Удаляет тег из группы сообщений, если он в ней есть. Не делает commit: транзакцией управляет вызывающий.
-        Attributes:
-            message_group (DbMessageGroup): message group
-            tag_name (str): tag name
-        Returns:
-            bool: True if the tag was removed, False if the group did not have it
-        """
 
+        Args:
+            message_group: message group
+            tag_name: tag name
+        Returns:
+            True if the tag was removed, False if the group did not have it
+        """
         tag = self.session.query(DbTag).filter(DbTag.name == tag_name).first()
         if tag and tag in message_group.tags:
             message_group.tags.remove(tag)
@@ -1063,12 +1068,12 @@ class DatabaseHandler:
         Формирует результат операции с тегами. Теги открытого сообщения возвращаются, только если оно было среди
         обработанных групп (иначе поле страницы остается как есть). Список всех тегов обновляется: пересчитывается
         использование и удаляются неиспользуемые теги.
-        Attributes:
-            processed_groups (list[DbMessageGroup]): the groups the operation looked at (checked, or having the tag)
-            changed (int): the number of groups the operation really changed
-            current_group_id (str): ID of the message open in the details ('' if closed)
-        """
 
+        Args:
+            processed_groups: the groups the operation looked at (checked, or having the tag)
+            changed: the number of groups the operation really changed
+            current_group_id: ID of the message open in the details ('' if closed)
+        """
         current_group = next((group for group in processed_groups if group.grouped_id == current_group_id), None)
         current_tags_select = (self.get_select_content_string(current_group.tags, 'id', 'name')
                                if current_group else None)
@@ -1080,14 +1085,14 @@ class DatabaseHandler:
         """
         Adds a tag to the specified groups of messages (one transaction for all of them)
         Добавляет тег к заданным группам сообщений (одна транзакция на все группы)
-        Attributes:
-            tag_name (str): tag name
-            message_group_ids (Iterable[str]): IDs of the groups (the checked messages)
-            current_group_id (str): ID of the message open in the details ('' if closed)
-        Returns:
-            TagChange: the number of groups that got the tag, the select strings to update
-        """
 
+        Args:
+            tag_name: tag name
+            message_group_ids: IDs of the groups (the checked messages)
+            current_group_id: ID of the message open in the details ('' if closed)
+        Returns:
+            the number of groups that got the tag, the select strings to update
+        """
         changed = 0
         with self.transaction():
             groups = self._get_message_groups(message_group_ids)
@@ -1100,14 +1105,14 @@ class DatabaseHandler:
         """
         Removes a tag from the specified groups of messages (one transaction for all of them)
         Удаляет тег из заданных групп сообщений (одна транзакция на все группы)
-        Attributes:
-            tag_name (str): tag name
-            message_group_ids (Iterable[str]): IDs of the groups (the checked messages)
-            current_group_id (str): ID of the message open in the details ('' if closed)
-        Returns:
-            TagChange: the number of groups that lost the tag, the select strings to update
-        """
 
+        Args:
+            tag_name: tag name
+            message_group_ids: IDs of the groups (the checked messages)
+            current_group_id: ID of the message open in the details ('' if closed)
+        Returns:
+            the number of groups that lost the tag, the select strings to update
+        """
         changed = 0
         with self.transaction():
             groups = self._get_message_groups(message_group_ids)
@@ -1122,15 +1127,15 @@ class DatabaseHandler:
         either all the removals of the old tag and the additions of the new one happen, or none)
         Изменяет заданный тег в заданных группах сообщений, где он есть (одна транзакция на все группы: либо все
         удаления старого тега и добавления нового выполняются, либо ни одно)
-        Attributes:
-            old_tag_name (str): old tag name
-            new_tag_name (str): new tag name
-            message_group_ids (Iterable[str]): IDs of the groups (the checked messages)
-            current_group_id (str): ID of the message open in the details ('' if closed)
-        Returns:
-            TagChange: the number of groups where the tag was changed, the select strings to update
-        """
 
+        Args:
+            old_tag_name: old tag name
+            new_tag_name: new tag name
+            message_group_ids: IDs of the groups (the checked messages)
+            current_group_id: ID of the message open in the details ('' if closed)
+        Returns:
+            the number of groups where the tag was changed, the select strings to update
+        """
         changed = 0
         with self.transaction():
             groups = self._get_message_groups(message_group_ids)
@@ -1148,15 +1153,15 @@ class DatabaseHandler:
         transaction for all groups)
         Обновляет тег во всех группах сообщений, где он используется, отмечены сообщения или нет (одна транзакция на все
         группы)
-        Attributes:
-            old_tag_name (str): old tag name
-            new_tag_name (str): new tag name
-            current_group_id (str): ID of the message open in the details ('' if closed)
+
+        Args:
+            old_tag_name: old tag name
+            new_tag_name: new tag name
+            current_group_id: ID of the message open in the details ('' if closed)
         Returns:
-            TagChange: the number of groups where the tag was renamed, the select strings to update (the tags of the
+            the number of groups where the tag was renamed, the select strings to update (the tags of the
                 open message only if it had the tag)
         """
-
         # Rename the tag in all message groups where it is used
         # Переименовываем тег во всех группах сообщений, где он используется
         with self.transaction():
@@ -1181,9 +1186,8 @@ def get_db_handler() -> DatabaseHandler:
     Returns the shared DatabaseHandler, creating it on the first call.
     Возвращает общий DatabaseHandler, создавая его при первом вызове.
     Returns:
-        DatabaseHandler: the single instance for working with the database
+        the single instance for working with the database
     """
-
     global _db_handler
     if _db_handler is None:
         # The lock prevents two threads from creating two handlers at the same time
