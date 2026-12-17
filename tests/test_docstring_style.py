@@ -34,10 +34,6 @@ PENDING: set[str] = {
     'migrations/versions/0003_source_chat_of_the_forwarded_messages.py',
     'schema_migrations.py',
     'telegram_handler.py',
-    'web/main.py',
-    'web/middleware.py',
-    'web/routers/service.py',
-    'web/routers/telegram.py',
 }
 CYRILLIC = re.compile('[а-яА-ЯёЁ]')
 SECTION = re.compile(r'^\s*(Args|Returns|Yields|Raises|Attributes):\s*$')

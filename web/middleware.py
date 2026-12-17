@@ -1,9 +1,6 @@
 """
-Middleware of the web layer.
-Middleware веб-слоя.
-
-RequestGuard: rejects requests that are not addressed to the local server or come from a foreign web page
-OperationTracker: marks the status bar operation as finished (or failed) when the request that used it is over
+Middleware of the web layer: the request guard and the status bar operation tracker
+Middleware веб-слоя: защита запросов и отслеживание операции строки статуса
 """
 
 import logging
@@ -43,14 +40,26 @@ class RequestGuard:
         (или программа) проходит.
     """
 
-    def __init__(self, app: ASGIApp):
+    def __init__(self, app: ASGIApp) -> None:
+        """
+        Remember the next ASGI application
+        Запоминает следующее ASGI-приложение
+
+        Args:
+            app: The wrapped ASGI application
+        """
         self.app = app
 
     @staticmethod
     def reject_reason(scope: Scope) -> str | None:
         """
-        Returns the reason to reject the request, or None if it is accepted.
-        Возвращает причину отклонения запроса или None, если запрос принят.
+        Return the reason to reject the request, or None if it is accepted
+        Возвращает причину отклонения запроса или None, если запрос принят
+
+        Args:
+            scope: ASGI scope of the request
+        Returns:
+            The reason (for the log), or None if the request is accepted
         """
         headers = Headers(scope=scope)
         host = headers.get('host')
@@ -64,7 +73,16 @@ class RequestGuard:
             return 'cross-site request'
         return None
 
-    async def __call__(self, scope: Scope, receive: Receive, send: Send):
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """
+        Reject a foreign request with 403 or pass the request on (non-HTTP scopes pass untouched)
+        Отклоняет чужой запрос ответом 403 или передает запрос дальше (не HTTP пропускаются без изменений)
+
+        Args:
+            scope: ASGI scope of the request
+            receive: ASGI receive callable
+            send: ASGI send callable
+        """
         if scope['type'] != 'http':
             await self.app(scope, receive, send)
             return
@@ -90,10 +108,28 @@ class OperationTracker:
     одна операция за раз.
     """
 
-    def __init__(self, app: ASGIApp):
+    def __init__(self, app: ASGIApp) -> None:
+        """
+        Remember the next ASGI application
+        Запоминает следующее ASGI-приложение
+
+        Args:
+            app: The wrapped ASGI application
+        """
         self.app = app
 
-    async def __call__(self, scope: Scope, receive: Receive, send: Send):
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """
+        Run the request and finish the status bar operation if the request used it
+        Выполняет запрос и завершает операцию строки статуса, если запрос ею пользовался
+
+        Args:
+            scope: ASGI scope of the request
+            receive: ASGI receive callable
+            send: ASGI send callable
+        Raises:
+            Exception: Any exception of the application is re-raised after the operation is marked as failed
+        """
         if scope['type'] != 'http':
             await self.app(scope, receive, send)
             return
@@ -101,7 +137,14 @@ class OperationTracker:
         token = request_status_touches.set(touches)
         status_code = 200
 
-        async def send_wrapper(message: Message):
+        async def send_wrapper(message: Message) -> None:
+            """
+            Remember the status code of the response and pass the message on
+            Запоминает код ответа и передает сообщение дальше
+
+            Args:
+                message: ASGI message
+            """
             nonlocal status_code
             if message['type'] == 'http.response.start':
                 status_code = message['status']

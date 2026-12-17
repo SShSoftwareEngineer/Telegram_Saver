@@ -360,7 +360,10 @@ def delete_groups(request: Request, selected_messages_ids: list[str]) -> dict[st
         raise HTTPException(status_code=403, detail=str(error)) from error
 
     def load_groups() -> None:
-        """Reload the list of "Saved Messages" with the filters / Перечитать список «Избранного» с фильтрами"""
+        """
+        Reload the list of "Saved Messages" with the filters
+        Перечитывает список «Избранного» с фильтрами
+        """
         state.message_group_list = tg_handler.get_message_group_list(tg_handler.me.id)
         for group in state.message_group_list:
             group.saved_to_db = db_handler.message_group_exists(group.grouped_id)

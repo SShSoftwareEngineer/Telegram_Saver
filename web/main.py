@@ -5,6 +5,7 @@ every start logs in to Telegram).
 каждый старт входит в Telegram).
 """
 
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from anyio import to_thread
@@ -22,12 +23,17 @@ from web.routers import service, telegram, database, tags
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI):
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """
-    Creates the handlers on startup (Telegram login is blocking, so it runs in a thread) and closes Telegram
-    on shutdown (the Flask `atexit` equivalent).
+    Create the handlers on startup (Telegram login is blocking, so it runs in a thread) and close Telegram
+    on shutdown (the Flask `atexit` equivalent)
     Создает обработчики при старте (вход в Telegram блокирующий, поэтому выполняется в потоке) и закрывает Telegram
-    при остановке (аналог Flask `atexit`).
+    при остановке (аналог Flask `atexit`)
+
+    Args:
+        _app: The application (not used)
+    Yields:
+        None: While the application is running
     """
     ensure_profile_selected()
     Path(ProjectDirs.media_dir).mkdir(parents=True, exist_ok=True)

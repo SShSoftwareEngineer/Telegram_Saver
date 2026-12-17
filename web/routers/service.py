@@ -40,10 +40,15 @@ def status_output(since: int | None = None) -> JSONResponse:
 
 
 @router.get('/', response_class=HTMLResponse)
-def index(request: Request):
+def index(request: Request) -> HTMLResponse:
     """
     Application home page
     Главная страница приложения
+
+    Args:
+        request: The request (for the template)
+    Returns:
+        The rendered page
     """
     with state_lock:
         # The lists, the counters next to them and the filter dates all come from the current state of the handlers
@@ -54,7 +59,15 @@ def index(request: Request):
 
 
 def _format_size(size: int) -> str:
-    """Human-readable file size / Размер файла в удобном для чтения виде"""
+    """
+    Human-readable file size
+    Размер файла в удобном для чтения виде
+
+    Args:
+        size: Size in bytes
+    Returns:
+        The size in MB (from 1 MB) or in KB
+    """
     return f'{size / 2 ** 20:.2f} MB' if size >= 2 ** 20 else f'{size / 2 ** 10:.1f} KB'
 
 

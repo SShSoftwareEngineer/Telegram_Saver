@@ -582,7 +582,7 @@ _Решение пользователя: код сначала, портфол�
   `web`; (2) `web/main.py`, `web/middleware.py`, `web/routers/service.py`, `web/routers/telegram.py`;
   (3) `schema_migrations.py`, `migrations/env.py`, три ревизии; (4) `database_handler.py`; (5) `telegram_handler.py`
   (только docstring и аннотации).
-  Прогресс прохода 1: группа 1 сделана (из `PENDING` убраны 5 файлов, остались 11); в `docs/docstring-style.md` исправлен
+  Прогресс прохода 1: группа 1 сделана (из `PENDING` убраны 5 файлов), группа 2 сделана (4 файла веб-слоя; остались 7); в `docs/docstring-style.md` исправлен
   образец (между секциями нет пустых строк, как требуют правило и тест).
 
 - [ ] P25. `get_dialogs()` лишний раз: `TelegramHandler.get_dialog_list` обращается к Telegram при каждом применении фильтра
