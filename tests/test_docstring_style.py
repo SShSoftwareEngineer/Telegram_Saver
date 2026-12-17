@@ -26,9 +26,7 @@ MIGRATION_FUNCTIONS = ('upgrade', 'downgrade')
 # the style must be removed from the list, otherwise its test reports "unexpectedly passed". The list is emptied by F21.
 # Файлы, еще не приведенные к стилю: их тест ожидаемо падает (`xfail`, strict). Приведенный к стилю файл нужно убрать из
 # списка, иначе его тест сообщит «неожиданно прошел». Список опустошается пунктом F21.
-PENDING: set[str] = {
-    'telegram_handler.py',
-}
+PENDING: set[str] = set()
 CYRILLIC = re.compile('[а-яА-ЯёЁ]')
 SECTION = re.compile(r'^\s*(Args|Returns|Yields|Raises|Attributes):\s*$')
 

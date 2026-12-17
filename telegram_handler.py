@@ -1,18 +1,8 @@
 """
-The module contains classes and functions for working with Telegram (Telethon): dialogs, messages, files, filters.
-Модуль содержит классы и функции для работы с Telegram (Telethon): диалоги, сообщения, файлы, фильтры.
-
-class TelegramHandler: a class for handling Telegram operations.
-class TgCurrentState: a class to represent the current state of the Telegram client
-class TgDialog: a class to represent a Telegram dialog in this program
-class TgDialogSortFilter: a class to represent sorting and filtering options of Telegram dialogs
-class TgFile: a class to represent a Telegram message file
-class TgMessageGroup: a class to represent a Telegram message group in this program
-class TgMessageSortFilter: a class to represent sorting and filtering of Telegram message groups.
-get_tg_handler: a function returning the shared TelegramHandler (created lazily on the first call)
-
-The asyncio event loop of the Telegram client runs in a background daemon thread owned by TelegramHandler
-(see TelegramHandler._run and TelegramHandler.close).
+Work with Telegram (Telethon): dialogs, messages, files, filters. The asyncio event loop of the Telegram client runs in
+a background daemon thread owned by `TelegramHandler` (see `TelegramHandler._run` and `TelegramHandler.close`)
+Работа с Telegram (Telethon): диалоги, сообщения, файлы, фильтры. Цикл событий asyncio клиента Telegram работает в
+фоновом потоке-демоне, которым владеет `TelegramHandler` (см. `TelegramHandler._run` и `TelegramHandler.close`)
 """
 
 import logging
@@ -23,7 +13,7 @@ from sys import maxsize
 from threading import Event, Lock, Thread, current_thread
 from textwrap import shorten
 from dataclasses import dataclass, field
-from typing import Any, Callable, cast
+from typing import Any, Callable, Coroutine, cast
 from datetime import datetime, timezone
 from pathlib import Path
 from telethon.tl.custom import Dialog, Message
@@ -55,13 +45,21 @@ def make_progress_reporter(operation: str) -> Callable[[int, int], None]:
     """
     Callback for `download_media`: writes the percent to the status bar, every 5 percent
     Колбэк для `download_media`: пишет процент в строку статуса, каждые 5%
-    Attributes:
-        operation (str): the operation text of the status bar
-    """
 
+    Args:
+        operation: the operation text of the status bar
+    """
     last_percent = -1
 
     def show_progress(current: int, total: int) -> None:
+        """
+        Write the percent to the status bar when it passes the next 5 percent
+        Пишет процент в строку статуса, когда он проходит очередные 5%
+
+        Args:
+            current: Bytes received
+            total: Bytes in all (0 if unknown)
+        """
         nonlocal last_percent
         percent = current * 100 // total if total else 0
         if percent // 5 != last_percent // 5:
@@ -99,12 +97,11 @@ class TgDialog:
     last_message_date: datetime | None = None
     type: DialogTypes = DialogTypes.UNKNOWN
 
-    def __init__(self, dialog: Dialog):
+    def __init__(self, dialog: Dialog) -> None:
         """
         Initializes the dialog object with the specified parameters.
         Инициализирует объект диалога с заданными параметрами.
         """
-
         self.dialog_id = dialog.id
         if dialog.title:
             self.title = dialog.title
@@ -129,7 +126,6 @@ class TgDialog:
         Returns the name of the dialog type depending on the Telegram dialog type.
         Возвращает имя типа диалога в зависимости от типа диалога Telegram
         """
-
         if is_channel:
             return DialogTypes.CHANNEL
         if is_group:
@@ -159,7 +155,7 @@ class TgDialogSortFilter:
     _title_query: str | None = None
 
     @staticmethod
-    def _sort_by_title(x):
+    def _sort_by_title(x: TgDialog) -> str:
         """
         Sort by dialog name function
         Функция сортировки по названию диалога
@@ -167,39 +163,41 @@ class TgDialogSortFilter:
         return x.title
 
     @staticmethod
-    def _sort_by_last_message_date(x):
+    def _sort_by_last_message_date(x: TgDialog) -> datetime | None:
         """
         Sort by date of last update
         Функция сортировки по дате последнего обновления
         """
         return x.last_message_date
 
-    def sort_field(self, value: str):
+    def sort_field(self, value: str) -> None:
         """
         Sets the sorting field
         Устанавливает поле для сортировки
-        Attributes:
-            value (str): form data
+
+        Args:
+            value: form data
         """
         self._sorting_field = self._sort_by_title if value == '0' else self._sort_by_last_message_date
 
-    def sort_order(self, value: str):
+    def sort_order(self, value: str) -> None:
         """
         Sets the sorting order
         Устанавливает порядок сортировки
-        Attributes:
-            value (str): form data
+
+        Args:
+            value: form data
         """
         self._sort_order = value != '0'  # False if value == '0' else True
 
-    def dialog_type(self, value: str):
+    def dialog_type(self, value: str) -> None:
         """
         Sets a filter by dialog type
         Устанавливает фильтр по типу диалогов
-        Attributes:
-            value (str): form data
-        """
 
+        Args:
+            value: form data
+        """
         match value:
             case '0':
                 self._dialog_type = None
@@ -212,12 +210,13 @@ class TgDialogSortFilter:
             case _:
                 self._dialog_type = DialogTypes.UNKNOWN
 
-    def title_query(self, value: str):
+    def title_query(self, value: str) -> None:
         """
         Sets a filter by dialog name
         Устанавливает фильтр по названию диалогов
-        Attributes:
-            value (str): form data
+
+        Args:
+            value: form data
         """
         self._title_query = value if value else None
 
@@ -225,12 +224,12 @@ class TgDialogSortFilter:
         """
         Checking filters by substring in the name and by type for a specific dialog
         Проверка фильтров по подстроке в названии и по типу для конкретного диалога
-        Attributes:
-            tg_dialog (TgDialog): verification dialog
-        Returns:
-            bool: filter condition match
-        """
 
+        Args:
+            tg_dialog: verification dialog
+        Returns:
+            filter condition match
+        """
         title_query = True
         if self._title_query:
             title_query = self._title_query.lower() in str(tg_dialog.title).lower()
@@ -243,12 +242,12 @@ class TgDialogSortFilter:
         """
         Sorting a list of dialogs by a specified field in a specified order
         Сортировка списка диалогов по заданному полю в заданном порядке
-        Attributes:
-            dialog_list (list[TgDialog]): list of dialogs for sorting
-        Returns:
-            list[TgDialog]: sorted dialogue list
-        """
 
+        Args:
+            dialog_list: list of dialogs for sorting
+        Returns:
+            sorted dialogue list
+        """
         if self._sorting_field is None:
             self._sorting_field = self._sort_by_title
         result = sorted(dialog_list, key=self._sorting_field, reverse=self._sort_order)
@@ -294,7 +293,6 @@ class TgFile:  # pylint: disable=too-many-instance-attributes
         Название типа файла для кнопок: `video`, `audio`, ...; для файла неизвестного типа расширение (`PDF`, `ZIP`),
         если оно известно, иначе `file`
         """
-
         if self.file_type != MessageFileTypes.UNKNOWN:
             return self.alt_text.lower()
         extension = Path(self.file_name).suffix.lstrip('.')
@@ -309,7 +307,6 @@ class TgFile:  # pylint: disable=too-many-instance-attributes
         Как загружается файл, по его размеру. Пределы - `GlobalConst.auto_preview_size` и
         `GlobalConst.button_download_size`; картинка автоматическая до второго.
         """
-
         if self.size <= 0:
             return DOWNLOAD_NONE
         if self.size <= GlobalConst.auto_preview_size or (
@@ -347,16 +344,16 @@ class TgFile:  # pylint: disable=too-many-instance-attributes
         """
         Return template of file name
         Возвращает шаблонное имя файла
-        Attributes:
-            date (datetime): date and time of file message
-            file_type (MessageFileTypes): file type
-            message_grouped_id (str): file message group ID
-            message_id (int): file message ID
-            file_ext (str): file extension
-        Returns:
-            str: file name
-        """
 
+        Args:
+            date: date and time of file message
+            file_type: file type
+            message_grouped_id: file message group ID
+            message_id: file message ID
+            file_ext: file extension
+        Returns:
+            file name
+        """
         file_name = (f'{to_local(date).strftime('%H-%M-%S')}_'
                      f'{file_type.sign}_{message_grouped_id}_{message_id}{file_ext}')
         return clean_file_path(file_name) or file_name
@@ -371,13 +368,13 @@ def get_message_source(message: Message) -> tuple[int | None, str]:
     Определяет чат, из которого переслано сообщение «Избранного». Цепочка: `fwd_from.saved_from_peer` (чат, откуда
     сообщение переслано в «Избранное»), иначе `fwd_from.from_id` (исходный автор), иначе `fwd_from.from_name` (автор
     скрыл аккаунт: только имя). `sender_id` не подходит: в «Избранном» это всегда сам пользователь.
-    Attributes:
-        message (Message): Telegram message
+
+    Args:
+        message: Telegram message
     Returns:
-        tuple[int | None, str]: the marked chat ID (the same as `dialog_id`) and the title, which is empty if there is
+        the marked chat ID (the same as `dialog_id`) and the title, which is empty if there is
             an ID (the handler finds it); (None, name) for a hidden author; (None, '') if the message is not forwarded
     """
-
     fwd_from = getattr(message, 'fwd_from', None)
     if fwd_from is None:
         return None, ''
@@ -426,15 +423,15 @@ class TgMessageGroup:  # pylint: disable=too-many-instance-attributes
     files_report: str | None = ''
     saved_to_db: bool = False
 
-    def __init__(self, grouped_id: str, dialog_id: int):
+    def __init__(self, grouped_id: str, dialog_id: int) -> None:
         """
         Initializes a message group
         Инициализирует групу сообщений
-        Attributes:
-            grouped_id (str): common grouped ID for a group of messages
-            dialog_id (int): group message dialogue ID
-        """
 
+        Args:
+            grouped_id: common grouped ID for a group of messages
+            dialog_id: group message dialogue ID
+        """
         self.grouped_id = grouped_id
         self.dialog_id = dialog_id
         self.ids = []
@@ -446,7 +443,6 @@ class TgMessageGroup:  # pylint: disable=too-many-instance-attributes
         The chat the message was forwarded from, None if there is none
         Чат, из которого переслано сообщение, None если его нет
         """
-
         if self.source_chat_id is None and not self.source_chat_title:
             return None
         return ChatSource(self.source_chat_id, self.source_chat_title)
@@ -455,9 +451,10 @@ class TgMessageGroup:  # pylint: disable=too-many-instance-attributes
         """
         Adds a message to a message group
         Добавляет сообщение в группу сообщений
-        Attributes:
-            message (Message): added message
-            with_source (bool): take the source of the forwarding (for "Saved Messages"); the first message of the
+
+        Args:
+            message: added message
+            with_source: take the source of the forwarding (for "Saved Messages"); the first message of the
                 group that has it gives the source of the group
         """
         if with_source and self.source is None:
@@ -487,9 +484,10 @@ class TgMessageGroup:  # pylint: disable=too-many-instance-attributes
         """
         Appends a text part to the message group: the plain text and its HTML, separated by an empty line
         Добавляет часть текста в группу сообщений: обычный текст и его HTML, через пустую строку
-        Attributes:
-            plain_text (str): plain text of the part
-            html (str): safe HTML of the part
+
+        Args:
+            plain_text: plain text of the part
+            html: safe HTML of the part
         """
         self.plain_text = '\n\n'.join([self.plain_text, plain_text]).strip() if self.plain_text else plain_text.strip()
         self.html = '<br><br>'.join([self.html, html]) if self.html else html
@@ -498,8 +496,9 @@ class TgMessageGroup:  # pylint: disable=too-many-instance-attributes
         """
         Adds the message file to the message group, if it exists
         Добавляет файл сообщения в группу сообщений, если он есть
-        Attributes:
-            message_file (TgFile | None): added file
+
+        Args:
+            message_file: added file
         """
         if message_file:
             self.files.append(message_file)
@@ -511,7 +510,6 @@ class TgMessageGroup:  # pylint: disable=too-many-instance-attributes
         Forming a summary string based on the files available in the group messages and their types
         Формирование строки резюме по имеющимся в группе сообщений файлам и их типам
         """
-
         self.files_report = format_files_report(file.file_type.type_id for file in self.files)
 
     def set_truncated_text(self) -> None:
@@ -521,7 +519,6 @@ class TgMessageGroup:  # pylint: disable=too-many-instance-attributes
         Обрезание длины текста сообщения для отображения в веб-интерфейсе списка сообщений
         Обрезается обычный текст, а не HTML, поэтому тег не может быть разрезан пополам
         """
-
         if self.plain_text:
             self.truncated_text = shorten(self.plain_text, width=GlobalConst.truncated_text_length, placeholder='...')
 
@@ -530,7 +527,6 @@ class TgMessageGroup:  # pylint: disable=too-many-instance-attributes
         Returns the path to the message group directory
         Возвращает путь к директории группы сообщений
         """
-
         assert self.date is not None, 'The message group must contain the date'
         date_str = to_local(self.date).strftime('%Y-%m-%d')
         return clean_file_path(date_str) or date_str
@@ -561,7 +557,6 @@ class TgMessageSortFilter:
         Устанавливает фильтры вкладки по умолчанию: последние `tg_last_days_by_default` дней (с начала локального дня),
         сначала новые (как выставлены радиокнопки формы фильтра), фильтров по тексту и по чату-источнику нет.
         """
-
         self._sort_order = True
         self._date_from = local_day_start(GlobalConst.tg_last_days_by_default)
         self._date_to = None
@@ -577,12 +572,13 @@ class TgMessageSortFilter:
         return self._selected_source_list
 
     @selected_source_list.setter
-    def selected_source_list(self, value: list[str] | None):
+    def selected_source_list(self, value: list[str] | None) -> None:
         """
         Sets the keys of the selected source chats (an empty list or None: no filter)
         Задает ключи выбранных чатов-источников (пустой список или None: фильтра нет)
-        Attributes:
-            value (list[str] | None): keys of the selected sources
+
+        Args:
+            value: keys of the selected sources
         """
         self._selected_source_list = list(value) if value else None
 
@@ -595,12 +591,13 @@ class TgMessageSortFilter:
         return self._sort_order
 
     @sort_order.setter
-    def sort_order(self, value: str):
+    def sort_order(self, value: str) -> None:
         """
-        Returns the sorting order of messages by date
+        Sets the sorting order of messages by date
         Устанавливает порядок сортировки сообщений по дате
-        Attributes:
-            value (str): form data
+
+        Args:
+            value: form data
         """
         self._sort_order = value == '0'  # True if value == '0' else False
 
@@ -613,12 +610,13 @@ class TgMessageSortFilter:
         return self._date_from
 
     @date_from.setter
-    def date_from(self, value: str):
+    def date_from(self, value: str) -> None:
         """
-        Sets the order for sorting messages by date
+        Sets the date from which to receive messages
         Устанавливает дату, с которой получать сообщения
-        Attributes:
-            value (str): form data
+
+        Args:
+            value: form data
         """
         self._date_from = parse_date_string(value)
 
@@ -631,30 +629,32 @@ class TgMessageSortFilter:
         return self._date_to
 
     @date_to.setter
-    def date_to(self, value: str):
+    def date_to(self, value: str) -> None:
         """
         Sets the date until which messages should be received
         Устанавливает дату, до которой получать сообщения
-        Attributes:
-            value (str): form data
+
+        Args:
+            value: form data
         """
         self._date_to = parse_date_string(value, end_of_day=True)  # the last day is included / последний день включен
 
     @property
     def message_query(self) -> str | None:
         """
-        Returns a filter by dialog title
-        Возвращает фильтр по названию диалогов
+        Returns a filter by message text
+        Возвращает фильтр по тексту сообщений
         """
         return self._message_query
 
     @message_query.setter
-    def message_query(self, value: str):
+    def message_query(self, value: str) -> None:
         """
-        Sets a filter by dialog title
-        Устанавливает фильтр по названию диалогов
-        Attributes:
-            value (str): form data
+        Sets a filter by message text
+        Устанавливает фильтр по тексту сообщений
+
+        Args:
+            value: form data
         """
         self._message_query = value if value else None
 
@@ -662,10 +662,11 @@ class TgMessageSortFilter:
         """
         Sorting the list of message groups by date
         Сортировка списка групп сообщений по дате
-        Attributes:
+
+        Args:
             message_group_list (list[TgMessageGroup]):
         Returns:
-            list[TgMessageGroup]: sorted list of message groups
+            sorted list of message groups
         """
         # A group without a date goes first/last; the key must be aware like the dates (aware and naive do not compare)
         # Группа без даты идет первой/последней; ключ должен быть aware, как даты (aware и naive не сравниваются)
@@ -696,8 +697,9 @@ class TgCurrentState:
 
 class TelegramHandler:  # pylint: disable=too-many-instance-attributes
     """
-    Класс для представления операций с клиентом Telegram
-    A class for handling Telegram client operations
+    Operations with the Telegram client
+    Операции с клиентом Telegram
+
     Attributes:
         all_dialogues_list (list[TgDialog] | None): list of all dialogs
         dialog_sort_filter (TgDialogSortFilter): current dialog filter
@@ -710,12 +712,11 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
     message_sort_filter: TgMessageSortFilter = TgMessageSortFilter()
     current_state: TgCurrentState = TgCurrentState()
 
-    def __init__(self):
+    def __init__(self) -> None:
         """
         Initializes the Telegram handler.
         Инициализирует обработчик сообщений Telegram.
         """
-
         ensure_profile_selected()
         # Load Telegram connection settings from file / Загружаем настройки подключения к Telegram из файла
         self._connection_settings = dotenv_values(ProjectDirs.telegram_settings_file)
@@ -751,7 +752,11 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
                                          int(self._connection_settings['API_ID']),
                                          self._connection_settings['API_HASH'])
 
-            async def start_client():
+            async def start_client() -> None:
+                """
+                Log in to Telegram (inside the loop thread)
+                Входит в Telegram (внутри потока цикла событий)
+                """
                 await self.client.start(self._connection_settings['PHONE'], self._connection_settings['PASSWORD'])
 
             self._run(start_client())
@@ -782,7 +787,6 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         Сверяет ID вошедшего аккаунта с ID в `profile.json` профиля; при первом входе ID и имя записываются туда
         (имя обновляется при каждом запуске). Другой аккаунт не допускается: его сообщения попали бы в архив чужого.
         """
-
         saved_id = read_profile_info(ProjectDirs.profile_dir).get('user_id')
         if saved_id is not None and saved_id != self.me.id:
             raise ProfileAccountError(
@@ -793,16 +797,16 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         name = ' '.join(filter(None, [self.me.first_name, self.me.last_name])) or self.me.username or str(self.me.id)
         write_profile_info(ProjectDirs.profile_dir, self.me.id, name)
 
-    def _run(self, coro):
+    def _run(self, coro: Coroutine[Any, Any, Any]) -> Any:
         """
         Runs a coroutine in the Telethon event loop thread and waits for its result (no timeout).
         Выполняет корутину в потоке цикла событий Telethon и ждет результат (без таймаута).
+
         Args:
             coro: the coroutine to run
         Returns:
             the result of the coroutine
         """
-
         if current_thread() is self._loop_thread:
             # Waiting for the loop from inside the loop would block it forever
             # Ожидание loop из самого loop заблокировало бы его навсегда
@@ -810,12 +814,11 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
             raise RuntimeError('TelegramHandler._run() must not be called from the Telethon loop thread')
         return run_coroutine_threadsafe(coro, self._loop).result()
 
-    def close(self):
+    def close(self) -> None:
         """
         Disconnects the Telegram client and stops the event loop thread. Safe to call more than once.
         Отключает клиент Telegram и останавливает поток цикла событий. Можно вызывать повторно.
         """
-
         if self._loop.is_closed():
             return
         if self._loop_thread.is_alive():
@@ -823,7 +826,11 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
             if client is not None:
                 # disconnect() creates a task in the loop, so it must be called from inside the loop thread
                 # disconnect() создает задачу в loop, поэтому его нужно вызывать из потока loop
-                async def disconnect_client():
+                async def disconnect_client() -> None:
+                    """
+                    Disconnect the client (inside the loop thread)
+                    Отключает клиент (внутри потока цикла событий)
+                    """
                     await client.disconnect()
 
                 try:
@@ -839,10 +846,11 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         """
         Getting a Telegram entity by its ID
         Получение Telegram сущности по ее ID
-        Attributes:
-            entity_id (int): entity ID
+
+        Args:
+            entity_id: entity ID
         Returns:
-            Any: Telegram entity
+            Telegram entity
         """
         entity = self._run(self.client.get_entity(entity_id))
         return entity
@@ -851,10 +859,11 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         """
         Getting a dialog by its ID
         Получение диалога по его ID
-        Attributes:
-            dialog_id (int): dialog ID
+
+        Args:
+            dialog_id: dialog ID
         Returns:
-            TgDialog | None: Telegram dialog object
+            Telegram dialog object
         """
         found_tg_dialog = next((x for x in (self.all_dialogues_list or []) if x.dialog_id == dialog_id), None)
         return found_tg_dialog
@@ -864,11 +873,12 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         """
         Retrieving a group of messages from the message list with the same grouped_id
         Получение группы сообщений из списка сообщений с одинаковым grouped_id
-        Attributes:
-            message_group_list (list): list of message groups
-            grouped_id (str): grouped ID of the message group
+
+        Args:
+            message_group_list: list of message groups
+            grouped_id: grouped ID of the message group
         Returns:
-            TgMessageGroup | None: message group object
+            message group object
         """
         found_tg_message_group = next((x for x in message_group_list if x.grouped_id == grouped_id), None)
         return found_tg_message_group
@@ -878,7 +888,6 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         Getting a list of all Telegram dialogs with filters and sorting
         Получение списка всех диалогов Telegram с учетом фильтров и сортировки
         """
-
         status_messages.mess_update('Loading chat list from Telegram', '', True)
         dialogs = self._run(self.client.get_dialogs())
         dialog_list = []
@@ -902,10 +911,10 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         которого текущее фото уже есть, пропускается (без запроса), иначе маленькое фото скачивается (по несколько
         одновременно), а прежние файлы чата удаляются. Чат без фото теряет старые аватарки. Сбой одной аватарки не
         останавливает остальные: она будет запрошена снова при следующей загрузке списка.
-        Attributes:
-            dialog_list (list[TgDialog]): the chats whose avatars are checked
-        """
 
+        Args:
+            dialog_list: the chats whose avatars are checked
+        """
         avatars_dir = Path(ProjectDirs.cache_dir) / GlobalConst.cache_avatars_dir
         jobs: list[tuple[TgDialog, Path]] = []
         for tg_dialog in dialog_list:
@@ -922,9 +931,25 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         status_messages.mess_update('', f'Downloading chat avatars: {len(jobs)}')
 
         async def download_all() -> int:
+            """
+            Download the missing avatars, a few at a time
+            Загружает недостающие аватарки по несколько одновременно
+            Returns:
+                The number of downloaded avatars
+            """
             limit = Semaphore(GlobalConst.avatar_parallel_downloads)
 
             async def download_one(tg_dialog: TgDialog, avatar_path: Path) -> bool:
+                """
+                Download one avatar under its final name only when it is complete
+                Загружает одну аватарку под окончательным именем, только когда она загружена полностью
+
+                Args:
+                    tg_dialog: The dialog of the avatar
+                    avatar_path: The target file
+                Returns:
+                    True if the avatar was downloaded
+                """
                 async with limit:
                     temp_path = avatar_path.with_name(f'{avatar_path.name}.part')
                     try:
@@ -953,12 +978,12 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         """
         Getting a list of messages from a specified chat, taking into account filters and sorting
         Получение списка сообщений из заданного чата с учетом фильтров и сортировки
-        Attributes:
-            dialog_id (int): dialog ID
-        Returns:
-            list[Message]: list of Telegram messages
-        """
 
+        Args:
+            dialog_id: dialog ID
+        Returns:
+            list of Telegram messages
+        """
         current_tg_dialog = self.get_dialog_by_id(dialog_id)
         if current_tg_dialog:
             status_messages.mess_update(f'Loading messages for "{current_tg_dialog.title}" dialog', '', True)
@@ -992,12 +1017,12 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         more cannot be found: an empty title)
         Находит название чата по его ID: среди диалогов, иначе спрашивает Telegram (чат, который аккаунт больше не
         знает, найти нельзя: пустое название)
-        Attributes:
-            chat_id (int): the marked chat ID
-        Returns:
-            str: the title, empty if it is not found
-        """
 
+        Args:
+            chat_id: the marked chat ID
+        Returns:
+            the title, empty if it is not found
+        """
         dialog = self.get_dialog_by_id(chat_id)
         if dialog is not None and dialog.title:
             return dialog.title
@@ -1011,10 +1036,10 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         """
         Sets the titles of the source chats of the groups (once per chat: the results are kept for the session)
         Задает названия чатов-источников групп (один раз на чат: результаты хранятся до конца сеанса)
-        Attributes:
-            message_group_list (list[TgMessageGroup]): message groups of "Saved Messages"
-        """
 
+        Args:
+            message_group_list: message groups of "Saved Messages"
+        """
         for group in message_group_list:
             if group.source_chat_id is None:
                 continue
@@ -1029,12 +1054,12 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         message was forwarded from is first, as in Telegram
         Различные чаты-источники групп (пункты фильтра по чату-источнику), первым идет чат, из которого пересылали
         последний раз, как в Telegram
-        Attributes:
-            message_group_list (list[TgMessageGroup]): message groups of "Saved Messages"
-        Returns:
-            list[ChatSource]: the sources without repeats
-        """
 
+        Args:
+            message_group_list: message groups of "Saved Messages"
+        Returns:
+            the sources without repeats
+        """
         newest: dict[str, tuple[datetime, ChatSource]] = {}
         for group in message_group_list:
             source = group.source
@@ -1046,12 +1071,12 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         """
         Create list of message groups from messages in specified chat, taking in accordance filters, sorting, grouping.
         Формирование списка групп сообщений из сообщений заданного чата с учетом фильтров, сортировки и группировки
-        Attributes:
-            dialog_id (int): dialog ID
-        Returns:
-            list[TgMessageGroup]: list of message groups
-        """
 
+        Args:
+            dialog_id: dialog ID
+        Returns:
+            list of message groups
+        """
         # Creating a list of message groups based on grouping parameters and text filters
         # Создание списка групп сообщений с учетом параметра группировки и фильтра по тексту
         message_group_list: list[TgMessageGroup] = []
@@ -1119,13 +1144,13 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         """
         Getting message details by dialog ID and message group ID
         Получение деталей сообщения по ID диалога и ID группы сообщений
-        Attributes:
-            dialog_id (int): dialog ID
-            message_group_id (str): message group ID
-        Returns:
-            dict: details of message group
-        """
 
+        Args:
+            dialog_id: dialog ID
+            message_group_id: message group ID
+        Returns:
+            details of message group
+        """
         # Get the current group of messages by id / Получаем текущую группу сообщений по id
         current_message_group = self.get_message_group_by_id(self.current_state.message_group_list or [],
                                                              message_group_id)
@@ -1176,14 +1201,14 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         always has the right to delete (the other chats are a separate task of the roadmap)
         Удаляет сообщения из чата в Telegram (необратимо). Разрешено только «Избранное»: там у аккаунта всегда есть
         право удаления (остальные чаты - отдельная задача плана)
-        Attributes:
-            dialog_id (int): dialog ID, it must be the account's own chat / ID диалога, только собственный чат аккаунта
-            message_ids (list[int]): IDs of the messages (all the messages of the groups, an album goes entirely) /
+
+        Args:
+            dialog_id: dialog ID, it must be the account's own chat / ID диалога, только собственный чат аккаунта
+            message_ids: IDs of the messages (all the messages of the groups, an album goes entirely) /
                 ID сообщений (все сообщения групп, альбом удаляется целиком)
         Returns:
-            int: the number of the messages deleted by Telegram / число сообщений, удаленных Telegram
+            the number of the messages deleted by Telegram
         """
-
         if dialog_id != self.me.id:
             raise PermissionError('Messages can be deleted from Telegram only in "Saved Messages"')
         if not message_ids:
@@ -1200,17 +1225,17 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         percent. Then the details of the message are built again, now with the file.
         Загружает файл открытого сообщения в кэш по кнопке, любого размера; строка статуса показывает процент. Затем
         детали сообщения строятся заново, уже с файлом.
-        Attributes:
-            dialog_id (int): dialog ID
-            message_group_id (str): message group ID
-            file_path (str): the path of the file in the media directory (`TgFile.file_path`), it identifies the file
+
+        Args:
+            dialog_id: dialog ID
+            message_group_id: message group ID
+            file_path: the path of the file in the media directory (`TgFile.file_path`), it identifies the file
         Returns:
-            dict: details of the message group
+            details of the message group
         Raises:
             LookupError: the message group has no such file waiting for the button
             RuntimeError: the file was not downloaded
         """
-
         message_group = self.get_message_group_by_id(self.current_state.message_group_list or [], message_group_id)
         tg_file = next((tg_file for tg_file in (message_group.files if message_group else [])
                         if tg_file.file_path == file_path), None)
@@ -1228,29 +1253,29 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
 
     def get_message_file_info(self, dialog_id: int, message_group: TgMessageGroup,
                               # pylint: disable=too-many-statements, too-many-branches
-                              message, thumbnail: bool) -> TgFile | None:
+                              message: Message, thumbnail: bool) -> TgFile | None:
         """
         Defining the message file type, its extension and size, creating a path to the file
         Определение типа файла сообщения, его расширения и размера, формирование пути к файлу
-        Attributes:
-            dialog_id (int): dialog ID
-            message_group (TgMessageGroup): message group object
-            message (Message): Telegram message object
-            thumbnail (bool): flag for getting thumbnail information
-        Returns:
-            TgFile | None: message file object
-        """
 
+        Args:
+            dialog_id: dialog ID
+            message_group: message group object
+            message: Telegram message object
+            thumbnail: flag for getting thumbnail information
+        Returns:
+            message file object
+        """
         def get_image_size(images: list) -> int:
             """
             Defines the maximum possible image size in a message
             Определяет максимальный из возможных размер изображения в сообщении
-            Attributes:
-                images (list): specified image list
-            Returns:
-                int: maximum image size
-            """
 
+            Args:
+                images: specified image list
+            Returns:
+                maximum image size
+            """
             max_image_size = 0
             for image in images:
                 if isinstance(image, PhotoSize):
@@ -1332,16 +1357,16 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         takes a file that is already in the cache from there (moves it), without downloading it again.
         Загрузка файла сообщения в директорию медиа (сохранение сообщения) или в кэш превью. При сохранении файл,
         который уже есть в кэше, берется оттуда (переносится), без повторной загрузки.
-        Attributes:
-            tg_file (TgFile): message file object
-            to_cache (bool): True - download the preview to the cache (`cache/previews/...`), the file is not saved
-            progress_callback (Callable | None): called by Telethon with the downloaded and the total bytes
-            ignore_limit (bool): download a file over `GlobalConst.button_download_size` too (the button "Download
+
+        Args:
+            tg_file: message file object
+            to_cache: True - download the preview to the cache (`cache/previews/...`), the file is not saved
+            progress_callback: called by Telethon with the downloaded and the total bytes
+            ignore_limit: download a file over `GlobalConst.button_download_size` too (the button "Download
                 anyway"); a file of an unknown size (0) is never downloaded
         Returns:
-            str | None: message file path if downloaded, else None
+            message file path if downloaded, else None
         """
-
         downloading_param = {}
         result = None
         media_path = Path(ProjectDirs.media_dir) / tg_file.file_path
@@ -1379,12 +1404,12 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         """
         Downloading files from a list with download file parameters
         Загрузка файлов по списку с параметрами файлов для скачивания
-        Attributes:
-            downloaded_file_list (list): downloaded file list with parameters
-        Returns:
-            str: resulting report
-        """
 
+        Args:
+            downloaded_file_list: downloaded file list with parameters
+        Returns:
+            resulting report
+        """
         # # Setting counters / Установка счетчиков
         successfully_download = 0
         failed_to_download = 0
@@ -1443,9 +1468,8 @@ def get_tg_handler() -> TelegramHandler:
     Returns the shared TelegramHandler, creating it on the first call.
     Возвращает общий TelegramHandler, создавая его при первом вызове.
     Returns:
-        TelegramHandler: the single instance for working with the Telegram client
+        the single instance for working with the Telegram client
     """
-
     global _tg_handler
     if _tg_handler is None:
         # The lock prevents two threads from creating two clients at the same time
