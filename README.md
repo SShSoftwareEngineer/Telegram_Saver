@@ -171,7 +171,7 @@ The detailed plan (in Russian, with the order of work) is in [`ROADMAP.md`](ROAD
 - [x] Export to HTML and JSON; Export / Delete / Export & Delete actions of the database tab
 - [x] Database backup at the start if the newest one is older than 14 days; CI (pytest, disabled for now)
 - [ ] Interface: the window fits the browser window, a draggable divider between the list and the details, cross-browser check
-- [ ] Telegram: a filter of the chat list by a Telegram folder, a cache of the chat list, distribution of the app
+- [ ] Telegram: a filter of the chat list by a Telegram folder, a cache of the chat list, CI and releases
 - [ ] Fully asynchronous `TelegramHandler` and async SQLAlchemy sessions instead of the global lock
 - [ ] Optional: pagination of the archive list, PostgreSQL, multi-user mode (state per session instead of global)
 
