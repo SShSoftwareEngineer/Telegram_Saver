@@ -1,4 +1,7 @@
-"""${message}
+"""
+${message}
+
+TODO: add the Russian translation of the message here (the translation is required by the style test)
 
 Revision ID: ${up_revision}
 Revises: ${down_revision | comma,n}
