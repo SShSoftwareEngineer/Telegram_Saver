@@ -637,7 +637,8 @@ _Решение пользователя: код сначала, портфол�
   грамматика Markdown - решено не править в коде): группа 2а сделана (решение пользователя, вариант A): списки
   `TgCurrentState.dialog_list` / `message_group_list`, `TelegramHandler.all_dialogues_list`,
   `DatabaseHandler.all_dialogues_list` / `all_tags_list`, `StatusMessages.report_list` больше не `None` до загрузки, а
-  пустые списки; проверки `is None` и `or []` убраны или заменены на `if not list`. Осталось в плане шага: группы 2б-2д
+  пустые списки; проверки `is None` и `or []` убраны или заменены на `if not list`. Группа 2б сделана (решение пользователя, вариант A): свойства фильтров (`selected_dialog_list`, `selected_source_list`,
+  `message_query`) и `source` читаются в локальную переменную перед проверкой (PyCharm не сужает тип свойства). Осталось в плане шага: группы 2в-2д
   (поля фильтров, `Any | None` Telethon, `Environment | None`, даты), 3 (тесты, `response.ui()`), 4 (отложено в F32), 5
   (три неиспользуемые JS-функции), 7.
   Решение пользователя (Alembic): для `migrations/` частичное отключение проверок `pylint` допустимо через настройки в

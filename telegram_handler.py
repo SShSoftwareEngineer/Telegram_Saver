@@ -1123,15 +1123,17 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         if is_saved_messages:
             self._resolve_source_titles(message_group_list)
             self.current_state.source_chat_list = self._get_source_chat_list(message_group_list)
-            if self.message_sort_filter.selected_source_list:
-                selected_keys = set(self.message_sort_filter.selected_source_list)
+            selected_sources = self.message_sort_filter.selected_source_list
+            if selected_sources:
+                selected_keys = set(selected_sources)
                 message_group_list = [group for group in message_group_list
-                                      if group.source is not None and group.source.key in selected_keys]
+                                      if (source := group.source) is not None and source.key in selected_keys]
         # Apply filter based on message group text, if specified
         # Применение фильтра по тексту группы сообщений, если он задан
-        if self.message_sort_filter.message_query:
+        message_query = self.message_sort_filter.message_query
+        if message_query:
             for message_group in message_group_list.copy():
-                if not self.message_sort_filter.message_query.lower() in message_group.plain_text.lower():
+                if not message_query.lower() in message_group.plain_text.lower():
                     message_group_list.remove(message_group)
         # Post-processing of the generated message group / Постобработка сформированной группы сообщений
         for tg_message_group in message_group_list:
@@ -1168,6 +1170,7 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         detail_dialog_title = (current_dialog.title if current_dialog else None) or GlobalConst.dialog_no_title
         status_messages.mess_update(
             f'Loading details of message {message_date_str} in chat {detail_dialog_title}', '', True)
+        source = current_message_group.source
         tg_details = {'dialog_id': dialog_id,
                       'dialog_title': detail_dialog_title,
                       'message_group_id': message_group_id,
@@ -1176,7 +1179,7 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
                       'files': current_message_group.files,
                       'files_report': current_message_group.files_report if current_message_group.files_report else '',
                       'source_id': current_message_group.source_chat_id,
-                      'source_title': current_message_group.source.label if current_message_group.source else '',
+                      'source_title': source.label if source else '',
                       'saved_to_db': current_message_group.saved_to_db}
         # Download the previews of the files to the cache (a saved message has its files in the media directory, they
         # are not downloaded again): only the small ones (`DOWNLOAD_AUTO`), the others wait for the button

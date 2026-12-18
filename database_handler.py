@@ -801,12 +801,14 @@ class DatabaseHandler:
         # которая формируется по ID их типов (не хранится)
         select_stmt = select(DbMessageGroup).options(selectinload(DbMessageGroup.files))
         # Filter by selected dialogs / Фильтр по выбранным диалогам
-        if self.message_sort_filter.selected_dialog_list:
-            select_stmt = select_stmt.where(DbMessageGroup.dialog_id.in_(self.message_sort_filter.selected_dialog_list))
+        selected_dialogs = self.message_sort_filter.selected_dialog_list
+        if selected_dialogs:
+            select_stmt = select_stmt.where(DbMessageGroup.dialog_id.in_(selected_dialogs))
         # Filter by the chats the messages were forwarded from: by the chat ID, or by the name of an author without ID
         # Фильтр по чатам, из которых пересланы сообщения: по ID чата или по имени автора без ID
-        if self.message_sort_filter.selected_source_list:
-            source_ids, source_names = split_source_keys(self.message_sort_filter.selected_source_list)
+        selected_sources = self.message_sort_filter.selected_source_list
+        if selected_sources:
+            source_ids, source_names = split_source_keys(selected_sources)
             select_stmt = select_stmt.where(or_(
                 DbMessageGroup.source_chat_id.in_(source_ids),
                 and_(DbMessageGroup.source_chat_id.is_(None), DbMessageGroup.source_chat_title.in_(source_names))))
@@ -816,9 +818,10 @@ class DatabaseHandler:
         if self.message_sort_filter.date_to:
             select_stmt = select_stmt.where(DbMessageGroup.date <= self.message_sort_filter.date_to)
         # Filter by message text / Фильтр по текстам сообщений
-        if self.message_sort_filter.message_query:
+        message_query = self.message_sort_filter.message_query
+        if message_query:
             select_stmt = select_stmt.where(DbMessageGroup.plain_text.ilike(
-                f'%{escape_like(self.message_sort_filter.message_query)}%', escape=LIKE_ESCAPE_CHAR))
+                f'%{escape_like(message_query)}%', escape=LIKE_ESCAPE_CHAR))
         # Filter by message tags / Фильтр по тегам сообщений
         # The special keyword "(No tags)" adds the messages without tags to the result of the other keywords (or is the
         # whole result if it is alone); it is not searched in the tag names
