@@ -632,6 +632,14 @@ _Решение пользователя: код сначала, портфол�
   строки, длинные строки комментариев в `static/js/my_scripts.js` (11) и шаблонах (5) перенесены; код JS и разметка не
   менялись (слова комментариев сверены скриптом, шаблоны и тесты проходят). JS в браузере не запускался: менялись
   только комментарии.
+  Прогресс прохода 2, шаг 6 (предупреждения PyCharm; выгрузка Code -> Inspect Code в `Notes/inspection`, 516 замечаний в
+  7 группах, разбираются по одной с обсуждением; группа 1 - имена Telethon, не видимые IDE - и группа 6 - словарь и
+  грамматика Markdown - решено не править в коде): группа 2а сделана (решение пользователя, вариант A): списки
+  `TgCurrentState.dialog_list` / `message_group_list`, `TelegramHandler.all_dialogues_list`,
+  `DatabaseHandler.all_dialogues_list` / `all_tags_list`, `StatusMessages.report_list` больше не `None` до загрузки, а
+  пустые списки; проверки `is None` и `or []` убраны или заменены на `if not list`. Осталось в плане шага: группы 2б-2д
+  (поля фильтров, `Any | None` Telethon, `Environment | None`, даты), 3 (тесты, `response.ui()`), 4 (отложено в F32), 5
+  (три неиспользуемые JS-функции), 7.
   Решение пользователя (Alembic): для `migrations/` частичное отключение проверок `pylint` допустимо через настройки в
   `pyproject.toml` (`ignore-paths` для `migrations/versions/`, `ignored-modules` для прокси `alembic.context` и
   `alembic.op`): имена и сигнатуры там требует сам Alembic. Структурные замечания вынесены в F32.

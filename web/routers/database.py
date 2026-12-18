@@ -254,7 +254,7 @@ def delete_groups(request: Request, selected_messages_id: list[str]) -> dict[str
     # Удаленные сообщения больше не сохранены: пересчитываем признаки сохранения открытого диалога Telegram и
     # перерисовываем его список (пока диалог не открыт, перерисовывать нечего)
     tg_message_groups = get_tg_handler().current_state.message_group_list
-    if tg_message_groups is not None:
+    if tg_message_groups:
         for tg_message_group in tg_message_groups:
             tg_message_group.saved_to_db = db_handler.message_group_exists(tg_message_group.grouped_id)
         html['tg_messages'] = render_fragment(request, 'tg_messages.html')

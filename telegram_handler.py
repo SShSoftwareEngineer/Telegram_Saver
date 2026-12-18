@@ -682,17 +682,17 @@ class TgCurrentState:
     Current state of the Telegram client
     Текущее состояние клиента Telegram
     Attributes:
-        dialog_list (list[TgDialog] | None): current dialog list
+        dialog_list (list[TgDialog]): current dialog list
         selected_dialog_id (int | None): selected dialog ID
-        message_group_list (list[TgMessageGroup] | None): current message group list
+        message_group_list (list[TgMessageGroup]): current message group list
         message_details (dict[str, Any] | None): selected message details
         source_chat_list (list[ChatSource]): the chats the messages of the open "Saved Messages" were forwarded from
             (the options of the filter by the source chat); empty in the other dialogs
     """
 
-    dialog_list: list[TgDialog] | None = None
+    dialog_list: list[TgDialog] = field(default_factory=list)
     selected_dialog_id: int | None = None
-    message_group_list: list[TgMessageGroup] | None = None
+    message_group_list: list[TgMessageGroup] = field(default_factory=list)
     message_details: dict[str, Any] | None = None
     source_chat_list: list[ChatSource] = field(default_factory=list)
 
@@ -703,13 +703,13 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
     Операции с клиентом Telegram
 
     Attributes:
-        all_dialogues_list (list[TgDialog] | None): list of all dialogs
+        all_dialogues_list (list[TgDialog]): list of all dialogs
         dialog_sort_filter (TgDialogSortFilter): current dialog filter
         message_sort_filter (TgMessageSortFilter): current message filter
         current_state (TgCurrentState): current state of the Telegram client
     """
 
-    all_dialogues_list: list[TgDialog] | None = None
+    all_dialogues_list: list[TgDialog]
     dialog_sort_filter: TgDialogSortFilter = TgDialogSortFilter()
     message_sort_filter: TgMessageSortFilter = TgMessageSortFilter()
     current_state: TgCurrentState = TgCurrentState()
@@ -720,6 +720,7 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         Инициализирует обработчик сообщений Telegram.
         """
         ensure_profile_selected()
+        self.all_dialogues_list = []
         # Load Telegram connection settings from file / Загружаем настройки подключения к Telegram из файла
         self._connection_settings = dotenv_values(ProjectDirs.telegram_settings_file)
         # The handler's own message filter with the defaults (the last days, newest first), like the database handler;
@@ -867,7 +868,7 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         Returns:
             Telegram dialog object
         """
-        found_tg_dialog = next((x for x in (self.all_dialogues_list or []) if x.dialog_id == dialog_id), None)
+        found_tg_dialog = next((x for x in self.all_dialogues_list if x.dialog_id == dialog_id), None)
         return found_tg_dialog
 
     @staticmethod
@@ -1155,7 +1156,7 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
             details of message group
         """
         # Get the current group of messages by id / Получаем текущую группу сообщений по id
-        current_message_group = self.get_message_group_by_id(self.current_state.message_group_list or [],
+        current_message_group = self.get_message_group_by_id(self.current_state.message_group_list,
                                                              message_group_id)
         assert current_message_group is not None and current_message_group.date is not None, \
             'The message group must exist and contain the date'
@@ -1239,7 +1240,7 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
             LookupError: the message group has no such file waiting for the button
             RuntimeError: the file was not downloaded
         """
-        message_group = self.get_message_group_by_id(self.current_state.message_group_list or [], message_group_id)
+        message_group = self.get_message_group_by_id(self.current_state.message_group_list, message_group_id)
         tg_file = next((tg_file for tg_file in (message_group.files if message_group else [])
                         if tg_file.file_path == file_path), None)
         if tg_file is None or tg_file.download_level not in (DOWNLOAD_BUTTON, DOWNLOAD_CONFIRM):

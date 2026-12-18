@@ -578,8 +578,8 @@ class DatabaseHandler:
         current_state: current state of the database
     """
 
-    all_dialogues_list: list[DbDialog] | None = None
-    all_tags_list: list[DbTag] | None = None
+    all_dialogues_list: list[DbDialog]
+    all_tags_list: list[DbTag]
     message_sort_filter: DbMessageSortFilter = DbMessageSortFilter()
     current_state: DbCurrentState = DbCurrentState()
 
@@ -781,7 +781,7 @@ class DatabaseHandler:
         no_tags_option = (f'<option value="{GlobalConst.no_tags_id}" class="no-tags-option" '
                           f'title="Not a tag: in the filter it adds the messages without tags to the result" >'
                           f'{escape(GlobalConst.no_tags_name)}</option>')
-        tag_options = self.get_select_content_string(self.all_tags_list or [], 'id', 'name')
+        tag_options = self.get_select_content_string(self.all_tags_list, 'id', 'name')
         return f'{no_tags_option}\n{tag_options}' if tag_options else no_tags_option
 
     def get_message_group_list(self) -> list[DbMessageGroup]:

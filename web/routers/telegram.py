@@ -189,11 +189,11 @@ def save_groups(request: Request, selected_messages_ids: list[str]) -> dict[str,
     tg_handler = get_tg_handler()
     db_handler = get_db_handler()
     message_groups = tg_handler.current_state.message_group_list
-    if message_groups is None:
-        # No dialog has been opened yet, so there is nothing to save: an empty JSON changes nothing on the page.
-        # Flask failed here with a TypeError (500).
-        # Диалог еще не открывался, сохранять нечего: пустой JSON ничего не меняет на странице.
-        # Во Flask здесь возникала ошибка TypeError (500).
+    if not message_groups:
+        # No dialog has been opened yet (or it is empty), so there is nothing to save: an empty JSON changes nothing on
+        # the page. Flask failed here with a TypeError (500).
+        # Диалог еще не открывался (или он пуст), сохранять нечего: пустой JSON ничего не меняет на странице. Во Flask
+        # здесь возникала ошибка TypeError (500).
         return {}
     # Processing the list of message groups in the current state of the client
     # Обработка списка групп сообщений в текущего состояния клиента
@@ -356,7 +356,7 @@ def delete_groups(request: Request, selected_messages_ids: list[str]) -> dict[st
     if state.selected_dialog_id != tg_handler.me.id:
         raise HTTPException(status_code=403, detail=DELETE_ONLY_SAVED_MESSAGES)
     # The messages of the marked groups (an album goes entirely) / Сообщения отмеченных групп (альбом целиком)
-    message_ids = [message_id for group in state.message_group_list or []
+    message_ids = [message_id for group in state.message_group_list
                    if group.grouped_id in selected_messages_ids for message_id in group.ids]
     if not message_ids:
         return {}
@@ -384,7 +384,7 @@ def delete_groups(request: Request, selected_messages_ids: list[str]) -> dict[st
     # The open message may be deleted: clear the details / Открытое сообщение могло быть удалено: очистка деталей
     state.message_details = None
     return {'tg_messages': render_fragment(request, 'tg_messages.html'),
-                      'tg-messages-count': f'({len(state.message_group_list or [])})',
+                      'tg-messages-count': f'({len(state.message_group_list)})',
                       'tg_source_filter': render_fragment(request, 'tg_source_filter.html'),
                       'tg_details': '', }
 

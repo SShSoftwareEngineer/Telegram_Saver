@@ -108,8 +108,8 @@ def test_save_nothing_selected(client: TestClient, tg_handler: SimpleNamespace, 
 
 def test_save_before_any_dialog_is_opened(client: TestClient, tg_handler: SimpleNamespace,
                                           db_handler: DatabaseHandler):
-    """The message list is None until a dialog is opened: an empty JSON and no error (Flask gave 500)"""
-    assert tg_handler.current_state.message_group_list is None
+    """The message list is empty until a dialog is opened: an empty JSON and no error (Flask gave 500)"""
+    assert tg_handler.current_state.message_group_list == []
     response = client.post('/tg_save_selected_message_to_db')
     assert response.status_code == 200
     assert response.ui() == {}

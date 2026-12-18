@@ -47,7 +47,7 @@ class StatusMessages:
     operation: str = ''
     state: str = ''
     progress: str = ''
-    report_list: list[str] | None = None
+    report_list: list[str] = field(default_factory=list)
     messages: dict = field(default_factory=dict)
     version: int = 0
 
@@ -78,7 +78,7 @@ class StatusMessages:
         # Current time with milliseconds
         # Текущее время с миллисекундами
         current_time = datetime.now().strftime('%H:%M:%S.%f')[:-3]
-        if new_list or self.report_list is None:
+        if new_list:
             self.report_list = []
         if report:
             report_string = f'{current_time} - {report}'
