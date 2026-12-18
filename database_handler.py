@@ -698,7 +698,6 @@ class DatabaseHandler:
         self.all_tags_list = self.get_all_tag_list()
         # Set the current state of the database client / Устанавливаем текущее состояние клиента базы данных
         self.current_state.dialog_list = list(self.all_dialogues_list)
-        self.current_state.all_tags_list = list(self.all_tags_list)
         # The handler's own message filter with the defaults (the last days, sorted by date), like the Telegram handler;
         # the form of the tab shows its dates, so the first "Apply" does not load the whole archive. The list of
         # messages stays empty until the filter is applied.
@@ -779,7 +778,7 @@ class DatabaseHandler:
         no_tags_option = (f'<option value="{GlobalConst.no_tags_id}" class="no-tags-option" '
                           f'title="Not a tag: in the filter it adds the messages without tags to the result" >'
                           f'{escape(GlobalConst.no_tags_name)}</option>')
-        tag_options = self.get_select_content_string(self.all_tags_list, 'id', 'name')
+        tag_options = self.get_select_content_string(self.all_tags_list or [], 'id', 'name')
         return f'{no_tags_option}\n{tag_options}' if tag_options else no_tags_option
 
     def get_message_group_list(self) -> list[DbMessageGroup]:
@@ -921,6 +920,7 @@ class DatabaseHandler:
         # Get the current group of messages by id / Получаем текущую группу сообщений по id
         current_message_group = self.session.query(DbMessageGroup).filter(
             DbMessageGroup.grouped_id == message_group_id).one()
+        db_details: dict[str, Any]
         db_details = {'dialog_id': current_message_group.dialog_id,
                       'dialog_title': current_message_group.dialog.title,
                       'message_group_id': message_group_id,

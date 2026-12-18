@@ -102,11 +102,14 @@ def migrate_database(metadata: MetaData) -> None:
     Args:
         metadata: The metadata of the models (used to create a new database)
     Raises:
+        RuntimeError: If the project has no revisions
         UnknownRevisionError: If the database was migrated by a newer version of the application
     """
     database_file = Path(ProjectDirs.data_base_file)
     config = _alembic_config()
     head = ScriptDirectory.from_config(config).get_current_head()
+    if head is None:
+        raise RuntimeError('There are no revisions in `migrations/versions`')
     # Foreign keys are off here (the SQLite default): a table rebuilt by a migration must not fail on its own references
     # Здесь внешние ключи выключены (умолчание SQLite): пересоздаваемая миграцией таблица не должна падать на ссылках
     engine = create_engine(f'sqlite:///{database_file}')

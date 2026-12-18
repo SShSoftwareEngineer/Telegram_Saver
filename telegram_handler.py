@@ -23,7 +23,7 @@ from telethon import TelegramClient
 from telethon.utils import get_display_name, get_peer_id
 from dotenv import dotenv_values
 from config import ProjectDirs, GlobalConst, MessageFileTypes, DialogTypes, ensure_profile_selected
-from profiles import read_profile_info, write_profile_info
+from profiles import read_api_id, read_profile_info, write_profile_info
 from utils import (ChatSource, parse_date_string, clean_file_path, format_file_size, format_files_report,
                    local_day_start, remove_empty_dirs, status_messages, to_local)
 from message_renderer import render_message_html
@@ -749,7 +749,7 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
             # Файл сессии лежит в каталоге профиля (расширение `.session` добавляет Telethon)
             ProjectDirs.session_file.parent.mkdir(parents=True, exist_ok=True)
             self.client = TelegramClient(str(ProjectDirs.session_file),
-                                         int(self._connection_settings['API_ID']),
+                                         read_api_id(self._connection_settings, ProjectDirs.telegram_settings_file),
                                          self._connection_settings['API_HASH'])
 
             async def start_client() -> None:
@@ -1063,7 +1063,8 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         newest: dict[str, tuple[datetime, ChatSource]] = {}
         for group in message_group_list:
             source = group.source
-            if source is not None and (source.key not in newest or group.date > newest[source.key][0]):
+            if source is not None and group.date is not None and (
+                    source.key not in newest or group.date > newest[source.key][0]):
                 newest[source.key] = (group.date, source)
         return [source for _, source in sorted(newest.values(), key=lambda item: item[0], reverse=True)]
 

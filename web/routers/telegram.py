@@ -7,6 +7,7 @@ Every route is a regular `def` (Starlette runs it in a thread) and holds the glo
 
 from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
 from config import FormCfg, GlobalConst, MessageFileTypes, ProjectDirs
 from utils import format_file_size, status_messages
 from telegram_handler import DOWNLOAD_CONFIRM, get_tg_handler, make_progress_reporter, TgDialog, TgFile
@@ -378,7 +379,7 @@ def delete_groups(request: Request, selected_messages_ids: list[str]) -> dict[st
     # The open message may be deleted: clear the details / Открытое сообщение могло быть удалено: очистка деталей
     state.message_details = None
     return {'tg_messages': render_fragment(request, 'tg_messages.html'),
-                      'tg-messages-count': f'({len(state.message_group_list)})',
+                      'tg-messages-count': f'({len(state.message_group_list or [])})',
                       'tg_source_filter': render_fragment(request, 'tg_source_filter.html'),
                       'tg_details': '', }
 

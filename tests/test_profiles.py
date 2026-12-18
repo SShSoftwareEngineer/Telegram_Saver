@@ -6,8 +6,8 @@ Tests of the profiles: the list, the creation, the choice at the start and `prof
 from pathlib import Path
 import pytest
 import profiles
-from profiles import (PROFILE_ENV_VAR, choose_profile, create_profile, list_profiles, profile_title, read_profile_info,
-                      write_profile_info)
+from profiles import (PROFILE_ENV_VAR, choose_profile, create_profile, list_profiles, profile_title, read_api_id,
+                      read_profile_info, write_profile_info)
 
 
 @pytest.fixture
@@ -160,3 +160,21 @@ def test_menu_reports_a_creation_error(profiles_dir: Path, monkeypatch: pytest.M
     with pytest.raises(SystemExit, match='Could not create'):
         profiles.choose_profile([], {}, profiles_dir, Answers('work').ask, Answers().tell)
     assert not (profiles_dir / 'work').exists()
+
+
+def test_read_api_id_returns_the_number(tmp_path: Path) -> None:
+    """
+    `API_ID` from the settings is returned as a number
+    `API_ID` из настроек возвращается числом
+    """
+    assert read_api_id({'API_ID': ' 12345 '}, tmp_path / '.env') == 12345
+
+
+@pytest.mark.parametrize('settings', [{}, {'API_ID': None}, {'API_ID': ''}, {'API_ID': 'abc'}])
+def test_read_api_id_stops_with_a_clear_error(tmp_path: Path, settings: dict[str, str | None]) -> None:
+    """
+    A missing, empty or non-numeric `API_ID` stops the start with a message that names the `.env` file
+    Отсутствующий, пустой или нечисловой `API_ID` останавливает запуск сообщением с именем файла `.env`
+    """
+    with pytest.raises(RuntimeError, match='API_ID'):
+        read_api_id(settings, tmp_path / '.env')

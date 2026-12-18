@@ -11,6 +11,7 @@ in a thread) and holds the global state lock for the whole request.
 
 from collections.abc import Callable
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
 from starlette.datastructures import FormData
 from config import FormCfg, GlobalConst, TagsSorting
 from utils import status_messages
