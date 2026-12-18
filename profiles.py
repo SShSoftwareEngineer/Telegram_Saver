@@ -107,8 +107,8 @@ def read_api_id(settings: Mapping[str, str | None], settings_file: Path) -> int:
     """
     value = (settings.get('API_ID') or '').strip()
     if not value.isdigit():
-        raise RuntimeError(f'API_ID is empty or not a number in {settings_file}: set it from https://my.telegram.org '
-                           f'/ API_ID пуст или не число в {settings_file}: задайте его, взяв на https://my.telegram.org')
+        raise RuntimeError(f'API_ID is empty or not a number in {settings_file}: set it from https://my.telegram.org / '
+                           f'API_ID пуст или не число в {settings_file}: задайте его, взяв на https://my.telegram.org')
     return int(value)
 
 

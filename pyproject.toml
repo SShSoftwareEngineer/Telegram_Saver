@@ -31,6 +31,25 @@ dev = [
     "pylint (>=4.1.3,<5.0.0)"
 ]
 
+[tool.pylint.main]
+# The consistency of the docstring sections `Args` / `Returns` / `Raises` with the signature (docs/docstring-style.md)
+# Согласованность секций docstring `Args` / `Returns` / `Raises` с сигнатурой (docs/docstring-style.md)
+load-plugins = ["pylint.extensions.docparams"]
+# Alembic: the names and the signatures of the revisions are required by Alembic itself, `alembic.context` and
+# `alembic.op` are proxies filled at run time (decision of the project owner, see ROADMAP.md F21)
+# Alembic: имена и сигнатуры ревизий требует сам Alembic, `alembic.context` и `alembic.op` - прокси, наполняемые во
+# время работы (решение владельца проекта, см. ROADMAP.md F21)
+ignore-paths = ["^migrations/versions/.*$"]
+ignored-modules = ["alembic.context", "alembic.op"]
+
+[tool.pylint.parameter_documentation]
+# A missing section is not an error: the sections are written only where there is something to say
+# Отсутствие секции не ошибка: секции пишутся только там, где есть что сказать
+accept-no-param-doc = true
+accept-no-return-doc = true
+accept-no-raise-doc = true
+accept-no-yields-doc = true
+
 [tool.pylint.format]
 max-line-length = 120
 

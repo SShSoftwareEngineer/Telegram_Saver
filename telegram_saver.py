@@ -55,6 +55,9 @@ def main() -> None:
     """
 
     os.environ[PROFILE_ENV_VAR] = choose_profile(sys.argv[1:], os.environ)
+    # The imports below must follow the choice of the profile: `config` reads it when it is imported
+    # Импорты ниже должны идти после выбора профиля: `config` читает его при импорте
+    # pylint: disable=import-outside-toplevel
     import uvicorn
     from config import HOST, PORT
     ensure_port_free(HOST, PORT)

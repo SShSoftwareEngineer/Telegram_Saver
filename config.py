@@ -97,12 +97,13 @@ class GlobalConst:
     Константы проекта (лимиты, форматы, подписи, имена ключей)
     """
 
-    # Download of the message files by size (see `telegram_handler.download_level`): up to `auto_preview_size` the file is
-    # downloaded to the cache when the details are opened; up to `button_download_size` - by the button, and
+    # Download of the message files by size (see `telegram_handler.download_level`): up to `auto_preview_size` the file
+    # is downloaded to the cache when the details are opened; up to `button_download_size` - by the button, and
     # automatically when the message is saved; a bigger one - only by the button "Download anyway"
     auto_preview_size = 2 * 2 ** 20  # 3 MB (about 3 s at 1 MB/s)
     button_download_size = 25 * 2 ** 20  # 25 MB (about 23 s at 1 MB/s)
-    map_service = 'openstreetmap'  # Map of the links for locations: 'openstreetmap' or 'google' (see `media_text.MAP_URLS`)
+    # Map of the links for locations: 'openstreetmap' or 'google' (see `media_text.MAP_URLS`)
+    map_service = 'openstreetmap'
     truncated_text_length = 175  # Maximum length of text to display in the web page
     truncated_title_length = 25  # Maximum length of dialog title to display in the web page
     tg_last_days_by_default = 30  # Default number of last days for the messages filter of the Telegram tab
@@ -117,7 +118,8 @@ class GlobalConst:
     select_in_telegram = 'select_in_telegram'  # Key name for message selection in Telegram for HTML templates
     select_in_database = 'select_in_database'  # Key name for message selection in database for HTML templates
     tag_filter_separator = ';'  # Separator for tags in the filter tags field
-    no_tags_name = '(No tags)'  # Name of the special "tag" of the messages without tags (not stored, no real tag has it)
+    # Name of the special "tag" of the messages without tags (not stored, no real tag has it)
+    no_tags_name = '(No tags)'
     no_tags_id = 0  # Value of its option in the list of all tags (the IDs of real tags start from 1)
     me_dialog_title = 'Saved Messages (Favorites)'  # Title for the "Saved Messages" dialog
     dialog_no_title = '<No Title>'  # Title for dialogs without a title

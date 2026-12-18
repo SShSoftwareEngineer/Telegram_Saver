@@ -664,7 +664,7 @@ class TgMessageSortFilter:
         Сортировка списка групп сообщений по дате
 
         Args:
-            message_group_list (list[TgMessageGroup]):
+            message_group_list: the message groups to sort
         Returns:
             sorted list of message groups
         """

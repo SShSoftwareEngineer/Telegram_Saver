@@ -30,8 +30,6 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     Создает обработчики при старте (вход в Telegram блокирующий, поэтому выполняется в потоке) и закрывает Telegram
     при остановке (аналог Flask `atexit`)
 
-    Args:
-        _app: The application (not used)
     Yields:
         None: While the application is running
     """

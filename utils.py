@@ -130,7 +130,8 @@ class StatusMessages:
                 OPERATION_ERROR: '<span class="sb-mark" title="Failed">❌</span> '}.get(self.state, '')
         progress = f'<span class="sb-progress">{escape(self.progress)}</span> ' if self.progress else ''
         text = escape(self.operation)
-        return f'<strong>Operation: </strong>{mark}{progress}<span class="sb-operation-text" title="{text}">{text}</span>'
+        return (f'<strong>Operation: </strong>{mark}{progress}'
+                f'<span class="sb-operation-text" title="{text}">{text}</span>')
 
 
 # Global instance of StatusMessages

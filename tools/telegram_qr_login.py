@@ -1,6 +1,7 @@
 """
 One-off Telegram login via QR code. Use it when the login code does not arrive (SMS / in-app message).
-It creates the same session file of the profile (`profiles/<profile name>/telegram.session`) the application uses, so the app will not ask for a code afterwards.
+It creates the same session file of the profile (`profiles/<profile name>/telegram.session`) the application uses, so
+the app will not ask for a code afterwards.
 Разовый вход в Telegram по QR-коду. Используется, когда код входа не приходит (SMS / сообщение в приложении).
 Создает тот же файл .session, что использует приложение, поэтому код после этого запрашиваться не будет.
 
@@ -25,13 +26,16 @@ from pathlib import Path
 # Корень проекта должен быть доступен для импорта при запуске как `python tools/telegram_qr_login.py`
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+# The imports below must follow the `sys.path` change and the choice of the profile (see below)
+# Импорты ниже должны идти после изменения `sys.path` и выбора профиля (см. ниже)
+# pylint: disable=wrong-import-position
 from dotenv import dotenv_values  # noqa: E402
 from telethon import TelegramClient  # noqa: E402
 from telethon.errors import SessionPasswordNeededError, PasswordHashInvalidError  # noqa: E402
 from profiles import PROFILE_ENV_VAR, choose_profile, read_api_id  # noqa: E402
 
-# The profile is chosen like in the launcher (`--profile <profile name>`, the variable, the only profile or the menu) before
-# `config` is imported: it reads the profile when it is imported
+# The profile is chosen like in the launcher (`--profile <profile name>`, the variable, the only profile or the menu)
+# before `config` is imported: it reads the profile when it is imported
 # Профиль выбирается как в запускателе (`--profile <имя профиля>`, переменная, единственный профиль или меню) до импорта
 # `config`: он читает профиль при своем импорте
 os.environ[PROFILE_ENV_VAR] = choose_profile(sys.argv[1:], os.environ)

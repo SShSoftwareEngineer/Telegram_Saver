@@ -11,8 +11,8 @@ from html import escape
 from pathlib import Path
 from threading import Lock
 from typing import List, Any, Type, TypeVar, Iterator  # List - necessary for relationships
-from sqlalchemy import create_engine, BigInteger, Integer, ForeignKey, Text, String, Table, Column, select, asc, desc, and_, or_, \
-    Boolean, update, delete, event, func, Select, DateTime
+from sqlalchemy import (create_engine, BigInteger, Integer, ForeignKey, Text, String, Table, Column, select, asc, desc,
+                        and_, or_, Boolean, update, delete, event, func, DateTime)
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, selectinload, Session
 from sqlalchemy.types import TypeDecorator
@@ -169,8 +169,8 @@ class DbMessageGroup(Base):  # pylint: disable=too-few-public-methods
         """
         Returns message group data as a dictionary for export to HTML or JSON (`date` is for reading, `date_iso` is
         ISO 8601 with the time zone for programs)
-        Возвращает данные группы сообщений в виде словаря для экспорта в HTML или JSON (`date` - для чтения, `date_iso` -
-        ISO 8601 с часовым поясом - для программ)
+        Возвращает данные группы сообщений в виде словаря для экспорта в HTML или JSON (`date` - для чтения,
+        `date_iso` - ISO 8601 с часовым поясом - для программ)
         """
         export_data = {'dialog_id': self.dialog_id,
                        'dialog_title': self.dialog.title if self.dialog else '',
@@ -248,10 +248,10 @@ class DbFile(Base):  # pylint: disable=too-few-public-methods
     message_id: Mapped[int] = mapped_column(BigInteger)
     file_path: Mapped[str] = mapped_column(String, unique=True)
     size: Mapped[int] = mapped_column(Integer, nullable=True)
-    # Why the file is not available (`UnavailableReason`), None - it is available or the reason is not known. Shown on the
-    # database tab; written later (the report journal of maintenance)
-    # Почему файл недоступен (`UnavailableReason`), None - он доступен или причина неизвестна. Показывается на вкладке БД;
-    # запись - позже (журнал отчетов обслуживания)
+    # Why the file is not available (`UnavailableReason`), None - it is available or the reason is not known. Shown on
+    # the database tab; written later (the report journal of maintenance)
+    # Почему файл недоступен (`UnavailableReason`), None - он доступен или причина неизвестна. Показывается на вкладке
+    # БД; запись - позже (журнал отчетов обслуживания)
     unavailable_reason: Mapped[str] = mapped_column(String, nullable=True)
     # Relationships to 'DbMessageGroup' table
     grouped_id: Mapped[str] = mapped_column(String,
@@ -640,7 +640,6 @@ class DatabaseHandler:
 
             Args:
                 dbapi_conn: The raw DBAPI connection
-                _: The connection record (not used)
             """
             # SQLite `lower()` changes only ASCII letters, and SQLAlchemy renders `ilike` as `lower(a) LIKE lower(b)`.
             # Replace it with a Unicode-aware function, so the search ignores the case of Cyrillic text too.
@@ -769,9 +768,9 @@ class DatabaseHandler:
 
     def get_all_tags_select(self) -> str:
         """
-        The content of the list of all tags for the page: the special "(No tags)" item (ID 0, bold, always the first one,
-        whatever the sorting is), then the tags of `all_tags_list`. The item is not a tag of the database: it only
-        goes to the tag filter.
+        The content of the list of all tags for the page: the special "(No tags)" item (ID 0, bold, always the first
+        one, whatever the sorting is), then the tags of `all_tags_list`. The item is not a tag of the database: it
+        only goes to the tag filter.
         Содержимое списка всех тегов для страницы: особый пункт «(No tags)» (ID 0, жирный, всегда первый, при любой
         сортировке), затем теги из `all_tags_list`. Пункт не тег БД: он только переносится в фильтр по тегам.
         """
@@ -860,9 +859,9 @@ class DatabaseHandler:
 
     def get_source_list(self) -> list[ChatSource]:
         """
-        The chats the saved messages were forwarded from ("Saved Messages"), without repeats, the chat the newest message
-        was forwarded from is first (as in Telegram). If a chat was saved under different titles (renamed), the title
-        of its newest message is taken.
+        The chats the saved messages were forwarded from ("Saved Messages"), without repeats, the chat the newest
+        message was forwarded from is first (as in Telegram). If a chat was saved under different titles (renamed),
+        the title of its newest message is taken.
         Чаты, из которых пересланы сохраненные сообщения («Избранное»), без повторов, первым идет чат, из которого
         пересылали последний раз (как в Telegram). Если чат сохранен под разными названиями (переименован), берется
         название его самого нового сообщения.
