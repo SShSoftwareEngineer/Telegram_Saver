@@ -1,5 +1,7 @@
 {#
 Display a list of message groups for the selected Telegram chat.
+Показывает список групп сообщений выбранного чата Telegram.
+
 Variables:
   - tg_messages: list of message groups
   - message_grouped_id: name of the hidden field for grouped_id of the message group
@@ -21,7 +23,8 @@ Variables:
         {# Style of alternation of message group backgrounds / Выбор стиля чередования фонов групп сообщений  #}
         <li class="{{ loop.cycle('alternating-lines-white', 'alternating-lines-gray') }}">
 
-            {# Forming the date and time of a message as a reference / Формирование даты и времени сообщения как ссылки #}
+            {# Forming the date and time of a message as a reference #}
+            {# Формирование даты и времени сообщения как ссылки #}
             {% set message_date = tg_message.date|local_dt(constants.message_datetime_format) %}
 
             {# Link to message details for loading / Ссылка на детали сообщения для загрузки #}
@@ -32,8 +35,8 @@ Variables:
             {# Display a label indicating saving to the database or a checkbox for marking for saving
                Вывод метки о сохранении в БД или чекбокса для отметки на сохранение #}
             {% if tg_message.saved_to_db and tg_message.dialog_id == tg_me.id %}
-                {# "Saved Messages": a saved group has a check-box too, to delete it from Telegram (`data-saved` tells the
-                   confirmation which of the marked ones are safe in the database)
+                {# "Saved Messages": a saved group has a check-box too, to delete it from Telegram (`data-saved` tells
+                   the confirmation which of the marked ones are safe in the database)
                    «Избранное»: у сохраненной группы тоже есть чек-бокс, для удаления из Telegram (`data-saved` сообщает
                    подтверждению, какие из отмеченных есть в базе данных) #}
                 {% set checkbox_name = constants.select_in_telegram+' '+tg_message.grouped_id %}
@@ -48,10 +51,12 @@ Variables:
                 <span class="selected-message-checkbox">{{ constants.saved_to_db_label }}</span>
             {% else %}
 
-                {# Creating a checkbox for marking items to save to the database / Создание чекбокса для отметки на сохранение в БД #}
+                {# Creating a checkbox for marking items to save to the database #}
+                {# Создание чекбокса для отметки на сохранение в БД #}
                 <span class="message-checkbox">
                     {% set checkbox_name = constants.select_in_telegram+' '+tg_message.grouped_id %}
-                    {# "Saved Messages": no label, what the check-box means depends on the chosen action of the action bar
+                    {# "Saved Messages": no label, what the check-box means depends on the chosen action of the
+                       action bar
                        «Избранное»: без подписи, смысл чек-бокса зависит от выбранного действия панели #}
                     {% set in_favorites = tg_message.dialog_id == tg_me.id %}
                     <input type="checkbox" class="tg-message-checkbox"
@@ -71,7 +76,8 @@ Variables:
                 </div>
             {% endif %}
 
-            {# Displaying information about files in a message group / Вывод строки информации о файлах в группе сообщений #}
+            {# Displaying information about files in a message group #}
+            {# Вывод строки информации о файлах в группе сообщений #}
             {% if tg_message.files_report %}
                 <div><b>{{ tg_message.files_report }}</b></div>
             {% endif %}

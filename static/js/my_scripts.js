@@ -21,7 +21,8 @@ function openTab(evt, tabName) {
 
 // Functions for working with form controls by ID / Функции для работы с элементами управления формы по ID
 
-// Getting value of the selected radio button by container ID / Получение значения выбранной радиокнопки по ID контейнера
+// Getting value of the selected radio button by container ID
+// Получение значения выбранной радиокнопки по ID контейнера
 function getRadioValue(identifier) {
     const container = document.getElementById(identifier);
     if (!container) return null;
@@ -161,7 +162,8 @@ function setButtonBusy(button, busy) {
     button.classList.toggle('is-busy', busy);
     button.disabled = busy;
     if (!busy) {
-        // The button may depend on the checked items: restore its state from them, not from the state before the request
+        // The button may depend on the checked items: restore its state from them, not from the state before the
+        // request
         // Кнопка может зависеть от отмеченных: восстанавливаем ее состояние по ним, а не по состоянию до запроса
         updateCheckedDependentButtons();
     }
@@ -277,8 +279,10 @@ function updateElementsFromResponse(data, resetScroll = false) {
             element.dispatchEvent(new Event('change', {bubbles: true}));
         }
     });
-    // A re-rendered list has new (unchecked) checkboxes that fire no `change`: refresh the buttons that need a checked item
-    // Перерисованный список содержит новые (неотмеченные) чек-боксы без события `change`: обновляем зависящие от них кнопки
+    // A re-rendered list has new (unchecked) checkboxes that fire no `change`: refresh the buttons that need a checked
+    // item
+    // Перерисованный список содержит новые (неотмеченные) чек-боксы без события `change`: обновляем зависящие от них
+    // кнопки
     updateCheckedDependentButtons();
 }
 
@@ -473,8 +477,9 @@ function addTagToFilterFromAllTags(selectId, textareaId, separator = ';', newLin
 // Функция для обновления строки статуса. Проверяем статус каждые 500мс
 // The server returns an empty body if nothing changed since the version we send, so the list is not redrawn
 // (an open list does not jump). After a redraw the last (newest) line is selected, so the closed list shows it.
-// Сервер возвращает пустое тело, если с отправленной версии ничего не изменилось, поэтому список не перерисовывается
-// (открытый список не дергается). После перерисовки выбирается последняя (новая) строка, и закрытый список ее показывает.
+// Сервер возвращает пустое тело, если с отправленной версии ничего не изменилось, поэтому список не
+// перерисовывается (открытый список не дергается). После перерисовки выбирается последняя (новая) строка, и закрытый
+// список ее показывает.
 let statusVersion = null;
 setInterval(() => {
     const url = statusVersion === null ? '/status_output' : `/status_output?since=${statusVersion}`;
@@ -561,9 +566,9 @@ function updateCheckboxCounter(checkboxSelector, modifyElementId) {
 // good unless the saving goes with it); the server allows them only in "Saved Messages". The choice returns to "Save"
 // after each press, whatever the answer: a safeguard against a repeated deletion
 // Кнопка «Do it» панели действий Telegram делает то, что выбрано радиокнопками: сохранить отмеченные сообщения, удалить
-// их из Telegram или и то и другое (сохранение идет первым, при сбое они остаются в Telegram). Удаляющие действия просят
-// подтверждение с подсчетом сообщений и предупреждением о несохраненных в базе данных (они пропадут навсегда, если
-// не сохранять вместе с удалением); сервер разрешает их только в «Избранном». После каждого нажатия выбор
+// их из Telegram или и то и другое (сохранение идет первым, при сбое они остаются в Telegram). Удаляющие действия
+// просят подтверждение с подсчетом сообщений и предупреждением о несохраненных в базе данных (они пропадут навсегда,
+// если не сохранять вместе с удалением); сервер разрешает их только в «Избранном». После каждого нажатия выбор
 // возвращается на «Save», каким бы ни был ответ: защита от повторного удаления
 /**
  * @param {Object} config
@@ -658,11 +663,11 @@ document.addEventListener('DOMContentLoaded', syncTgActionModes);
 // `index + 1`). The sum of the shares of the group is constant, so the other columns of the tab do not move; the
 // minimum widths are also in the CSS (`--chat-min`, `--msg-min`, `--det-min`). The position (the shares of the group,
 // their sum is 1) is kept in `localStorage`
-// Разделители между колонками вкладки. Группа - набор колонок, границы которых можно двигать: ячейки, переменные CSS
-// с долями колонок (`fr`), доли по умолчанию и переменные CSS с минимальной шириной. Разделитель - `.col-splitter` с
-// `data-key` (группа) и `data-index` (стоит между ячейками `index` и `index + 1`). Сумма долей группы постоянна, поэтому
-// остальные колонки вкладки не двигаются; минимальные ширины есть и в CSS (`--chat-min`, `--msg-min`, `--det-min`).
-// Положение (доли группы, их сумма равна 1) хранится в `localStorage`
+// Разделители между колонками вкладки. Группа - набор колонок, границы которых можно двигать: ячейки, переменные CSS с
+// долями колонок (`fr`), доли по умолчанию и переменные CSS с минимальной шириной. Разделитель - `.col-splitter` с
+// `data-key` (группа) и `data-index` (стоит между ячейками `index` и `index + 1`). Сумма долей группы постоянна,
+// поэтому остальные колонки вкладки не двигаются; минимальные ширины есть и в CSS (`--chat-min`, `--msg-min`,
+// `--det-min`). Положение (доли группы, их сумма равна 1) хранится в `localStorage`
 const SPLIT_GROUPS = {
     tg: {
         container: '.tg-container-tab_1',
@@ -806,7 +811,9 @@ document.addEventListener('mouseover', event => {
         element.title = element.textContent.replace(/\s+/g, ' ').trim();
         element.dataset.autoTitle = '1';
     } else if (automatic) {
-        element.removeAttribute('title');  // the window became wider: the text fits now / окно стало шире: текст помещается
+        // the window became wider: the text fits now
+        // окно стало шире: текст помещается
+        element.removeAttribute('title');
         delete element.dataset.autoTitle;
     }
 });

@@ -1,5 +1,7 @@
 {#
 Application home page.
+Главная страница приложения.
+
 Variables:
 - profile_title: the active profile (the profile name and the account name), shown in the tab bar
 - the lists (tg_dialogs, tg_messages, db_messages) and the filter dates come from the context processor; a counter
@@ -76,7 +78,8 @@ Variables:
                    показан (заполняет сервер, см. tg_source_filter.html и CSS) #}
                 <div class="tg-source" id="{{ form_ctrl_cfg.tg_message_filter.source_filter }}">{% include "tg_source_filter.html" %}</div>
                 <div class="tg-messages">
-                    {# The splitter between the chat list and the message list / Разделитель между чатами и сообщениями #}
+                    {# The splitter between the chat list and the message list #}
+                    {# Разделитель между чатами и сообщениями #}
                     <div class="col-splitter" role="separator" aria-orientation="vertical" tabindex="0"
                          title="Drag to resize, double-click to reset" data-key="tg" data-index="0"></div>
                     <div class="grid scroll" id="tg_messages">
@@ -119,13 +122,14 @@ Variables:
                        Панель действий над списком групп сообщений из базы данных #}
                     {% include "db_action_bar.html" %}
                 </div>
-                {# The filter by the source chat: its own grid cell under the buttons, shown only while the dialog filter
-                   is "Saved Messages" alone (see db_source_filter.html, syncDbSourceFilter and the CSS)
+                {# The filter by the source chat: its own grid cell under the buttons, shown only while the dialog
+                   filter is "Saved Messages" alone (see db_source_filter.html, syncDbSourceFilter and the CSS)
                    Фильтр по чату-источнику: своя ячейка сетки под кнопками, показывается, только пока в фильтре
                    диалогов выбрано одно «Избранное» (см. db_source_filter.html, syncDbSourceFilter и CSS) #}
                 <div class="db-source" id="{{ form_ctrl_cfg.db_message_filter.source_filter }}">{% include "db_source_filter.html" %}</div>
                 <div class="db-messages">
-                    {# Displaying a list of message groups from the database / Вывод списка групп сообщений из базы данных #}
+                    {# Displaying a list of message groups from the database #}
+                    {# Вывод списка групп сообщений из базы данных #}
                     <div class="grid scroll" id="db_messages">
                         {% if db_messages %}
                             {% set context = db_messages %}

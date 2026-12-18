@@ -1,5 +1,7 @@
 {#
 Displays the database message selection action bar.
+Показывает панель действий над выбранными сообщениями БД.
+
 Variables:
   - form_cfg: configuration of form controls for filter processing
 #}
@@ -54,7 +56,8 @@ Variables:
             <input type="radio" id="db_action_mode_export_delete" name="db_action_mode" value="export_delete">
             <label for="db_action_mode_export_delete" title="Export the checked messages to HTML and JSON files, then delete them from the database">Export &amp; Delete</label>
         </span>
-        {# Plain text after the radio buttons: what the action is applied to / Простой текст после радиокнопок: к чему применяется действие #}
+        {# Plain text after the radio buttons: what the action is applied to #}
+        {# Простой текст после радиокнопок: к чему применяется действие #}
         <span class="radio-row-suffix">(selected)</span>
     </div>
 

@@ -1,13 +1,14 @@
 {#
 The filter of the database messages by the chat they were forwarded from: one line above the message list. It is shown
-only when some saved messages have a source; the options go from the newest forwarding to the oldest. The choice works at
-once, without a button: the filters of the form are applied.
-Variables:
-  - db_source_list: the source chats (ChatSource) of the saved messages
-  - db_source_selected: keys of the selected sources (at most one)
+only when some saved messages have a source; the options go from the newest forwarding to the oldest. The choice
+works at once, without a button: the filters of the form are applied.
 Фильтр сообщений базы данных по чату, из которого они пересланы: одна строка над списком сообщений. Показывается только
 если у каких-то сохраненных сообщений есть источник; пункты идут от самой свежей пересылки к давней. Выбор срабатывает
 сразу, без кнопки: применяются фильтры формы.
+
+Variables:
+  - db_source_list: the source chats (ChatSource) of the saved messages
+  - db_source_selected: keys of the selected sources (at most one)
 #}
 {% set form_cfg = form_ctrl_cfg.db_message_filter %}
 {% if db_source_list %}
