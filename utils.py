@@ -75,7 +75,9 @@ class StatusMessages:
         self.progress = progress
         if operation:
             self.operation = operation
-        current_time = datetime.now().strftime('%H:%M:%S.%f')[:-3]  # Current time with milliseconds
+        # Current time with milliseconds
+        # Текущее время с миллисекундами
+        current_time = datetime.now().strftime('%H:%M:%S.%f')[:-3]
         if new_list or self.report_list is None:
             self.report_list = []
         if report:
@@ -392,7 +394,9 @@ def delete_media_files(media_dir: str | Path, file_paths: Iterable[str]) -> tupl
                 parent.rmdir()
             except FileNotFoundError:
                 pass
-            except OSError:  # the directory is not empty (or is busy): the directories above are not empty either
+            # the directory is not empty (or is busy): the directories above are not empty either
+            # каталог не пуст (или занят): вышестоящие каталоги тоже не пусты
+            except OSError:
                 break
             parent = parent.parent
     return deleted_count, errors

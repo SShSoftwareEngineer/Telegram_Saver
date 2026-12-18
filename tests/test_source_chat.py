@@ -131,7 +131,8 @@ def test_handler_finds_titles_and_builds_the_options(forwarded_messages: list):
     by_message = {group.ids[0]: (group.source_chat_id, group.source_chat_title) for group in groups}
     assert by_message == {1: (-555, 'Family'), 2: (CHANNEL, 'News'), 3: (CHANNEL, 'News'), 4: (77, ''),
                           5: (None, 'Hidden Bob'), 6: (None, '')}
-    # Newest forwarding first (as in Telegram), not by title / Сначала самые свежие пересылки (как в Telegram), не по названию
+    # Newest forwarding first (as in Telegram), not by title
+    # Сначала самые свежие пересылки (как в Telegram), не по названию
     assert [source.label for source in handler.current_state.source_chat_list] == [
         'Hidden Bob', 'Chat 77', 'News', 'Family']
 
@@ -201,6 +202,7 @@ def test_apply_filters_passes_the_selection_and_keeps_it(client: TestClient, tg_
     assert tg_handler.message_sort_filter.selected_source_list == ['name:Bob']
     assert data['tg_source_filter'].count(' selected') == 1 and 'value="name:Bob" selected' in data['tg_source_filter']
     # One line, not a multiple list; the first option drops the filter; a change applies the filters at once
+    # Одна строка, а не множественный список; первый пункт снимает фильтр; изменение сразу применяет фильтры
     assert 'multiple' not in data['tg_source_filter'] and '<option value="">' in data['tg_source_filter']
     assert "'/tg_message_apply_filters'" in data['tg_source_filter'] and 'onchange=' in data['tg_source_filter']
     client.post('/tg_message_apply_filters', data={})
@@ -374,6 +376,7 @@ def test_save_stores_the_source(client: TestClient, tg_handler: SimpleNamespace,
     saved = {group.grouped_id: (group.source_chat_id, group.source_chat_title)
              for group in db_handler.session.query(DbMessageGroup)}
     assert saved == {f'{ME}_1': (CHANNEL, 'News'), f'{ME}_2': (None, 'Hidden Bob'), f'{ME}_3': (None, None)}
-    # The filter list of the database tab is refreshed in the same answer / Список фильтра БД обновляется в том же ответе
+    # The filter list of the database tab is refreshed in the same answer
+    # Список фильтра БД обновляется в том же ответе
     assert 'News' in response.ui()[DB_SOURCE_FILTER] and 'Hidden Bob' in response.ui()[DB_SOURCE_FILTER]
     assert f'id="{DB_SOURCE}"' in response.ui()[DB_SOURCE_FILTER]

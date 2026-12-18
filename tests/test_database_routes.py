@@ -228,7 +228,7 @@ def test_export_writes_json_next_to_html(client: TestClient, db_handler: Databas
     json_path = next(export_dir.glob('* - 1 messages.json'))
     assert json_path.with_suffix('.html').exists()
     text = json_path.read_text(encoding='utf-8')
-    assert 'Привет' in text  # not escaped as \uXXXX
+    assert 'Привет' in text  # not escaped as \uXXXX / не экранировано как \uXXXX
     data = json.loads(text)
     assert data['total_messages'] == 1
     assert datetime.fromisoformat(data['exported_at']).tzinfo is not None
@@ -408,6 +408,7 @@ def test_delete_removes_files_and_empty_directories(client: TestClient, three_gr
     media = work_dir / ProjectDirs.media_dir
     assert client.post('/db_delete_selected_from_database', data=checkbox(first, third)).status_code == 200
     # The date directory of the second message still has its file, so it and the dialog directory stay
+    # В каталоге даты второго сообщения остался его файл, поэтому он и каталог диалога остаются
     assert not (media / 'chat' / '2026-01-01' / 'a.jpg').exists()
     assert (media / 'chat' / '2026-01-01' / 'b.jpg').is_file()
     assert not (media / 'chat' / '2026-01-02').exists()

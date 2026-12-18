@@ -131,7 +131,9 @@ def test_tag_remove_from_the_checked_messages(client: TestClient, db_handler: Da
     response = client.post('/db_tag_remove', data=checked(selected, second, edit_name='old'))
     assert response.status_code == 200
     data = response.ui()
-    assert data[CURR_TAGS] == '' and option('old') in data[ALL_TAGS]  # the third message still has it
+    # the third message still has it
+    # у третьего сообщения он еще есть
+    assert data[CURR_TAGS] == '' and option('old') in data[ALL_TAGS]
     assert data[box(selected)] is False and data[box(second)] is False and box(third) not in data
     assert group_tags(db_handler, selected) == group_tags(db_handler, second) == []
     assert group_tags(db_handler, third) == ['old']
@@ -167,6 +169,7 @@ def test_tag_update_in_the_checked_messages(client: TestClient, db_handler: Data
     assert group_tags(db_handler, without) == ['food']
     assert reported('Tag "old" changed to "new" in 1 of 2 checked messages')
     # Both checked messages are unchecked, also the one the tag was not changed in: the operation is over for them
+    # Оба отмеченных сообщения сняты, в том числе то, в котором тег не менялся: операция для них закончена
     assert data[box(selected)] is False and data[box(without)] is False and box(other) not in data
 
 

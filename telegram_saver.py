@@ -30,7 +30,9 @@ def ensure_port_free(host: str, port: int) -> None:
     """
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        if sys.platform != 'win32':  # As uvicorn does; on Windows it would hide a port that is in use
+        # As uvicorn does; on Windows it would hide a port that is in use
+        # Как у uvicorn; в Windows он скрыл бы занятый порт
+        if sys.platform != 'win32':
             probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             probe.bind((host, port))

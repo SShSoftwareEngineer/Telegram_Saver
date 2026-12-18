@@ -59,7 +59,9 @@ def by_tags(db_handler: DatabaseHandler, query: str | None, mode: str | None = N
     (';alpha;;', ['alpha']),
     ('art ad', ['art ad']),                 # a space inside is a part of the keyword / пробел внутри - часть слова
     ('art  ad; x', ['art  ad', 'x']),       # inner spaces are kept as they are / внутренние пробелы не меняются
-    ('', None), ('   ', None), (';', None), (' ; ; ', None), (None, None),  # no keywords: the filter is off
+    # no keywords: the filter is off
+    # нет ключевых слов: фильтр выключен
+    ('', None), ('   ', None), (';', None), (' ; ; ', None), (None, None),
 ])
 def test_keywords_of_the_field(value: str | None, expected: list[str] | None):
     """The keywords are the non-empty parts between the separators; no keywords means no filter"""
@@ -143,7 +145,9 @@ def test_and_mode_needs_every_keyword(tagged: DatabaseHandler):
     """AND: only the message that has all the keywords is found (`g2` has `beta`, but not `alpha`)"""
     assert by_tags(tagged, 'alpha; beta', '1') == ['g1']
     assert by_tags(tagged, 'beta; alpha', '1') == ['g1']  # the order does not matter / порядок не важен
-    assert by_tags(tagged, 'alpha; zzz', '1') == []       # one keyword matches nothing: nothing is found
+    # one keyword matches nothing: nothing is found
+    # одно ключевое слово ничего не находит: ничего не найдено
+    assert by_tags(tagged, 'alpha; zzz', '1') == []
     assert by_tags(tagged, 'beta; Звіт', '1') == []       # no message has both / нет сообщения с обоими
 
 

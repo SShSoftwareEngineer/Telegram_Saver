@@ -74,7 +74,8 @@ def test_save_selected_groups(client: TestClient, tg_handler: SimpleNamespace, t
         [MessageFileTypes.IMAGE.type_id, MessageFileTypes.CONTENT.type_id])
     # The HTML file is in the file system and in the database / HTML файл есть в файловой системе и в базе данных
     html_record = next(f for f in saved.files if f.file_type_id == MessageFileTypes.CONTENT.type_id)
-    # The path is relative to the media directory, like the paths of the other files / Путь относительно директории медиа
+    # The path is relative to the media directory, like the paths of the other files
+    # Путь относительно директории медиа
     assert not html_record.file_path.startswith(ProjectDirs.media_dir_name)
     html_path = work_dir / ProjectDirs.media_dir / html_record.file_path
     assert html_path.parent == work_dir / ProjectDirs.media_dir / 'Test chat_1001234567891' / '2026-01-01'
@@ -201,7 +202,9 @@ def test_saved_html_has_attachments_line_and_does_not_list_itself(client: TestCl
 def test_maintenance_restores_html_identical_to_the_saved_one(client: TestClient, tg_handler: SimpleNamespace,
                                                               tg_dialog: SimpleNamespace, work_dir: Path):
     """A lost HTML file is rendered again from the database and is the same as the file created when saving"""
-    tg_handler.download_message_file_from_list = MagicMock(return_value='')  # the mocked download left no image
+    # the mocked download left no image
+    # подмененная загрузка не оставила изображения
+    tg_handler.download_message_file_from_list = MagicMock(return_value='')
     html_path, original = save_group_and_read_html(client, tg_handler, make_group(1), work_dir)
     html_path.unlink()
 

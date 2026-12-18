@@ -34,7 +34,9 @@ logger = logging.getLogger(__name__)
 # How a message file is downloaded, by its size (the limits are in `GlobalConst`) / Как загружается файл сообщения
 DOWNLOAD_AUTO = 'auto'  # to the cache when the details are opened; at saving too / в кэш при открытии деталей
 DOWNLOAD_BUTTON = 'button'  # by the button; at saving automatically / по кнопке; при сохранении само
-DOWNLOAD_CONFIRM = 'confirm'  # only by the button "Download anyway"; at saving only if it is in the cache already
+# only by the button "Download anyway"; at saving only if it is in the cache already
+# только по кнопке «Download anyway»; при сохранении - только если файл уже в кэше
+DOWNLOAD_CONFIRM = 'confirm'
 DOWNLOAD_NONE = 'none'  # the size is unknown: not downloaded / размер неизвестен: не загружается
 # Pictures are small and are the preview itself: they are downloaded automatically up to the size of the button
 # Картинки небольшие и сами являются превью: загружаются автоматически до размера кнопки
@@ -188,7 +190,7 @@ class TgDialogSortFilter:
         Args:
             value: form data
         """
-        self._sort_order = value != '0'  # False if value == '0' else True
+        self._sort_order = value != '0'
 
     def dialog_type(self, value: str) -> None:
         """
@@ -599,7 +601,7 @@ class TgMessageSortFilter:
         Args:
             value: form data
         """
-        self._sort_order = value == '0'  # True if value == '0' else False
+        self._sort_order = value == '0'
 
     @property
     def date_from(self) -> datetime | None:

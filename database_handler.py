@@ -10,7 +10,9 @@ from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
 from threading import Lock
-from typing import List, Any, Type, TypeVar, Iterator  # List - necessary for relationships
+# List - necessary for relationships
+# List нужен для relationship
+from typing import List, Any, Type, TypeVar, Iterator
 from sqlalchemy import (create_engine, BigInteger, Integer, ForeignKey, Text, String, Table, Column, select, asc, desc,
                         and_, or_, Boolean, update, delete, event, func, DateTime)
 from sqlalchemy.engine import Dialect
@@ -90,7 +92,7 @@ class Base(DeclarativeBase):  # pylint: disable=too-few-public-methods
     type_annotation_map = {datetime: UtcDateTime}
 
 
-# TypeVar for model classes, bound to Base
+# TypeVar for model classes, bound to Base / TypeVar для классов моделей, ограничен классом Base
 ModelType = TypeVar('ModelType', bound=Base)  # pylint: disable=invalid-name
 
 # Table implementing a many-to-many relationship between the MessageGroup and DbTag tables
@@ -157,12 +159,12 @@ class DbMessageGroup(Base):  # pylint: disable=too-few-public-methods
     source_chat_id: Mapped[int] = mapped_column(BigInteger, nullable=True)
     source_chat_title: Mapped[str] = mapped_column(Text, nullable=True)
     selected: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    # Relationships to 'DbDialog' table
+    # Relationships to 'DbDialog' table / Связи с таблицей 'DbDialog'
     dialog_id: Mapped[int] = mapped_column(BigInteger, ForeignKey(f'{TableNames.dialogs}.dialog_id'))
     dialog: Mapped['DbDialog'] = relationship(back_populates='message_groups')
-    # Relationships to 'DbFile' table
+    # Relationships to 'DbFile' table / Связи с таблицей 'DbFile'
     files: Mapped[List['DbFile']] = relationship(back_populates='message_group', cascade="all, delete-orphan")
-    # Relationships to 'DbTag' table
+    # Relationships to 'DbTag' table / Связи с таблицей 'DbTag'
     tags: Mapped[List['DbTag']] = relationship(secondary=message_group_tag_links, back_populates='message_groups')
 
     def get_export_data(self) -> dict:
@@ -203,7 +205,7 @@ class DbTag(Base):  # pylint: disable=too-few-public-methods
     name: Mapped[str] = mapped_column(Text, default='', nullable=False)
     usage_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
-    # Relationships to 'DbMessageGroup' table
+    # Relationships to 'DbMessageGroup' table / Связи с таблицей 'DbMessageGroup'
     message_groups: Mapped[List['DbMessageGroup']] = relationship(secondary=message_group_tag_links,
                                                                   back_populates='tags')
 
@@ -217,9 +219,9 @@ class DbDialog(Base):  # pylint: disable=too-few-public-methods
     __tablename__ = TableNames.dialogs  # Table name in the database / Имя таблицы в базе данных
     dialog_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, unique=True, index=True, nullable=False)
     title: Mapped[str] = mapped_column(Text)
-    # Relationships to 'DbMessageGroup' table
+    # Relationships to 'DbMessageGroup' table / Связи с таблицей 'DbMessageGroup'
     message_groups: Mapped['DbMessageGroup'] = relationship(back_populates='dialog')
-    # Relationships to 'DbDialogType' table
+    # Relationships to 'DbDialogType' table / Связи с таблицей 'DbDialogType'
     dialog_type_id: Mapped[int] = mapped_column(Integer, ForeignKey(f'{TableNames.dialog_types}.dialog_type_id'))
     dialog_type: Mapped['DbDialogType'] = relationship(back_populates='dialogs')
 
@@ -233,7 +235,7 @@ class DbDialogType(Base):  # pylint: disable=too-few-public-methods
     __tablename__ = TableNames.dialog_types  # Table name in the database / Имя таблицы в базе данных
     dialog_type_id: Mapped[int] = mapped_column(primary_key=True, index=True)
     name: Mapped[str] = mapped_column(String, unique=True)
-    # Relationships to 'DbDialog' table
+    # Relationships to 'DbDialog' table / Связи с таблицей 'DbDialog'
     dialogs: Mapped['DbDialog'] = relationship(back_populates='dialog_type')
 
 
@@ -253,11 +255,11 @@ class DbFile(Base):  # pylint: disable=too-few-public-methods
     # Почему файл недоступен (`UnavailableReason`), None - он доступен или причина неизвестна. Показывается на вкладке
     # БД; запись - позже (журнал отчетов обслуживания)
     unavailable_reason: Mapped[str] = mapped_column(String, nullable=True)
-    # Relationships to 'DbMessageGroup' table
+    # Relationships to 'DbMessageGroup' table / Связи с таблицей 'DbMessageGroup'
     grouped_id: Mapped[str] = mapped_column(String,
                                             ForeignKey(f'{TableNames.message_groups}.grouped_id', ondelete='CASCADE'))
     message_group: Mapped['DbMessageGroup'] = relationship(back_populates='files')
-    # Relationships to 'DbFileType' table
+    # Relationships to 'DbFileType' table / Связи с таблицей 'DbFileType'
     file_type_id: Mapped[int] = mapped_column(Integer, ForeignKey(f'{TableNames.file_types}.file_type_id'))
     file_type: Mapped['DbFileType'] = relationship(back_populates='files')
 
@@ -281,7 +283,7 @@ class DbFileType(Base):  # pylint: disable=too-few-public-methods
     alt_text: Mapped[str] = mapped_column(String)
     default_ext: Mapped[str] = mapped_column(String)
     sign: Mapped[str] = mapped_column(String)
-    # Relationships to 'DbFile' table
+    # Relationships to 'DbFile' table / Связи с таблицей 'DbFile'
     files: Mapped[List['DbFile']] = relationship(back_populates='file_type')
 
 
@@ -392,7 +394,7 @@ class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
         Args:
             value: form data
         """
-        self._sort_order = value != '0'  # False if value == '0' else True
+        self._sort_order = value != '0'
 
     @property
     def date_from(self) -> datetime | None:
@@ -606,7 +608,9 @@ class DatabaseHandler:
             # Create a new record / Создаем новую запись
             existing = model_class(**{**filter_fields, **update_fields})
             self.session.add(existing)
-            self.session.flush()  # Flush to get the ID if it's an autoincrement field
+            # Flush to get the ID if it's an autoincrement field
+            # flush, чтобы получить ID, если поле автоинкрементное
+            self.session.flush()
         return existing
 
     @contextmanager
@@ -631,7 +635,7 @@ class DatabaseHandler:
         Configuring SQLite database connection settings
         Настройка параметров подключения к базе данных SQLite
         """
-        # Enforce foreign key constraints in SQLite
+        # Enforce foreign key constraints in SQLite / Включить проверку внешних ключей в SQLite
         @event.listens_for(self.engine, "connect")
         def set_sqlite_pragma(dbapi_conn: Any, _: Any) -> None:
             """
@@ -647,10 +651,12 @@ class DatabaseHandler:
             # Заменяем ее функцией с поддержкой Unicode, чтобы поиск не зависел от регистра и у кириллицы.
             dbapi_conn.create_function('lower', 1, _unicode_lower, deterministic=True)
             cursor = dbapi_conn.cursor()
-            cursor.execute("PRAGMA foreign_keys=ON")  # Enabling foreign key constraints
-            cursor.execute("PRAGMA journal_mode=WAL")  # Write-Ahead Logging
-            cursor.execute("PRAGMA synchronous=NORMAL")  # Быстрее записи
-            cursor.execute("PRAGMA cache_size=-64000")  # 64MB кеша
+            # Enabling foreign key constraints
+            # Включение проверки внешних ключей
+            cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.execute("PRAGMA journal_mode=WAL")  # Write-Ahead Logging / Журнал упреждающей записи
+            cursor.execute("PRAGMA synchronous=NORMAL")  # Faster writes / Быстрее записи
+            cursor.execute("PRAGMA cache_size=-64000")  # 64 MB of cache / 64MB кеша
             cursor.execute("PRAGMA temp_store=MEMORY")  # Временные данные в RAM
             cursor.close()
 
@@ -728,8 +734,6 @@ class DatabaseHandler:
         # Получаем оставшиеся диалоги с учетом фильтров и сортировки
         select_stmt = select(DbDialog).order_by(asc(DbDialog.title))
         query_result = self.session.execute(select_stmt).scalars().all()
-        # status_messages.mess_update('Loading chat lists',
-        #                             f'{len(query_result)} chats loaded from the database')
         return list(query_result)
 
     def get_all_tag_list(self) -> list[DbTag]:

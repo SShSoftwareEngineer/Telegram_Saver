@@ -51,7 +51,9 @@ def test_alone_it_finds_only_the_untagged(db_handler: DatabaseHandler, groups: d
     expected = {groups['none1'], groups['none2']}
     assert found(db_handler, NO_TAGS) == expected
     assert found(db_handler, NO_TAGS, '1') == expected
-    assert found(db_handler, f' {NO_TAGS.upper()} ; ') == expected  # spaces and case do not matter
+    # spaces and case do not matter
+    # пробелы и регистр не важны
+    assert found(db_handler, f' {NO_TAGS.upper()} ; ') == expected
 
 
 @pytest.mark.parametrize('mode', [None, '0', '1'])
@@ -73,7 +75,9 @@ def test_it_is_not_searched_in_the_tag_names(db_handler: DatabaseHandler, groups
     """A tag that only contains the text is not found by it: the whole keyword is the special item"""
     tricky = add_group(db_handler, 5, (f'my {NO_TAGS} tag',))
     assert tricky not in found(db_handler, NO_TAGS)
-    assert found(db_handler, f'{NO_TAGS} tag') == {tricky}  # a different keyword is searched as usual
+    # a different keyword is searched as usual
+    # другое ключевое слово ищется как обычно
+    assert found(db_handler, f'{NO_TAGS} tag') == {tricky}
 
 
 def test_it_combines_with_the_other_filters(db_handler: DatabaseHandler, groups: dict[str, str]):
@@ -108,7 +112,7 @@ def test_select_has_the_item_first(db_handler: DatabaseHandler, groups: dict[str
     options = db_handler.get_all_tags_select().split('\n')
     assert options[0].startswith(f'<option value="{GlobalConst.no_tags_id}" class="no-tags-option"')
     assert options[0].endswith(f'>{NO_TAGS}</option>')
-    assert len(options) == 3  # the item, alpha, beta
+    assert len(options) == 3  # the item, alpha, beta / пункт, alpha, beta
     db_handler.all_tags_list = []
     assert db_handler.get_all_tags_select().count('<option') == 1
 

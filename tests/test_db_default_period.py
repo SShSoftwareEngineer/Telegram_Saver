@@ -140,7 +140,9 @@ def test_page_counter_list_and_date_agree(client: TestClient, started: DatabaseH
     assert page.count('class="db-message-checkbox"') == 0
     assert f'value="{START:%Y-%m-%d}"' in field_tag(page, FILTER_CFG['date_from'])
     assert 'value=""' in field_tag(page, FILTER_CFG['date_to'])
-    started.current_state.message_group_list = started.get_message_group_list()  # what "Apply" does
+    # what "Apply" does
+    # то, что делает «Применить»
+    started.current_state.message_group_list = started.get_message_group_list()
     page = client.get('/').text
     assert '<span id="db-messages-count">(3)</span>' in page
     assert page.count('class="db-message-checkbox"') == 3

@@ -100,36 +100,83 @@ class GlobalConst:
     # Download of the message files by size (see `telegram_handler.download_level`): up to `auto_preview_size` the file
     # is downloaded to the cache when the details are opened; up to `button_download_size` - by the button, and
     # automatically when the message is saved; a bigger one - only by the button "Download anyway"
-    auto_preview_size = 2 * 2 ** 20  # 3 MB (about 3 s at 1 MB/s)
-    button_download_size = 25 * 2 ** 20  # 25 MB (about 23 s at 1 MB/s)
+    # Скачивание файлов сообщений по размеру (см. `telegram_handler.download_level`): файл до `auto_preview_size`
+    # скачивается в кэш при открытии деталей; до `button_download_size` - по кнопке и автоматически при сохранении
+    # сообщения; больший - только по кнопке «Download anyway»
+    auto_preview_size = 2 * 2 ** 20  # 2 MB (about 2 s at 1 MB/s) / около 2 с при 1 МБ/с
+    button_download_size = 25 * 2 ** 20  # 25 MB (about 23 s at 1 MB/s) / около 23 с при 1 МБ/с
     # Map of the links for locations: 'openstreetmap' or 'google' (see `media_text.MAP_URLS`)
+    # Карта для ссылок на геопозицию: 'openstreetmap' или 'google' (см. `media_text.MAP_URLS`)
     map_service = 'openstreetmap'
-    truncated_text_length = 175  # Maximum length of text to display in the web page
-    truncated_title_length = 25  # Maximum length of dialog title to display in the web page
-    tg_last_days_by_default = 30  # Default number of last days for the messages filter of the Telegram tab
-    db_last_days_by_default = 30  # Default number of last days for the messages filter of the database tab
-    message_datetime_format = '%d-%m-%Y %H:%M:%S'  # Format for displaying date and time for messages and details
-    file_datetime_format = '%Y-%m-%d %H_%M_%S'  # Date and time format for file names
-    saved_to_db_label = '✔ Saved'  # Label to indicate that a message has been saved to the database
-    save_to_db_label = 'Save'  # Label for the checkbox to save a message to the database
-    checked_in_db_label = ''  # '✔ Checked' # Not use now
-    check_in_db_label = ''  # 'Check' # Not use now
-    mess_group_id = 'message_group_id'  # Key name for message group ID in HTML templates
-    select_in_telegram = 'select_in_telegram'  # Key name for message selection in Telegram for HTML templates
-    select_in_database = 'select_in_database'  # Key name for message selection in database for HTML templates
-    tag_filter_separator = ';'  # Separator for tags in the filter tags field
+    # Maximum length of text to display in the web page
+    # Максимальная длина текста для показа на веб-странице
+    truncated_text_length = 175
+    # Maximum length of dialog title to display in the web page
+    # Максимальная длина названия диалога для показа на веб-странице
+    truncated_title_length = 25
+    # Default number of last days for the messages filter of the Telegram tab
+    # Число последних дней по умолчанию для фильтра сообщений вкладки Telegram
+    tg_last_days_by_default = 30
+    # Default number of last days for the messages filter of the database tab
+    # Число последних дней по умолчанию для фильтра сообщений вкладки БД
+    db_last_days_by_default = 30
+    # Format for displaying date and time for messages and details
+    # Формат показа даты и времени сообщений и деталей
+    message_datetime_format = '%d-%m-%Y %H:%M:%S'
+    # Date and time format for file names
+    # Формат даты и времени в именах файлов
+    file_datetime_format = '%Y-%m-%d %H_%M_%S'
+    # Label to indicate that a message has been saved to the database
+    # Подпись, что сообщение сохранено в БД
+    saved_to_db_label = '✔ Saved'
+    # Label for the checkbox to save a message to the database
+    # Подпись чек-бокса сохранения сообщения в БД
+    save_to_db_label = 'Save'
+    checked_in_db_label = ''  # '✔ Checked' # Not use now / Не используется сейчас
+    check_in_db_label = ''  # 'Check' # Not use now / Не используется сейчас
+    # Key name for message group ID in HTML templates
+    # Имя ключа ID группы сообщений в HTML шаблонах
+    mess_group_id = 'message_group_id'
+    # Key name for message selection in Telegram for HTML templates
+    # Имя ключа выбора сообщения в Telegram для HTML шаблонов
+    select_in_telegram = 'select_in_telegram'
+    # Key name for message selection in database for HTML templates
+    # Имя ключа выбора сообщения в БД для HTML шаблонов
+    select_in_database = 'select_in_database'
+    # Separator for tags in the filter tags field
+    # Разделитель тегов в поле фильтра по тегам
+    tag_filter_separator = ';'
     # Name of the special "tag" of the messages without tags (not stored, no real tag has it)
+    # Название особого «тега» сообщений без тегов (не хранится, у настоящих тегов его нет)
     no_tags_name = '(No tags)'
-    no_tags_id = 0  # Value of its option in the list of all tags (the IDs of real tags start from 1)
-    me_dialog_title = 'Saved Messages (Favorites)'  # Title for the "Saved Messages" dialog
-    dialog_no_title = '<No Title>'  # Title for dialogs without a title
-    status_list_max_items = 20  # Maximum number of list items (e.g. file names) shown in the status bar report
-    maintenance_max_downloads = 100  # Maximum number of missing files that maintenance downloads in one run
-    db_backup_keep = 10  # Number of the latest database backups that maintenance keeps (older ones are deleted)
-    db_backup_max_age_days = 14  # If the newest database backup is older, a copy is made at the start (0 = every start)
-    cache_max_age_days = 30  # Previews and videos in the cache older than this are deleted at the start
-    avatar_parallel_downloads = 5  # Number of chat avatars downloaded from Telegram at the same time
-    cache_avatars_dir = '_avatars'  # Subdirectory of the cache with the chat avatars (the cleaning does not touch it)
+    # Value of its option in the list of all tags (the IDs of real tags start from 1)
+    # Значение его пункта в списке всех тегов (ID настоящих тегов начинаются с 1)
+    no_tags_id = 0
+    # Title for the "Saved Messages" dialog
+    # Название диалога «Избранное»
+    me_dialog_title = 'Saved Messages (Favorites)'
+    dialog_no_title = '<No Title>'  # Title for dialogs without a title / Название диалогов без названия
+    # Maximum number of list items (e.g. file names) shown in the status bar report
+    # Максимальное число элементов списка (например, имен файлов) в отчете строки статуса
+    status_list_max_items = 20
+    # Maximum number of missing files that maintenance downloads in one run
+    # Максимальное число недостающих файлов, которые обслуживание докачивает за один запуск
+    maintenance_max_downloads = 100
+    # Number of the latest database backups that maintenance keeps (older ones are deleted)
+    # Сколько последних копий БД хранит обслуживание (старые удаляются)
+    db_backup_keep = 10
+    # If the newest database backup is older, a copy is made at the start (0 = every start)
+    # Если новейшая копия БД старше, при запуске делается новая (0 = при каждом запуске)
+    db_backup_max_age_days = 14
+    # Previews and videos in the cache older than this are deleted at the start
+    # Превью и видео в кэше старше этого срока удаляются при запуске
+    cache_max_age_days = 30
+    # Number of chat avatars downloaded from Telegram at the same time
+    # Сколько аватарок чатов скачивается из Telegram одновременно
+    avatar_parallel_downloads = 5
+    # Subdirectory of the cache with the chat avatars (the cleaning does not touch it)
+    # Подкаталог кэша с аватарками чатов (очистка его не трогает)
+    cache_avatars_dir = '_avatars'
 
 
 class DialogTypes(Enum):
@@ -316,7 +363,9 @@ class FormCfg:
             The button configuration dictionary
         """
         result: dict[str, list[Any]] = {'radio': [], 'input': [], 'select': [], 'checkbox': [],
-                                        'checkbox_list': []}  # Default structure, do not change key names
+                                        # Default structure, do not change key names
+                                        # Структура по умолчанию, имена ключей не менять
+                                        'checkbox_list': []}
         for key, value in result.items():
             if key == 'checkbox_list':
                 for field_name in form_cfg.get(key) or []:

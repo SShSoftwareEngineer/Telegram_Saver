@@ -51,7 +51,9 @@ def fresh_state(db_handler: DatabaseHandler) -> None:
     ((IMAGE,) * 10, '10 Images'),
     ((VIDEO, AUDIO, IMAGE), 'Audio, Image, Video'),
     ((UNKNOWN, UNKNOWN), '2 Unknowns'),
-    ((PHOTO, IMAGE), '2 Images'),  # the photo and the image document have the same name
+    # the photo and the image document have the same name
+    # фото и документ-изображение имеют одно имя
+    ((PHOTO, IMAGE), '2 Images'),
 ])
 def test_format_files_report(file_types: tuple[MessageFileTypes, ...], expected: str):
     """The number and the plural form only for several files, the types in alphabetical order, none for no files"""
@@ -86,7 +88,7 @@ def test_telegram_group_report():
     group = TgMessageGroup('42_1', 42)
     group.files = [SimpleNamespace(file_type=file_type) for file_type in (VIDEO, THUMBNAIL, IMAGE, PHOTO)]
     group.set_files_report()
-    assert group.files_report == '2 Images, Video'  # the video thumbnail is not counted
+    assert group.files_report == '2 Images, Video'  # the video thumbnail is not counted / миниатюра видео не считается
     group.files = []
     group.set_files_report()
     assert group.files_report == ''
@@ -125,10 +127,13 @@ def test_database_list_forms_the_line_from_the_files(client: TestClient, db_hand
     add_group(db_handler, 3, (CONTENT,))
     add_group(db_handler, 4, (AUDIO, UNKNOWN))
     html = list_html(client)
-    assert '<b>2 Images, Video</b>' in html  # the thumbnail of the video is not an Image
+    # the thumbnail of the video is not an Image
+    # миниатюра видео не считается изображением
+    assert '<b>2 Images, Video</b>' in html
     assert '<b>Video</b>' in html
     assert '<b>Audio, Unknown</b>' in html
     # A group with the service file only has no line at all (3 of the 4 groups have one)
+    # У группы только со служебным файлом строки нет совсем (у 3 из 4 групп она есть)
     assert html.count('<b>') == 3
 
 
