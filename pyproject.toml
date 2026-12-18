@@ -36,6 +36,17 @@ max-line-length = 120
 
 [tool.mypy]
 python_version = "3.14"
+# The application code only (not `tests/`, not `Notes/`): `mypy` without arguments checks exactly this
+# Только код приложения (не `tests/` и не `Notes/`): `mypy` без аргументов проверяет именно его
+files = ["*.py", "web", "tools", "migrations"]
+disallow_untyped_defs = true
+warn_unused_ignores = true
+
+# Tests are not annotated strictly (the style is described in docs/docstring-style.md)
+# Тесты аннотируются не так строго (стиль описан в docs/docstring-style.md)
+[[tool.mypy.overrides]]
+module = ["tests.*", "conftest"]
+disallow_untyped_defs = false
 
 [[tool.mypy.overrides]]
 module = "telethon.*"

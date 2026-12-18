@@ -69,6 +69,6 @@ def register_error_handlers(app: FastAPI) -> None:
     Registers the JSON exception handlers in the application.
     Регистрирует JSON-обработчики исключений в приложении.
     """
-    app.add_exception_handler(StarletteHTTPException, http_exception_handler)  # type: ignore[arg-type]
-    app.add_exception_handler(RequestValidationError, validation_error_handler)  # type: ignore[arg-type]
-    app.add_exception_handler(Exception, unhandled_error_handler)
+    app.exception_handler(StarletteHTTPException)(http_exception_handler)
+    app.exception_handler(RequestValidationError)(validation_error_handler)
+    app.exception_handler(Exception)(unhandled_error_handler)

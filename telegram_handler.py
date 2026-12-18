@@ -111,7 +111,7 @@ class TgDialog:
             self.title = GlobalConst.dialog_no_title
         self.unread_count = dialog.unread_count if dialog.unread_count else 0
         # UTC as Telegram gives it / UTC, как отдает Telegram
-        self.last_message_date = dialog.date if dialog.date else None  # type: ignore
+        self.last_message_date = dialog.date if dialog.date else None
         self.type = TgDialog.set_type(dialog.is_channel, dialog.is_group, dialog.is_user)
         self.dialog_dir = clean_file_path(f'{self.title}_{self.dialog_id}')
         # The photo ID comes with the dialog list, so it is known without a request to Telegram

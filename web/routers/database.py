@@ -34,7 +34,7 @@ def db_message_apply_filters(request: Request, form: FormDep) -> JSONResponse:
         # Setting filter values for the message list from the database based on values from the form
         # Установка значений фильтра списка сообщений из базы данных по значениям из формы
         mess_filter = db_handler.message_sort_filter
-        mess_filter.selected_dialog_list = form_list(form, form_cfg['dialog_select'])  # type: ignore[assignment]
+        mess_filter.selected_dialog_list = form_list(form, form_cfg['dialog_select'])
         # The source chat exists only in "Saved Messages": the filter works only when it is the only chosen chat (the
         # page hides it otherwise), so a stale choice cannot hide the messages of the other chats
         # Чат-источник есть только у «Избранного»: фильтр работает, только если выбран один этот чат (иначе страница его
@@ -54,7 +54,7 @@ def db_message_apply_filters(request: Request, form: FormDep) -> JSONResponse:
         db_handler.current_state.message_group_list = db_handler.get_message_group_list()
         # The details are closed: the selected message is reset too, so the tag buttons do not act on a closed message
         # Детали закрыты: выбранное сообщение тоже сбрасывается, чтобы кнопки тегов не действовали на закрытое сообщение
-        db_handler.current_state.message_details = None  # type: ignore[assignment]
+        db_handler.current_state.message_details = None
         db_handler.current_state.selected_message_group_id = ''
         # Updating the message list, message counter, and clearing the message details and its tags
         # Обновление списка сообщений, счетчика сообщений и очистка деталей сообщения и его тегов
@@ -222,7 +222,7 @@ def delete_groups(request: Request, selected_messages_id: list[str]) -> dict[str
     # Updating the message list after deletion from the database
     # Обновление списка сообщений после удаления из базы данных
     db_handler.current_state.message_group_list = db_handler.get_message_group_list()
-    db_handler.current_state.message_details = None  # type: ignore[assignment]
+    db_handler.current_state.message_details = None
     db_handler.current_state.selected_message_group_id = ''
     # Updating the list of dialogs stored in the database
     # Обновление списка диалогов, сохраненных в базе данных

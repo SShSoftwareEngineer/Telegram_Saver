@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from config import FormCfg, GlobalConst, MessageFileTypes, ProjectDirs
 from utils import format_file_size, status_messages
-from telegram_handler import DOWNLOAD_CONFIRM, get_tg_handler, make_progress_reporter, TgDialog, TgFile
+from telegram_handler import DOWNLOAD_CONFIRM, get_tg_handler, make_progress_reporter, TgFile
 from database_handler import get_db_handler, DbDialog, DbMessageGroup, DbFile, DbDialogType, DbFileType
 from web.deps import FormDep, form_list, form_str, render_fragment, state_lock
 from web.message_html import write_message_html
@@ -163,8 +163,10 @@ def tg_message_apply_filters(request: Request, form: FormDep) -> JSONResponse:
         mess_filter.message_query = form_str(form, form_cfg['message_query'])
         mess_filter.selected_source_list = form_list(form, form_cfg['source_select'])
         # Getting a list of messages using filters / Получение списка сообщений с применением фильтров
-        tg_handler.current_state.message_group_list = tg_handler.get_message_group_list(
-            tg_handler.current_state.selected_dialog_id)  # type: ignore[arg-type]
+        dialog_id = tg_handler.current_state.selected_dialog_id
+        if dialog_id is None:
+            raise HTTPException(status_code=409, detail='No chat is selected')
+        tg_handler.current_state.message_group_list = tg_handler.get_message_group_list(dialog_id)
         # Clearing the message details window / Очистка окна деталей сообщения
         tg_handler.current_state.message_details = None
         # Updating the message list, message counter, and clearing the message details
@@ -208,8 +210,9 @@ def save_groups(request: Request, selected_messages_ids: list[str]) -> dict[str,
         # где `commit` вызывался для каждой группы). Транзакцию сессия начинает сама при первом запросе.
         with db_handler.transaction():
             # Save or update the dialog / Сохраняем или обновляем диалог
-            tg_dialog: TgDialog = tg_handler.get_dialog_by_id(  # type: ignore[assignment]
-                tg_message_group.dialog_id)
+            tg_dialog = tg_handler.get_dialog_by_id(tg_message_group.dialog_id)
+            if tg_dialog is None:
+                raise LookupError(f'The chat {tg_message_group.dialog_id} is not in the list of chats')
             db_dialog = db_handler.upsert_record(DbDialog, {'dialog_id': tg_dialog.dialog_id},
                                                  {'title': tg_dialog.title,
                                                   'dialog_type_id': tg_dialog.type.value})
@@ -271,7 +274,9 @@ def save_groups(request: Request, selected_messages_ids: list[str]) -> dict[str,
             db_handler.session.flush()
             # Generating paths to files and subdirectories in the file system
             # Формирование пути к файлу и вложенных директорий в файловой системе
-            file_name = TgFile.get_self_file_name(tg_message_group.date,  # type: ignore[arg-type]
+            if tg_message_group.date is None:
+                raise ValueError(f'The message group {tg_message_group.grouped_id} has no date')
+            file_name = TgFile.get_self_file_name(tg_message_group.date,
                                                   MessageFileTypes.CONTENT, tg_message_group.grouped_id, 0,
                                                   MessageFileTypes.CONTENT.default_ext)
             file_path = (Path(ProjectDirs.media_dir) / tg_dialog.get_self_dir() / tg_message_group.get_self_dir()

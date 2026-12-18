@@ -293,7 +293,7 @@ class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
     Параметры сортировки и фильтра для групп сообщений в базе данных
 
     Attributes:
-        selected_dialog_list: list of selected dialog IDs for filtering messages
+        selected_dialog_list: selected dialog IDs for filtering messages (as strings, as the form sends them)
         selected_source_list: keys of the selected chats the messages were forwarded from
         sorting_field: field to sort messages by (date or dialog)
         sort_order: sort order: descending (True) or ascending (False)
@@ -304,7 +304,7 @@ class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
         tag_match_all: the tag filter mode: every keyword must match (True, AND) or any (False, OR)
     """
 
-    _selected_dialog_list: list[int] | None = None
+    _selected_dialog_list: list[str] | None = None
     _selected_source_list: list[str] | None = None
     _sorting_field = None
     _sort_order: bool = False
@@ -317,7 +317,7 @@ class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
     sort_by_title: str = 'by title'
 
     @property
-    def selected_dialog_list(self) -> list[int] | None:
+    def selected_dialog_list(self) -> list[str] | None:
         """
         Returns a list of selected dialogs for filtering messages by dialogs
         Возвращает список выбранных диалогов для фильтрации сообщений по диалогам
@@ -325,7 +325,7 @@ class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
         return self._selected_dialog_list
 
     @selected_dialog_list.setter
-    def selected_dialog_list(self, value: list[int]) -> None:
+    def selected_dialog_list(self, value: list[str]) -> None:
         """
         Sets the list of selected dialogs for filtering messages by dialogs
         Задает список выбранных диалогов для фильтрации сообщений по диалогам
@@ -559,7 +559,7 @@ class DbCurrentState:
     dialog_list: list[DbDialog] = field(default_factory=list)
     message_group_list: list[DbMessageGroup] = field(default_factory=list)
     selected_message_group_id: str = ''
-    message_details: dict[str, Any] = field(default_factory=dict)
+    message_details: dict[str, Any] | None = field(default_factory=dict)
     all_tags_list_sorting: dict = field(
         default_factory=lambda: TagsSorting.NAME_ASC.copy())  # pylint: disable=unnecessary-lambda
 
@@ -743,7 +743,7 @@ class DatabaseHandler:
         update_stmt = (update(DbTag).values(
             usage_count=select(func.count())  # pylint: disable=not-callable
             .select_from(message_group_tag_links)
-            .where(message_group_tag_links.c.tag_id == DbTag.id)  # type: ignore
+            .where(message_group_tag_links.c.tag_id == DbTag.id)
             .scalar_subquery())
                        .where(DbTag.id.isnot(None))
                        )
