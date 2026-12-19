@@ -20,6 +20,9 @@ def test_alembic_ini_is_ascii_only() -> None:
         data.decode('ascii')
     except UnicodeDecodeError as error:
         line = data[:error.start].count(b'\n') + 1
+        # The message has two halves (EN / RU) and the brackets of the second one close in it: a false warning
+        # В сообщении две половины (EN / RU), скобки второй закрываются в ней: ложное предупреждение
+        # noinspection GrazieInspection
         raise AssertionError(
             f'alembic.ini must be ASCII-only (line {line}): Alembic reads it in the system encoding, cp1251 on Russian '
             f'Windows. Put Russian text into migrations/env.py instead. / alembic.ini должен быть только из ASCII '

@@ -151,6 +151,9 @@ def test_email_and_user_mention_links():
     assert mention.startswith('<a href="tg://user?id=12345"')
 
 
+# The `http://` links are the test data (the link check must accept them): a false warning of the IDE
+# Ссылки `http://` - данные теста (проверка ссылок должна их принимать): ложное предупреждение IDE
+# noinspection HttpUrlsUsage
 @pytest.mark.parametrize('url, expected', [
     ('https://example.com/a', 'https://example.com/a'), ('http://example.com', 'http://example.com'),
     ('tg://resolve?domain=x', 'tg://resolve?domain=x'), ('mailto:a@b.com', 'mailto:a@b.com'),

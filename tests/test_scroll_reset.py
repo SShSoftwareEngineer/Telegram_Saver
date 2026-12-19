@@ -40,6 +40,9 @@ def test_buttons_that_change_the_same_list_keep_the_scroll(client: TestClient):
         assert 'true' not in calls[0], calls[0]
 
 
+# The brackets are a fragment of the checked text, not a typo: a false warning of the IDE
+# Скобки - часть проверяемого текста, а не опечатка: ложное предупреждение IDE
+# noinspection GrazieInspection
 def test_do_it_button_keeps_the_scroll_on_saving_and_resets_it_after_deleting():
     """`doTgAction`: saving keeps the position (the same list), the deleting actions reload the list: from the top"""
     script = SCRIPT.read_text(encoding='utf-8')
@@ -47,6 +50,9 @@ def test_do_it_button_keeps_the_scroll_on_saving_and_resets_it_after_deleting():
     assert "'/tg_save_and_delete_selected_messages' : '/tg_delete_selected_messages', true)" in script
 
 
+# The brackets are a fragment of the checked text, not a typo: a false warning of the IDE
+# Скобки - часть проверяемого текста, а не опечатка: ложное предупреждение IDE
+# noinspection GrazieInspection
 def test_db_do_it_button_keeps_the_scroll():
     """`doDbAction`: export, deletion and both redraw the same list, so no scroll reset flag is passed"""
     script = SCRIPT.read_text(encoding='utf-8')

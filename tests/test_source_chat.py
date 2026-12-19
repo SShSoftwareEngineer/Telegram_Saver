@@ -61,7 +61,7 @@ def test_source_is_the_name_of_a_hidden_author():
 
 
 def test_source_of_a_message_that_is_not_forwarded():
-    """A message the user wrote has no `fwd_from`: no source; a header without any data is no source too"""
+    """A message the user wrote has no `fwd_from`: no source; a header without any data is not a source either"""
     assert get_message_source(make_message(1)) == (None, '')  # type: ignore[arg-type]
     assert get_message_source(make_message(1, fwd())) == (None, '')  # type: ignore[arg-type]
 

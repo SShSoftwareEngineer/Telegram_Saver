@@ -167,6 +167,9 @@ def test_page_shows_the_current_filter_dates(client: TestClient, db_handler: Dat
     assert f'<span id="db-messages-count">({page.count('class="db-message-checkbox"')})</span>' in page
 
 
+# The `#}` is the text that must be absent from the page, not a typo: a false warning of the IDE
+# `#}` - текст, которого не должно быть на странице, а не опечатка: ложное предупреждение IDE
+# noinspection GrazieInspection
 def test_filter_form_has_no_stray_template_tag(client: TestClient):
     """The `#}` that was left after the id of the date field is gone / Лишний `#}` после id поля даты убран"""
     assert '#}' not in client.get('/').text

@@ -164,6 +164,11 @@ pytest
 `from telethon.tl.types import ...` is marked as an unresolved reference and the values taken from Telethon are shown
 as `Any | None`. Raise the limit: *Help -> Edit Custom Properties...*, add the line `idea.max.intellisense.filesize=5000`,
 save the file and restart PyCharm.
+
+**PyCharm spelling and "package is not listed" warnings.** Technical words (`testserver`, `noopener`, `caplog`...) are
+added to the project dictionary (*Alt+Enter -> Save to project dictionary*). If PyCharm says that `alembic` is not
+listed in the requirements, check *Settings -> Project -> Python Interpreter*: it must be `.venv\Scripts\python.exe`.
+
 Telethon is mocked: the tests do not connect to Telegram.
 
 ## Roadmap

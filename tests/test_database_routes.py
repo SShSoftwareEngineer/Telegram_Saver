@@ -355,7 +355,7 @@ def test_delete_error_rolls_back_everything(error_client: TestClient, db_handler
                                             two_groups: tuple[str, str], monkeypatch: pytest.MonkeyPatch,
                                             work_dir: Path):
     """An error on the second group: 500 in JSON, the first deletion is rolled back (one transaction) and its file
-    stays on the disk, the session is usable afterwards (the lock is free)"""
+    stays on the disk, the session is usable afterward (the lock is free)"""
     session = db_handler.session
     media_file = make_media_file(work_dir, 'chat/photo1.jpg')
     real_delete = session.delete

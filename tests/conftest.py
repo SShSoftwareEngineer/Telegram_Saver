@@ -28,6 +28,9 @@ from web.main import app
 
 # The clients talk to the server address, otherwise the request guard rejects the default `testserver` host
 # Клиенты обращаются к адресу сервера, иначе защита запросов отклонит хост `testserver` по умолчанию
+# The address of the local test server, no TLS: a false warning of the IDE
+# Адрес локального тестового сервера, без TLS: ложное предупреждение IDE
+# noinspection HttpUrlsUsage
 BASE_URL = f'http://{HOST}:{PORT}'
 
 

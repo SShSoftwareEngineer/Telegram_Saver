@@ -64,7 +64,7 @@ def test_with_a_tag_it_adds_the_untagged(db_handler: DatabaseHandler, groups: di
 
 
 def test_other_keywords_keep_their_logic(db_handler: DatabaseHandler, groups: dict[str, str]):
-    """Without it OR and AND work as before; with it the AND result of the keywords is joined with the untagged"""
+    """Without the marker OR and AND work as before; with it the AND result is joined with the untagged"""
     assert found(db_handler, 'alpha; beta', '1') == {groups['ab']}
     assert found(db_handler, 'alpha; beta', '0') == {groups['ab'], groups['b']}
     assert found(db_handler, f'alpha; beta; {NO_TAGS}', '1') == {groups['ab'], groups['none1'], groups['none2']}

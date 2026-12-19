@@ -73,7 +73,7 @@ def test_download_level_follows_the_size(file_type: MessageFileTypes, size: int,
     (MessageFileTypes.UNKNOWN, 'noext', 'file'),
 ])
 def test_type_label_shows_the_extension_of_an_unknown_file(file_type: MessageFileTypes, name: str, label: str):
-    """The buttons name the type of a file of an unknown type by its extension, if it is known"""
+    """The buttons name an unknown file by its extension, if it is known"""
     assert make_tg_file(file_type, 10, name).type_label == label
 
 

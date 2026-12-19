@@ -302,7 +302,7 @@ def test_maintenance_creates_database_backup(client: TestClient, db_handler: Dat
 
 
 def make_old_backups(work_dir: Path, count: int) -> Path:
-    """Creates `count` backups dated 2020-01-01..: the bigger the number, the newer the backup / Создает `count` копий
+    """Creates `count` backups from 2020-01-01: the bigger the number, the newer the backup / Создает `count` копий
     с датами 2020 года: чем больше номер, тем новее копия"""
     backup_dir = work_dir / ProjectDirs.data_base_dir / 'backup'
     backup_dir.mkdir(parents=True, exist_ok=True)
