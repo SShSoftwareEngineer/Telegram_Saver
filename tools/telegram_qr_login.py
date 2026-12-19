@@ -42,10 +42,10 @@ from profiles import PROFILE_ENV_VAR, choose_profile, read_api_id, read_setting 
 os.environ[PROFILE_ENV_VAR] = choose_profile(sys.argv[1:], os.environ)
 from config import ProjectDirs  # noqa: E402
 
-# noinspection PyUnusedImports
 # The optional library is imported in try/except to give a hint if it is missing
 # Необязательная библиотека импортируется в try/except, чтобы подсказать, если ее нет
 try:
+    # noinspection PyUnusedImports
     import qrcode
 except ImportError:
     sys.exit('Install the QR library first / Сначала установите библиотеку QR:  poetry run pip install qrcode')
