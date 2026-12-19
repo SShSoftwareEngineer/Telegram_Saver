@@ -43,7 +43,7 @@ def run_migrations() -> None:
     Выполняет миграции на переданном соединении или на базе данных выбранного профиля
     """
     connection = config.attributes.get('connection')
-    if connection is not None:
+    if isinstance(connection, Connection):
         _configure(connection)
         with context.begin_transaction():
             context.run_migrations()

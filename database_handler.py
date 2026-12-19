@@ -604,14 +604,14 @@ class DatabaseHandler:
             for key, value in update_fields.items():
                 if hasattr(existing, key):
                     setattr(existing, key, value)
-        else:
-            # Create a new record / Создаем новую запись
-            existing = model_class(**{**filter_fields, **update_fields})
-            self.session.add(existing)
-            # Flush to get the ID if it's an autoincrement field
-            # flush, чтобы получить ID, если поле автоинкрементное
-            self.session.flush()
-        return existing
+            return existing
+        # Create a new record / Создаем новую запись
+        new_record = model_class(**{**filter_fields, **update_fields})
+        self.session.add(new_record)
+        # Flush to get the ID if it's an autoincrement field
+        # flush, чтобы получить ID, если поле автоинкрементное
+        self.session.flush()
+        return new_record
 
     @contextmanager
     def transaction(self) -> Iterator[Session]:
@@ -950,8 +950,9 @@ class DatabaseHandler:
                                        if not db_file.is_exists()
                                        and db_file.file_type_id != MessageFileTypes.CONTENT.type_id]
         message_date = db_details.get('date')
-        message_date_str = to_local(message_date).strftime(
-            GlobalConst.message_datetime_format) if message_date is not None else ''
+        message_date_str = ''
+        if message_date is not None:
+            message_date_str = to_local(message_date).strftime(GlobalConst.message_datetime_format)
         status_messages.mess_update(
             f'Loading details of message "{message_date_str}" in chat "{db_details.get('dialog_title')}"',
             'Message details loaded', True)

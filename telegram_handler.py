@@ -23,7 +23,7 @@ from telethon import TelegramClient
 from telethon.utils import get_display_name, get_peer_id
 from dotenv import dotenv_values
 from config import ProjectDirs, GlobalConst, MessageFileTypes, DialogTypes, ensure_profile_selected
-from profiles import read_api_id, read_profile_info, write_profile_info
+from profiles import read_api_id, read_profile_info, read_setting, write_profile_info
 from utils import (ChatSource, parse_date_string, clean_file_path, format_file_size, format_files_report,
                    local_day_start, remove_empty_dirs, status_messages, to_local)
 from message_renderer import render_message_html
@@ -113,6 +113,10 @@ class TgDialog:
             self.title = GlobalConst.dialog_no_title
         self.unread_count = dialog.unread_count if dialog.unread_count else 0
         # UTC as Telegram gives it / UTC, как отдает Telegram
+        # Telethon types the date as `datetime | None`, and the IDE compares the same type with itself: a false warning
+        # Telethon описывает дату как `datetime | None`, а IDE сравнивает один и тот же тип с самим собой: ложное
+        # предупреждение
+        # noinspection PyTypeChecker
         self.last_message_date = dialog.date if dialog.date else None
         self.type = TgDialog.set_type(dialog.is_channel, dialog.is_group, dialog.is_user)
         self.dialog_dir = clean_file_path(f'{self.title}_{self.dialog_id}')
@@ -468,7 +472,9 @@ class TgMessageGroup:  # pylint: disable=too-many-instance-attributes
         self.sender_id = message.sender_id if self.sender_id is None else self.sender_id
         # The date stays in UTC as Telegram gives it; the local time is only for display and file names (`to_local`)
         # Дата остается в UTC, как ее отдает Telegram; локальное время - только для показа и имен файлов (`to_local`)
-        self.date = message.date if self.date is None else min(self.date, message.date)
+        message_date = message.date
+        if message_date is not None:
+            self.date = message_date if self.date is None else min(self.date, message_date)
         self.ids.append(message.id)
         # `raw_text` has no formatting marks; the formatting is in `entities` and goes to `render_message_html`
         # `raw_text` без знаков форматирования; форматирование лежит в `entities` и обрабатывается `render_message_html`
@@ -753,7 +759,13 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
             ProjectDirs.session_file.parent.mkdir(parents=True, exist_ok=True)
             self.client = TelegramClient(str(ProjectDirs.session_file),
                                          read_api_id(self._connection_settings, ProjectDirs.telegram_settings_file),
-                                         self._connection_settings['API_HASH'])
+                                         read_setting(self._connection_settings, 'API_HASH',
+                                                      ProjectDirs.telegram_settings_file))
+
+            # PHONE is required; PASSWORD only if the two-step verification is enabled (an empty one is not sent)
+            # PHONE обязателен; PASSWORD только при включенной двухфакторной защите (пустой не передается)
+            phone = read_setting(self._connection_settings, 'PHONE', ProjectDirs.telegram_settings_file)
+            password = self._connection_settings.get('PASSWORD') or ''
 
             async def start_client() -> None:
                 """
@@ -763,7 +775,7 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
                 # Telethon returns a coroutine here, its annotation says otherwise: a false warning of the IDE
                 # Telethon здесь возвращает корутину, в его описании типов иначе: ложное предупреждение IDE
                 # noinspection PyUnresolvedReferences
-                await self.client.start(self._connection_settings['PHONE'], self._connection_settings['PASSWORD'])
+                await self.client.start(phone, password)
 
             self._run(start_client())
             # Get your Telegram username / Получаем имя пользователя Telegram
@@ -1359,7 +1371,9 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
                          size=file_size,
                          file_type=file_type)
         # Generating a path to a file in the file system / Формирование пути к файлу в файловой системе
-        tg_file.file_name = TgFile.get_self_file_name(tg_file.message.date, tg_file.file_type,
+        message_date = message.date
+        assert message_date is not None, 'The message with a file must have a date'
+        tg_file.file_name = TgFile.get_self_file_name(message_date, tg_file.file_type,
                                                       message_group.grouped_id, message.id, file_ext)
         current_dialog = self.get_dialog_by_id(dialog_id)
         assert current_dialog is not None, 'The dialog must exist'

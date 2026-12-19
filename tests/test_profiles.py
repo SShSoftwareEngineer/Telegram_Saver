@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import profiles
 from profiles import (PROFILE_ENV_VAR, choose_profile, create_profile, list_profiles, profile_title, read_api_id,
-                      read_profile_info, write_profile_info)
+                      read_profile_info, read_setting, write_profile_info)
 
 
 @pytest.fixture
@@ -178,3 +178,22 @@ def test_read_api_id_stops_with_a_clear_error(tmp_path: Path, settings: dict[str
     """
     with pytest.raises(RuntimeError, match='API_ID'):
         read_api_id(settings, tmp_path / '.env')
+
+
+def test_read_setting_returns_the_value_without_spaces(tmp_path: Path) -> None:
+    """
+    A required setting is returned without the surrounding spaces
+    Обязательная настройка возвращается без пробелов по краям
+    """
+    assert read_setting({'PHONE': ' +380991234567 '}, 'PHONE', tmp_path / '.env') == '+380991234567'
+
+
+@pytest.mark.parametrize('settings', [{}, {'API_HASH': None}, {'API_HASH': ''}, {'API_HASH': '  '}])
+def test_read_setting_stops_with_a_clear_error(tmp_path: Path, settings: dict[str, str | None]) -> None:
+    """
+    A missing or empty required setting stops the start with a message that names the key and the `.env` file
+    Отсутствующая или пустая обязательная настройка останавливает запуск с сообщением, где названы ключ и `.env`
+    """
+    with pytest.raises(RuntimeError, match='API_HASH is empty') as error:
+        read_setting(settings, 'API_HASH', tmp_path / '.env')
+    assert str(tmp_path / '.env') in str(error.value)

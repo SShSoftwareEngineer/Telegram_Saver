@@ -38,12 +38,18 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     Path(ProjectDirs.cache_dir).mkdir(parents=True, exist_ok=True)
     # Old previews and videos are deleted at the start (the chat avatars are not touched)
     # Старые превью и видео удаляются при старте (аватарки чатов не трогаются)
+    # The IDE wrongly requires the optional `now` argument here: a false warning
+    # IDE ошибочно требует здесь необязательный аргумент `now`: ложное предупреждение
+    # noinspection PyTypeChecker
     await to_thread.run_sync(clean_cache, Path(ProjectDirs.cache_dir), GlobalConst.cache_max_age_days)
     tg_handler = await to_thread.run_sync(get_tg_handler)
     try:
         await to_thread.run_sync(get_db_handler)
         # A copy of the database if the newest one is old (after the migrations, so the schema is up to date)
         # Копия базы, если самая новая устарела (после миграций, чтобы схема была актуальной)
+        # The IDE wrongly requires the optional `now` argument here: a false warning
+        # IDE ошибочно требует здесь необязательный аргумент `now`: ложное предупреждение
+        # noinspection PyTypeChecker
         await to_thread.run_sync(
             backup_if_stale, Path(ProjectDirs.data_base_file), Path(ProjectDirs.data_base_dir) / 'backup',
             GlobalConst.db_backup_max_age_days, GlobalConst.db_backup_keep)

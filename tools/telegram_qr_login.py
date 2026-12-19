@@ -33,7 +33,7 @@ from dotenv import dotenv_values  # noqa: E402
 from telethon import TelegramClient  # noqa: E402
 from telethon.errors import SessionPasswordNeededError, PasswordHashInvalidError  # noqa: E402
 from telethon.tl.types import User  # noqa: E402
-from profiles import PROFILE_ENV_VAR, choose_profile, read_api_id  # noqa: E402
+from profiles import PROFILE_ENV_VAR, choose_profile, read_api_id, read_setting  # noqa: E402
 
 # The profile is chosen like in the launcher (`--profile <profile name>`, the variable, the only profile or the menu)
 # before `config` is imported: it reads the profile when it is imported
@@ -88,7 +88,7 @@ async def main() -> None:
     # Тот же файл сессии, что использует приложение: в каталоге профиля
     ProjectDirs.session_file.parent.mkdir(parents=True, exist_ok=True)
     client = TelegramClient(str(ProjectDirs.session_file), read_api_id(cfg, ProjectDirs.telegram_settings_file),
-                            cfg['API_HASH'])
+                            read_setting(cfg, 'API_HASH', ProjectDirs.telegram_settings_file))
     await client.connect()
     if await client.is_user_authorized():
         print('Already authorized, nothing to do / Уже авторизован, делать нечего.')
