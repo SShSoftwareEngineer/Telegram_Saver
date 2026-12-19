@@ -42,6 +42,9 @@ from profiles import PROFILE_ENV_VAR, choose_profile, read_api_id, read_setting 
 os.environ[PROFILE_ENV_VAR] = choose_profile(sys.argv[1:], os.environ)
 from config import ProjectDirs  # noqa: E402
 
+# noinspection PyUnusedImports
+# The optional library is imported in try/except to give a hint if it is missing
+# Необязательная библиотека импортируется в try/except, чтобы подсказать, если ее нет
 try:
     import qrcode
 except ImportError:

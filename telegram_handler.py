@@ -963,37 +963,37 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
             """
             limit = Semaphore(GlobalConst.avatar_parallel_downloads)
 
-            async def download_one(tg_dialog: TgDialog, avatar_path: Path) -> bool:
+            async def download_one(tg_dialog_: TgDialog, avatar_path_: Path) -> bool:
                 """
                 Download one avatar under its final name only when it is complete
                 Загружает одну аватарку под окончательным именем, только когда она загружена полностью
 
                 Args:
-                    tg_dialog: The dialog of the avatar
-                    avatar_path: The target file
+                    tg_dialog_: The dialog of the avatar
+                    avatar_path_: The target file
                 Returns:
                     True if the avatar was downloaded
                 """
                 async with limit:
-                    temp_path = avatar_path.with_name(f'{avatar_path.name}.part')
+                    temp_path = avatar_path_.with_name(f'{avatar_path_.name}.part')
                     try:
-                        avatar_path.parent.mkdir(parents=True, exist_ok=True)
+                        avatar_path_.parent.mkdir(parents=True, exist_ok=True)
                         # The file appears under its final name only when it is complete
                         # Файл появляется под окончательным именем, только когда он загружен полностью
-                        if not await self.client.download_profile_photo(tg_dialog.entity, file=str(temp_path),
+                        if not await self.client.download_profile_photo(tg_dialog_.entity, file=str(temp_path),
                                                                         download_big=False):
                             return False
-                        temp_path.replace(avatar_path)
-                        for old_path in avatar_path.parent.glob('*.jpg'):
-                            if old_path != avatar_path:
+                        temp_path.replace(avatar_path_)
+                        for old_path in avatar_path_.parent.glob('*.jpg'):
+                            if old_path != avatar_path_:
                                 old_path.unlink(missing_ok=True)
                         return True
                     except Exception as error:  # pylint: disable=broad-exception-caught
-                        logger.warning('Avatar of the chat %s was not downloaded: %s', tg_dialog.dialog_id, error)
+                        logger.warning('Avatar of the chat %s was not downloaded: %s', tg_dialog_.dialog_id, error)
                         temp_path.unlink(missing_ok=True)
                         return False
 
-            return sum(await gather(*(download_one(tg_dialog, path) for tg_dialog, path in jobs)))
+            return sum(await gather(*(download_one(tg_dialog_, path) for tg_dialog_, path in jobs)))
 
         downloaded = self._run(download_all())
         status_messages.mess_update('', f'Chat avatars downloaded: {downloaded} of {len(jobs)}')
