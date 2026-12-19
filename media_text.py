@@ -13,7 +13,7 @@ from html import escape
 from textwrap import shorten
 from typing import Any, Callable
 from telethon.tl.types import (MessageMediaContact, MessageMediaGeo, MessageMediaGeoLive, MessageMediaPoll,
-                               MessageMediaVenue, MessageMediaWebPage)
+                               MessageMediaVenue, MessageMediaWebPage, PollAnswer, PollAnswerVoters)
 from config import GlobalConst
 from message_renderer import plain_text_to_html, render_link_html
 
@@ -89,8 +89,8 @@ def _describe_web_page(media: MessageMediaWebPage) -> MediaText | None:
         The block, or None if the page has neither an address nor a description
     """
     page = media.webpage
-    url = getattr(page, 'url', None)
-    description = getattr(page, 'description', None)
+    url: str | None = getattr(page, 'url', None)
+    description: str | None = getattr(page, 'description', None)
     blocks: list[MediaText] = []
     if url:
         blocks.append((url, render_link_html(url, url)))
@@ -110,7 +110,8 @@ def _location_block(geo: Any, prefix: str) -> MediaText | None:
     Returns:
         The block, or None if there is no point
     """
-    lat, lon = getattr(geo, 'lat', None), getattr(geo, 'long', None)
+    lat: float | None = getattr(geo, 'lat', None)
+    lon: float | None = getattr(geo, 'long', None)
     if lat is None or lon is None:
         return None
     url = get_map_url_template().format(lat=lat, lon=lon)
@@ -165,13 +166,15 @@ def _describe_poll(media: MessageMediaPoll) -> MediaText:
         The block
     """
     poll = media.poll
-    results = getattr(media.results, 'results', None) or []
+    results: list[PollAnswerVoters] = getattr(media.results, 'results', None) or []
     voters = {result.option: result for result in results}
     kinds = [kind for kind, enabled in (('quiz', getattr(poll, 'quiz', False)),
                                         ('multiple choice', getattr(poll, 'multiple_choice', False)),
                                         ('closed', getattr(poll, 'closed', False))) if enabled]
     lines = [f'Poll: {_text_of(poll.question)}' + (f' ({", ".join(kinds)})' if kinds else '')]
     for answer in poll.answers:
+        if not isinstance(answer, PollAnswer):
+            continue
         line = f'- {_text_of(answer.text)}'
         result = voters.get(answer.option)
         if result is not None:

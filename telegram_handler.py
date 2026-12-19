@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from telethon.tl.custom import Dialog, Message
 from telethon.tl.types import MessageMediaPhoto, MessageMediaDocument, PhotoSize, PhotoCachedSize, PhotoStrippedSize, \
-    PhotoSizeProgressive, MessageMediaWebPage
+    PhotoSizeProgressive, MessageMediaWebPage, Document, Photo
 from telethon import TelegramClient
 from telethon.utils import get_display_name, get_peer_id
 from dotenv import dotenv_values
@@ -760,6 +760,9 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
                 Log in to Telegram (inside the loop thread)
                 Входит в Telegram (внутри потока цикла событий)
                 """
+                # Telethon returns a coroutine here, its annotation says otherwise: a false warning of the IDE
+                # Telethon здесь возвращает корутину, в его описании типов иначе: ложное предупреждение IDE
+                # noinspection PyUnresolvedReferences
                 await self.client.start(self._connection_settings['PHONE'], self._connection_settings['PASSWORD'])
 
             self._run(start_client())
@@ -829,15 +832,21 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
             if client is not None:
                 # disconnect() creates a task in the loop, so it must be called from inside the loop thread
                 # disconnect() создает задачу в loop, поэтому его нужно вызывать из потока loop
-                async def disconnect_client() -> None:
+                async def disconnect_client(active_client: TelegramClient) -> None:
                     """
                     Disconnect the client (inside the loop thread)
                     Отключает клиент (внутри потока цикла событий)
+
+                    Args:
+                        active_client: The client to disconnect
                     """
-                    await client.disconnect()
+                    # Telethon returns a coroutine here, its annotation says otherwise: a false warning of the IDE
+                    # Telethon здесь возвращает корутину, в его описании типов иначе: ложное предупреждение IDE
+                    # noinspection PyUnresolvedReferences
+                    await active_client.disconnect()
 
                 try:
-                    self._run(disconnect_client())
+                    self._run(disconnect_client(client))
                 except Exception as error:
                     logger.warning('Telegram client disconnect error: %s', error)
             self._loop.call_soon_threadsafe(self._loop.stop)
@@ -959,7 +968,7 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
                         avatar_path.parent.mkdir(parents=True, exist_ok=True)
                         # The file appears under its final name only when it is complete
                         # Файл появляется под окончательным именем, только когда он загружен полностью
-                        if not await self.client.download_profile_photo(tg_dialog.entity, file=temp_path,
+                        if not await self.client.download_profile_photo(tg_dialog.entity, file=str(temp_path),
                                                                         download_big=False):
                             return False
                         temp_path.replace(avatar_path)
@@ -1290,7 +1299,7 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
                 elif isinstance(image, (PhotoCachedSize, PhotoStrippedSize)):
                     max_image_size = max(len(image.bytes), max_image_size)
                 elif isinstance(image, PhotoSizeProgressive):
-                    max_image_size = max(*image.sizes, max_image_size)
+                    max_image_size = max([*image.sizes, max_image_size])
             return max_image_size
 
         if not message.file:
@@ -1302,19 +1311,19 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
             file_type = MessageFileTypes.PHOTO
         elif isinstance(message.media, MessageMediaWebPage):
             file_type = MessageFileTypes.WEBPAGE
-        elif isinstance(message.media, MessageMediaDocument) and mess_doc:
+        elif isinstance(mess_doc, Document):
             if mess_doc.mime_type.startswith('image/'):
                 file_type = MessageFileTypes.IMAGE
             elif mess_doc.mime_type.startswith('audio/'):
                 file_type = MessageFileTypes.AUDIO
             elif mess_doc.mime_type.startswith('video/') and not thumbnail:
                 file_type = MessageFileTypes.VIDEO
-            elif all([thumbnail, hasattr(mess_doc, 'thumbs'), mess_doc.thumbs]):
+            elif thumbnail and mess_doc.thumbs:
                 file_type = MessageFileTypes.THUMBNAIL
         # Define file extension / Определяем расширение файла
         if file_type == MessageFileTypes.UNKNOWN:
             file_ext = getattr(message.file, 'ext', None)
-            if file_ext is None and mess_doc:
+            if file_ext is None and isinstance(mess_doc, Document):
                 file_ext = guess_extension(mess_doc.mime_type)
             if file_ext is None:
                 file_ext = MessageFileTypes.UNKNOWN.default_ext
@@ -1323,16 +1332,18 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         # Getting file size / Получаем размер файла
         file_size = 0
         if isinstance(message.media, MessageMediaPhoto):
-            file_size = get_image_size(message.media.photo.sizes)
+            if isinstance(message.media.photo, Photo):
+                file_size = get_image_size(message.media.photo.sizes)
         elif isinstance(message.media, MessageMediaWebPage):
-            if hasattr(message.media.webpage, 'photo') and message.media.webpage.photo:
-                file_size = get_image_size(message.media.webpage.photo.sizes)
+            web_photo = getattr(message.media.webpage, 'photo', None)
+            if isinstance(web_photo, Photo):
+                file_size = get_image_size(web_photo.sizes)
         elif isinstance(message.media, MessageMediaDocument):
-            mess_doc = message.media.document
-            if all([thumbnail, hasattr(mess_doc, 'thumbs'), mess_doc.thumbs]):
-                file_size = get_image_size(mess_doc.thumbs)
-            else:
-                file_size = mess_doc.size
+            if isinstance(message.media.document, Document):
+                if thumbnail and message.media.document.thumbs:
+                    file_size = get_image_size(message.media.document.thumbs)
+                else:
+                    file_size = message.media.document.size
         # Get the file description / Получаем описание файла
         # The description is kept as plain text and as safe HTML (escaped text, a link with a checked address)
         # Описание хранится как обычный текст и как безопасный HTML (экранированный текст, ссылка с проверенным адресом)

@@ -156,6 +156,14 @@ supported yet (see the roadmap).
 ```bash
 pytest
 ```
+
+### Development notes
+
+**PyCharm shows the Telethon classes as unresolved.** PyCharm does not analyze files larger than 2.5 MB, and
+`.venv/Lib/site-packages/telethon/tl/types/__init__.py` (all the Telegram types) is about 2.9 MB, so every
+`from telethon.tl.types import ...` is marked as an unresolved reference and the values taken from Telethon are shown
+as `Any | None`. Raise the limit: *Help -> Edit Custom Properties...*, add the line `idea.max.intellisense.filesize=5000`,
+save the file and restart PyCharm.
 Telethon is mocked: the tests do not connect to Telegram.
 
 ## Roadmap

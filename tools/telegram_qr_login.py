@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from dotenv import dotenv_values  # noqa: E402
 from telethon import TelegramClient  # noqa: E402
 from telethon.errors import SessionPasswordNeededError, PasswordHashInvalidError  # noqa: E402
+from telethon.tl.types import User  # noqa: E402
 from profiles import PROFILE_ENV_VAR, choose_profile, read_api_id  # noqa: E402
 
 # The profile is chosen like in the launcher (`--profile <profile name>`, the variable, the only profile or the menu)
@@ -91,6 +92,9 @@ async def main() -> None:
     await client.connect()
     if await client.is_user_authorized():
         print('Already authorized, nothing to do / Уже авторизован, делать нечего.')
+        # Telethon returns a coroutine here, its annotation says otherwise: a false warning of the IDE
+        # Telethon здесь возвращает корутину, в его описании типов иначе: ложное предупреждение IDE
+        # noinspection PyUnresolvedReferences
         await client.disconnect()
         return
     qr_login = await client.qr_login()
@@ -106,7 +110,11 @@ async def main() -> None:
             await ask_password(client)
             break
     me = await client.get_me()
-    print('Logged in as / Вход выполнен:', me.first_name, '| session saved / сессия сохранена')
+    print('Logged in as / Вход выполнен:', me.first_name if isinstance(me, User) else '',
+          '| session saved / сессия сохранена')
+    # Telethon returns a coroutine here, its annotation says otherwise: a false warning of the IDE
+    # Telethon здесь возвращает корутину, в его описании типов иначе: ложное предупреждение IDE
+    # noinspection PyUnresolvedReferences
     await client.disconnect()
 
 
