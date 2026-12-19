@@ -78,6 +78,9 @@ def get_safe_url(url: str | None) -> str | None:
         return cleaned_url if scheme_match.group(1).lower() in ALLOWED_URL_SCHEMES else None
     # No scheme (for example "example.com"): Telegram opens such a link as a web address
     # Схемы нет (например "example.com"): Telegram открывает такую ссылку как веб-адрес
+    # The `http://` links of the messages are accepted as they are: a false warning of the IDE
+    # Ссылки `http://` из сообщений принимаются как есть: ложное предупреждение IDE
+    # noinspection HttpUrlsUsage
     return cleaned_url if cleaned_url.startswith(('http://', 'https://')) else f'https://{cleaned_url}'
 
 

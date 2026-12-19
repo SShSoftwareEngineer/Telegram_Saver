@@ -15,6 +15,9 @@ logger = logging.getLogger(__name__)
 # The values of the `Host` header and of the `Origin` header (scheme and port included) the server accepts
 # Значения заголовков `Host` и `Origin` (со схемой и портом), которые принимает сервер
 ALLOWED_HOSTS = frozenset({f'{HOST}:{PORT}', f'localhost:{PORT}'})
+# The server listens on a local address without TLS, so the browser sends `http://` origins: a false warning of the IDE
+# Сервер слушает локальный адрес без TLS, поэтому браузер шлет `http://` в `Origin`: ложное предупреждение IDE
+# noinspection HttpUrlsUsage
 ALLOWED_ORIGINS = frozenset(f'http://{host}' for host in ALLOWED_HOSTS)
 
 

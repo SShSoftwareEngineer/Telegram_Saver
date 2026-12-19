@@ -68,12 +68,12 @@ and messages, and saves the ones you choose to an SQLite database and to a local
    excluded from git. The easiest way is to start the application (step 6): with no profiles it offers to create one
    (the file `.env` is copied from the template `.env.example`). Fill in `profiles/<profile name>/.env`:
 
-   | Variable | Description |
-   |---|---|
-   | `PHONE` | Phone number of the Telegram account in international format, e.g. `+380991234567` |
+   | Variable   | Description                                                                             |
+   |------------|-----------------------------------------------------------------------------------------|
+   | `PHONE`    | Phone number of the Telegram account in international format, e.g. `+380991234567`      |
    | `PASSWORD` | Cloud (two-step verification) password of the account; leave empty if it is not enabled |
-   | `API_ID` | `App api_id` from my.telegram.org |
-   | `API_HASH` | `App api_hash` from my.telegram.org |
+   | `API_ID`   | `App api_id` from my.telegram.org                                                       |
+   | `API_HASH` | `App api_hash` from my.telegram.org                                                     |
 
    **A second profile** (another account) is created by hand: create the directory `profiles/<second name>/`, copy
    `.env` from the first profile into it and change the settings (at least `PHONE`). Do not copy `telegram.session`,

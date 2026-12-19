@@ -636,6 +636,11 @@ class DatabaseHandler:
         Настройка параметров подключения к базе данных SQLite
         """
         # Enforce foreign key constraints in SQLite / Включить проверку внешних ключей в SQLite
+        # `_` (the connection record from SQLAlchemy) is unused and not in the docstring, `pylint` rejects it there:
+        # a false warning of the IDE
+        # `_` (запись соединения от SQLAlchemy) не используется и не описана в docstring, `pylint` отвергает ее там:
+        # ложное предупреждение IDE
+        # noinspection PyIncorrectDocstring
         @event.listens_for(self.engine, "connect")
         def set_sqlite_pragma(dbapi_conn: Any, _: Any) -> None:
             """
