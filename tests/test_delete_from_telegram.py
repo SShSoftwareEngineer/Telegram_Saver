@@ -16,6 +16,7 @@ from database_handler import DatabaseHandler
 import web.routers.telegram as telegram_routes
 from telegram_handler import TelegramHandler, TgMessageGroup
 from utils import ChatSource
+from tests.helpers import ui
 
 ME = 1
 CHECKBOX = FormCfg.tg_checkbox_list['tg_checkbox_list']
@@ -83,7 +84,7 @@ def test_route_deletes_all_messages_of_the_marked_groups(client: TestClient, tg_
 
     assert response.status_code == 200
     tg_handler.delete_messages.assert_called_once_with(ME, [20, 21, 22, 3])
-    data = response.ui()
+    data = ui(response)
     assert set(data) == {'tg_messages', 'tg-messages-count', 'tg_source_filter', 'tg_details'}
     assert data['tg-messages-count'] == '(1)'
     assert data['tg_details'] == ''
@@ -110,7 +111,7 @@ def test_route_does_nothing_without_marked_groups(client: TestClient, tg_handler
     """Nothing is marked (or the mark is of an unknown group): nothing is deleted, the page is not changed"""
     for data in ({}, {CHECKBOX: [f'{GlobalConst.select_in_telegram}1_999']}):
         response = client.post('/tg_delete_selected_messages', data=data)
-        assert response.status_code == 200 and response.ui() == {}
+        assert response.status_code == 200 and ui(response) == {}
     tg_handler.delete_messages.assert_not_called()
 
 
@@ -142,7 +143,7 @@ def test_route_drops_the_source_filter_of_the_vanished_source(client: TestClient
     response = client.post('/tg_delete_selected_messages', data=form(favorites[0]))
     assert response.status_code == 200
     assert tg_handler.message_sort_filter.selected_source_list is None
-    assert response.ui()['tg-messages-count'] == '(2)'
+    assert ui(response)['tg-messages-count'] == '(2)'
 
 
 def test_saved_groups_have_a_checkbox_only_in_saved_messages(client: TestClient, tg_handler: SimpleNamespace):
@@ -201,7 +202,7 @@ def test_save_and_delete_saves_first_then_deletes(client: TestClient, tg_handler
     response = client.post('/tg_save_and_delete_selected_messages', data=form(favorites[0], favorites[1]))
     assert response.status_code == 200
     assert calls == ['save', 'delete']
-    data = response.ui()
+    data = ui(response)
     assert data['db_source_filter'] == 'FILTER' and data['tg-messages-count'] == '(1)'
     tg_handler.delete_messages.assert_called_once_with(ME, [1, 20, 21, 22])
 
@@ -233,5 +234,5 @@ def test_save_and_delete_refuses_other_chats_before_saving(client: TestClient, t
 
 def test_database_filters_redraw_the_source_select(client: TestClient, db_handler: DatabaseHandler):
     """Applying the filters returns the source select, so it shows the filter the list really has"""
-    data = client.post('/db_message_apply_filters', data={}).ui()
+    data = ui(client.post('/db_message_apply_filters', data={}))
     assert FormCfg.db_message_filter['source_filter'] in data

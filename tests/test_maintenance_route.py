@@ -16,6 +16,7 @@ from config import DialogTypes, FormCfg, GlobalConst, MessageFileTypes, ProjectD
 from database_handler import DatabaseHandler, DbDialog, DbFile, DbMessageGroup, DbTag
 from utils import OPERATION_DONE, status_messages
 from web.routers import service
+from tests.helpers import ui
 
 DIALOG_SELECT = FormCfg.db_message_filter['dialog_select']
 ALL_TAGS = FormCfg.db_detail_tags['all_detail_tags']
@@ -75,7 +76,7 @@ def test_maintenance_response_keys_and_list_refresh(client: TestClient, db_handl
     response = client.post('/db_database_maintenance')
 
     assert response.status_code == 200
-    data = response.ui()
+    data = ui(response)
     assert set(data) == {DIALOG_SELECT, ALL_TAGS}
     assert '>Used chat</option>' in data[DIALOG_SELECT] and 'Unused chat' not in data[DIALOG_SELECT]
     assert 'stale' not in data[ALL_TAGS]
@@ -398,7 +399,7 @@ def test_database_details_tell_about_the_files_not_on_the_disk(client: TestClien
     db_handler.session.commit()
     make_media_file(work_dir, 'chat/2026-01-01/kept.jpg')
 
-    html = client.get(f'/db_details/{group.grouped_id}').ui()['db_details']
+    html = ui(client.get(f'/db_details/{group.grouped_id}'))['db_details']
 
     assert 'big.mp4' in html and 'not downloaded, larger than the limit (25.0 MB)' in html
     assert 'lost.jpg' in html and 'file not found on the disk' in html

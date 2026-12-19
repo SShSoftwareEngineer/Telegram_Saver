@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from database_handler import DatabaseHandler
 from utils import status_messages
 from web.main import app
+from tests.helpers import ui
 
 
 @pytest.fixture
@@ -63,7 +64,7 @@ def test_unhandled_error_returns_json_and_updates_status(error_client: TestClien
     response = error_client.get('/_test_boom')
     assert response.status_code == 500
     assert response.json() == {'error': 'RuntimeError: <b>boom</b>'}
-    status = error_client.get('/status_output').ui()
+    status = ui(error_client.get('/status_output'))
     assert '/_test_boom' in status['sb_operation']
     assert 'RuntimeError: &lt;b&gt;boom&lt;/b&gt;' in status['sb_report']
     assert '<b>boom</b>' not in status['sb_report']

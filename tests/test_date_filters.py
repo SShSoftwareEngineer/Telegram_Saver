@@ -14,6 +14,7 @@ from config import DialogTypes, FormCfg, GlobalConst
 from database_handler import DatabaseHandler, DbCurrentState, DbDialog, DbMessageGroup, DbMessageSortFilter
 from telegram_handler import TgMessageSortFilter
 from utils import local_day_start, parse_date_string
+from tests.helpers import ui
 
 FILTER_CFG = FormCfg.db_message_filter
 
@@ -170,4 +171,4 @@ def test_filter_route_uses_whole_local_days(client: TestClient, boundary_groups:
             FILTER_CFG['sorting_field']: '0', FILTER_CFG['sorting_order']: '0'}
     response = client.post('/db_message_apply_filters', data=form)
     assert response.status_code == 200
-    assert response.ui()['db-messages-count'] == '(4)'
+    assert ui(response)['db-messages-count'] == '(4)'

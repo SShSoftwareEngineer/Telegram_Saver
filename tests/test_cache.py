@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from config import GlobalConst, MessageFileTypes, ProjectDirs
 from telegram_handler import TelegramHandler, TgFile
 from utils import clean_cache, remove_empty_dirs
+from tests.helpers import ui
 
 FILE_PATH = 'chat_1/2026-01-02/photo.jpg'
 
@@ -205,7 +206,7 @@ def test_telegram_details_show_the_avatar_before_the_chat_title(client: TestClie
     avatar_path(CHANNEL_ID, 7).parent.mkdir(parents=True)
     avatar_path(CHANNEL_ID, 7).write_bytes(b'jpg')
     tg_handler.get_message_detail.return_value = make_details()
-    html = client.get(f'/tg_details/{CHANNEL_ID}/{CHANNEL_ID}_1').ui()['tg_details']
+    html = ui(client.get(f'/tg_details/{CHANNEL_ID}/{CHANNEL_ID}_1'))['tg_details']
     assert f'class="avatar avatar-small" src="/cache/_avatars/{CHANNEL_ID}/7.jpg"' in html
 
 

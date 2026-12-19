@@ -15,6 +15,7 @@ from config import DialogTypes, FormCfg, GlobalConst
 from database_handler import DatabaseHandler, DbDialog, DbMessageGroup, DbMessageSortFilter, DbCurrentState
 from telegram_handler import TelegramHandler, TgCurrentState, TgMessageGroup, TgMessageSortFilter, get_message_source
 from utils import ChatSource, split_source_keys
+from tests.helpers import ui
 
 ME = 1000
 CHANNEL = -1001234567891  # PeerChannel(1234567891) / ID канала с PeerChannel(1234567891)
@@ -185,12 +186,12 @@ def test_open_dialog_shows_the_filter_and_resets_the_selection(client: TestClien
     tg_handler.get_message_group_list.return_value = []
     tg_handler.message_sort_filter.selected_source_list = ['5']
     tg_handler.current_state.source_chat_list = [ChatSource(CHANNEL, '<i>News</i>'), ChatSource(None, 'Bob')]
-    data = client.get(f'/tg_messages/{ME}').ui()
+    data = ui(client.get(f'/tg_messages/{ME}'))
     assert tg_handler.message_sort_filter.selected_source_list is None
     assert f'id="{TG_SOURCE}"' in data['tg_source_filter'] and 'Bob' in data['tg_source_filter']
     assert '&lt;i&gt;News&lt;/i&gt;' in data['tg_source_filter']
     tg_handler.current_state.source_chat_list = []
-    assert client.get('/tg_messages/42').ui()['tg_source_filter'].strip() == ''
+    assert ui(client.get('/tg_messages/42'))['tg_source_filter'].strip() == ''
 
 
 def test_apply_filters_passes_the_selection_and_keeps_it(client: TestClient, tg_handler: SimpleNamespace):
@@ -198,7 +199,7 @@ def test_apply_filters_passes_the_selection_and_keeps_it(client: TestClient, tg_
     tg_handler.current_state.selected_dialog_id = ME
     tg_handler.get_message_group_list.return_value = []
     tg_handler.current_state.source_chat_list = [ChatSource(CHANNEL, 'News'), ChatSource(None, 'Bob')]
-    data = client.post('/tg_message_apply_filters', data={TG_SOURCE: 'name:Bob'}).ui()
+    data = ui(client.post('/tg_message_apply_filters', data={TG_SOURCE: 'name:Bob'}))
     assert tg_handler.message_sort_filter.selected_source_list == ['name:Bob']
     assert data['tg_source_filter'].count(' selected') == 1 and 'value="name:Bob" selected' in data['tg_source_filter']
     # One line, not a multiple list; the first option drops the filter; a change applies the filters at once
@@ -214,7 +215,7 @@ def test_dialog_filters_clear_the_source_filter(client: TestClient, tg_handler: 
     tg_handler.current_state.source_chat_list = [ChatSource(1, 'x')]
     tg_handler.message_sort_filter.selected_source_list = ['1']
     tg_handler.get_dialog_list.return_value = []
-    data = client.post('/tg_dialog_apply_filters', data={}).ui()
+    data = ui(client.post('/tg_dialog_apply_filters', data={}))
     assert data['tg_source_filter'] == '' and tg_handler.current_state.source_chat_list == []
     assert tg_handler.message_sort_filter.selected_source_list is None
 
@@ -306,10 +307,10 @@ def test_database_details_header_shows_the_source_instead_of_the_dialog(client: 
                                                                          forwarded_in_db: list[str]):
     """The header of the details names the chat the message came from instead of "Saved"; an own message keeps the
     dialog; there is no separate "Forwarded from" line"""
-    forwarded = client.get(f'/db_details/{forwarded_in_db[1]}').ui()['db_details']
+    forwarded = ui(client.get(f'/db_details/{forwarded_in_db[1]}'))['db_details']
     assert 'News' in forwarded and 'Saved' not in forwarded and 'Forwarded from:' not in forwarded
-    assert 'Chat 77' in client.get(f'/db_details/{forwarded_in_db[3]}').ui()['db_details']
-    assert 'Saved' in client.get(f'/db_details/{forwarded_in_db[4]}').ui()['db_details']
+    assert 'Chat 77' in ui(client.get(f'/db_details/{forwarded_in_db[3]}'))['db_details']
+    assert 'Saved' in ui(client.get(f'/db_details/{forwarded_in_db[4]}'))['db_details']
 
 
 def test_telegram_details_header_shows_the_source_instead_of_the_dialog(client: TestClient, tg_handler: SimpleNamespace):
@@ -319,10 +320,10 @@ def test_telegram_details_header_shows_the_source_instead_of_the_dialog(client: 
                'existing_files': [], 'pending_files': [], 'files_report': '', 'saved_to_db': False,
                'source_id': CHANNEL, 'source_title': '<b>News</b>'}
     tg_handler.get_message_detail.return_value = details
-    shown = client.get(f'/tg_details/{ME}/{ME}_1').ui()['tg_details']
+    shown = ui(client.get(f'/tg_details/{ME}/{ME}_1'))['tg_details']
     assert '&lt;b&gt;News&lt;/b&gt;' in shown and 'Saved Messages' not in shown
     details['source_title'] = ''
-    assert 'Saved Messages' in client.get(f'/tg_details/{ME}/{ME}_1').ui()['tg_details']
+    assert 'Saved Messages' in ui(client.get(f'/tg_details/{ME}/{ME}_1'))['tg_details']
 
 
 def test_database_source_filter_is_one_line_and_keeps_the_choice(client: TestClient, db_handler: DatabaseHandler,
@@ -378,5 +379,5 @@ def test_save_stores_the_source(client: TestClient, tg_handler: SimpleNamespace,
     assert saved == {f'{ME}_1': (CHANNEL, 'News'), f'{ME}_2': (None, 'Hidden Bob'), f'{ME}_3': (None, None)}
     # The filter list of the database tab is refreshed in the same answer
     # Список фильтра БД обновляется в том же ответе
-    assert 'News' in response.ui()[DB_SOURCE_FILTER] and 'Hidden Bob' in response.ui()[DB_SOURCE_FILTER]
-    assert f'id="{DB_SOURCE}"' in response.ui()[DB_SOURCE_FILTER]
+    assert 'News' in ui(response)[DB_SOURCE_FILTER] and 'Hidden Bob' in ui(response)[DB_SOURCE_FILTER]
+    assert f'id="{DB_SOURCE}"' in ui(response)[DB_SOURCE_FILTER]

@@ -16,6 +16,7 @@ from database_handler import DatabaseHandler, DbCurrentState, DbDialog, DbMessag
 from telegram_handler import TgFile, TgMessageGroup, TgMessageSortFilter
 from utils import parse_date_string, to_local, to_utc
 from web.deps import local_dt
+from tests.helpers import ui
 
 UTC = timezone.utc
 MINUS_5 = timezone(timedelta(hours=-5))
@@ -187,4 +188,4 @@ def test_database_details_show_the_local_time(client: TestClient, db_handler: Da
     add_group(db_handler, '1_1', EVENING)
     response = client.get('/db_details/1_1')
     assert response.status_code == 200
-    assert EVENING.astimezone().strftime(GlobalConst.message_datetime_format) in response.ui()['db_details']
+    assert EVENING.astimezone().strftime(GlobalConst.message_datetime_format) in ui(response)['db_details']

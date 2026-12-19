@@ -14,6 +14,7 @@ from config import DialogTypes, MessageFileTypes
 from database_handler import DatabaseHandler, DbCurrentState, DbDialog, DbFile, DbMessageGroup, DbMessageSortFilter
 from telegram_handler import TgMessageGroup
 from utils import format_files_report
+from tests.helpers import ui
 
 IMAGE = MessageFileTypes.IMAGE
 PHOTO = MessageFileTypes.PHOTO
@@ -117,7 +118,7 @@ def add_group(handler: DatabaseHandler, number: int, file_types: tuple[MessageFi
 
 def list_html(client: TestClient) -> str:
     """The list of the database messages as the filter route returns it / Список сообщений БД, как его отдает роут"""
-    return client.post('/db_message_apply_filters', data={}).ui()['db_messages']
+    return ui(client.post('/db_message_apply_filters', data={}))['db_messages']
 
 
 def test_database_list_forms_the_line_from_the_files(client: TestClient, db_handler: DatabaseHandler):
