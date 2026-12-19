@@ -127,6 +127,9 @@ function submitFormData(config, url, button = null) {
     // Обработка списка ID checkbox (не группы), обрабатывает массив ID чекбоксов
     const checkboxList = config.checkbox_list || [];
     checkboxList.forEach(field => {
+        // The fields of `field` are set by the caller's config, the IDE does not know them: a false warning
+        // Поля `field` задает конфигурация вызывающего кода, IDE их не знает: ложное предупреждение
+        // noinspection JSUnresolvedReference
         const selected = document.querySelectorAll(`${field.selector}:checked`);
         const selectedIds = Array.from(selected).map(cb => cb.id);
         selectedIds.forEach(id => {
@@ -195,6 +198,9 @@ function showRequestError(error) {
         const option = document.createElement('option');
         option.textContent = `${new Date().toLocaleTimeString('en-GB')} - ${message}`;
         report.appendChild(option);
+        // The IDE takes the element for a general `HTMLElement`: a false warning
+        // IDE считает элемент общим `HTMLElement`: ложное предупреждение
+        // noinspection JSUnresolvedReference
         report.selectedIndex = report.options.length - 1;
     }
 }
@@ -216,10 +222,16 @@ async function requestJSON(url, options = {}, button = null) {
             // The body is not JSON (e.g. a proxy error page): the status line is the only thing to show
             // Тело не JSON (например, страница ошибки прокси): показать можно только строку статуса
             if (response.ok) {
+                // The error is caught by the common `catch` below on purpose: it shows the text in the status line
+                // Ошибка намеренно ловится общим `catch` ниже: он показывает текст в строке статуса
+                // noinspection ExceptionCaughtLocallyJS
                 throw new Error('The server answer is not JSON');
             }
         }
         if (!response.ok) {
+            // The error is caught by the common `catch` below on purpose: it shows the text in the status line
+            // Ошибка намеренно ловится общим `catch` ниже: он показывает текст в строке статуса
+            // noinspection ExceptionCaughtLocallyJS
             throw new Error(data.error || `HTTP ${response.status} ${response.statusText}`);
         }
         return data;
@@ -253,6 +265,9 @@ function updateElementsFromResponse(data, resetScroll = false) {
             console.warn(`Element with ID '${id}' not found on the page`);
             return;
         }
+        // The IDE takes the element for a general `HTMLElement`: a false warning
+        // IDE считает элемент общим `HTMLElement`: ложное предупреждение
+        // noinspection JSValidateTypes
         element.innerHTML = markup;
         if (resetScroll && element.classList.contains('scroll')) {
             element.scrollTop = 0;
@@ -274,6 +289,9 @@ function updateElementsFromResponse(data, resetScroll = false) {
         // Смена `checked` из кода не вызывает `change`; вызываем его для чек-бокса, который реально изменился,
         // чтобы сработал его обработчик (счетчик отмеченных), как при клике пользователя
         const changed = element.checked !== state;
+        // The IDE takes the element for a general `HTMLElement`: a false warning
+        // IDE считает элемент общим `HTMLElement`: ложное предупреждение
+        // noinspection JSValidateTypes
         element.checked = state;
         if (changed) {
             element.dispatchEvent(new Event('change', {bubbles: true}));
@@ -300,6 +318,9 @@ function updateCheckedDependentButtons() {
     });
     document.querySelectorAll('[data-needs-selected]:not(.is-busy)').forEach(button => {
         const select = document.getElementById(button.dataset.needsSelected);
+        // The IDE takes the element for a general `HTMLElement`: a false warning
+        // IDE считает элемент общим `HTMLElement`: ложное предупреждение
+        // noinspection JSUnresolvedReference
         button.disabled = !select || select.selectedOptions.length === 0;
     });
 }
@@ -365,7 +386,13 @@ function syncDbSourceFilter(favoritesId) {
     const dialogSelect = document.getElementById('db_dialog_select');
     const container = document.querySelector('.db-container-tab_2');
     if (!dialogSelect || !container) return;
+    // The IDE takes the element for a general `HTMLElement`: a false warning
+    // IDE считает элемент общим `HTMLElement`: ложное предупреждение
+    // noinspection JSUnresolvedReference
     if (favoritesId === undefined) favoritesId = dialogSelect.dataset.favoritesId;
+    // The IDE takes the element for a general `HTMLElement`: a false warning
+    // IDE считает элемент общим `HTMLElement`: ложное предупреждение
+    // noinspection JSUnresolvedReference
     const selected = Array.from(dialogSelect.selectedOptions).map(option => option.value);
     const favoritesOnly = selected.length === 1 && selected[0] === String(favoritesId);
     container.classList.toggle('favorites-only', favoritesOnly);
@@ -375,17 +402,6 @@ function syncDbSourceFilter(favoritesId) {
 // Setting element values by ID
 // Установка значения элементов по ID
 
-// Setting the radio button value by container ID / Установка значения радиокнопки по ID контейнера
-function setRadioValue(containerId, value) {
-    const container = document.getElementById(containerId);
-    if (!container) return false;
-    const radio = container.querySelector(`input[type="radio"][value="${value}"]`);
-    if (radio) {
-        radio.checked = true;
-        return true;
-    }
-    return false;
-}
 
 // Setting the value of the input field by ID / Установка значения поля ввода по ID
 function setInputValue(id, value) {
@@ -497,6 +513,9 @@ setInterval(() => {
             if (Object.keys(data).length > 0) {
                 updateElementsFromResponse(data);
                 const report = document.getElementById('sb_report');
+                // The IDE takes the element for a general `HTMLElement`: a false warning
+                // IDE считает элемент общим `HTMLElement`: ложное предупреждение
+                // noinspection JSUnresolvedReference
                 if (report && report.options.length > 0) {
                     report.selectedIndex = report.options.length - 1;
                 }
@@ -588,7 +607,8 @@ function doTgAction(config) {
     const notSaved = Array.from(checked).filter(checkbox => !checkbox.dataset.saved).length;
     let text = saveFirst
         ? `Save ${notSaved} message(s) to the database and delete ${checked.length} message(s) from Telegram?`
-        : `Delete ${checked.length} message(s) from Telegram?`;
+        : `Delete
+            ${checked.length} message(s) from Telegram?`;
     text += '\nThis action cannot be undone!';
     if (!saveFirst && notSaved > 0) {
         text += `\n\nWARNING: ${notSaved} of them are NOT saved to the database and will be lost forever.`;
@@ -654,6 +674,7 @@ function syncTgActionModes() {
     const saveRadio = document.getElementById('tg_action_mode_save');
     if (!inFavorites && saveRadio) saveRadio.checked = true;
 }
+
 document.addEventListener('DOMContentLoaded', syncTgActionModes);
 
 
@@ -793,6 +814,7 @@ function initSplitters() {
     });
     document.querySelectorAll('.col-splitter').forEach(initSplitter);
 }
+
 document.addEventListener('DOMContentLoaded', initSplitters);
 
 
@@ -822,22 +844,37 @@ document.addEventListener('mouseover', event => {
 // Functions for working with notifications
 // Функции для работы с уведомлениями
 
-// Simple notification / Простое уведомление
-function showMessage(message, type = 'info') {
-    const messageDiv = document.createElement('div');
-    messageDiv.className = `message message-${type}`;
-    messageDiv.textContent = message;
-    document.body.appendChild(messageDiv);
-    // Auto delete after 3 seconds / Автоудаление через 3 секунды
-    setTimeout(() => {
-        if (messageDiv.parentNode) {
-            messageDiv.parentNode.removeChild(messageDiv);
-        }
-    }, 3000);
-}
+// Not used now, kept for possible use / Сейчас не используется, оставлена на случай применения
+// // Simple notification / Простое уведомление
+// function showMessage(message, type = 'info') {
+//     const messageDiv = document.createElement('div');
+//     messageDiv.className = `message message-${type}`;
+//     messageDiv.textContent = message;
+//     document.body.appendChild(messageDiv);
+//     // Auto delete after 3 seconds / Автоудаление через 3 секунды
+//     setTimeout(() => {
+//         if (messageDiv.parentNode) {
+//             messageDiv.parentNode.removeChild(messageDiv);
+//         }
+//     }, 3000);
+// }
 
-// Function for displaying notifications (placeholder, can be replaced with a library)
-// Функция для показа уведомлений (заглушка, можно заменить на библиотеку)
-function showNotification(message, type = 'info') {
-    console.log(`[${type.toUpperCase()}] ${message}`);
-}
+// // Function for displaying notifications (placeholder, can be replaced with a library)
+// // Функция для показа уведомлений (заглушка, можно заменить на библиотеку)
+// function showNotification(message, type = 'info') {
+//     console.log(`[${type.toUpperCase()}] ${message}`);
+// }
+
+
+// Not used now, kept for possible use / Сейчас не используется, оставлена на случай применения
+// // Setting the radio button value by container ID / Установка значения радиокнопки по ID контейнера
+// function setRadioValue(containerId, value) {
+//     const container = document.getElementById(containerId);
+//     if (!container) return false;
+//     const radio = container.querySelector(`input[type="radio"][value="${value}"]`);
+//     if (radio) {
+//         radio.checked = true;
+//         return true;
+//     }
+//     return false;
+// }
