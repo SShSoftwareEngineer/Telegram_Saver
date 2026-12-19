@@ -386,10 +386,12 @@ function syncDbSourceFilter(favoritesId) {
     const dialogSelect = document.getElementById('db_dialog_select');
     const container = document.querySelector('.db-container-tab_2');
     if (!dialogSelect || !container) return;
-    // The IDE takes the element for a general `HTMLElement`: a false warning
-    // IDE считает элемент общим `HTMLElement`: ложное предупреждение
-    // noinspection JSUnresolvedReference
-    if (favoritesId === undefined) favoritesId = dialogSelect.dataset.favoritesId;
+    if (favoritesId === undefined) {
+        // The IDE takes the element for a general `HTMLElement`: a false warning
+        // IDE считает элемент общим `HTMLElement`: ложное предупреждение
+        // noinspection JSUnresolvedReference
+        favoritesId = dialogSelect.dataset.favoritesId;
+    }
     // The IDE takes the element for a general `HTMLElement`: a false warning
     // IDE считает элемент общим `HTMLElement`: ложное предупреждение
     // noinspection JSUnresolvedReference
@@ -517,6 +519,7 @@ setInterval(() => {
                 // IDE считает элемент общим `HTMLElement`: ложное предупреждение
                 // noinspection JSUnresolvedReference
                 if (report && report.options.length > 0) {
+                    // noinspection JSUnresolvedReference
                     report.selectedIndex = report.options.length - 1;
                 }
             }

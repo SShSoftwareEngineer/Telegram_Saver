@@ -171,7 +171,7 @@ button, .header, .group-label {
         "save_to_db chats messages details";
     /* The variable is set by the script (`setProperty`): a false warning of the IDE */
     /* Переменную задает скрипт (`setProperty`): ложное предупреждение IDE */
-    /* noinspection CssUnresolvedCustomProperty */
+    /*noinspection CssUnresolvedCustomProperty*/
     grid-template-columns: var(--tg-filters-w) minmax(var(--chat-min), var(--split-chat-fr, 25fr)) minmax(var(--msg-min), var(--split-msg-fr, 40fr)) minmax(var(--det-min), var(--split-det-fr, 40fr));
     grid-template-rows: auto auto auto minmax(0, 1fr);
     min-height: 0;
@@ -236,7 +236,7 @@ button, .header, .group-label {
         "filters messages details tags";
     /* The variable is set by the script (`setProperty`): a false warning of the IDE */
     /* Переменную задает скрипт (`setProperty`): ложное предупреждение IDE */
-    /* noinspection CssUnresolvedCustomProperty */
+    /*noinspection CssUnresolvedCustomProperty*/
     grid-template-columns: var(--db-filters-w) minmax(var(--msg-min), var(--split-msg-fr, 50fr)) minmax(var(--det-min), var(--split-det-fr, 55fr)) var(--tags-w);
     grid-template-rows: auto auto minmax(0, 1fr);
     min-height: 0;
@@ -262,7 +262,7 @@ button, .header, .group-label {
    выбрано одно «Избранное» (класс `favorites-only` ставит `syncDbSourceFilter`) */
 /* The class is set from the script, the templates or `utils.py`: a false warning of the IDE */
 /* Класс ставится скриптом, шаблонами или `utils.py`: ложное предупреждение IDE */
-/* noinspection CssUnusedSymbol */
+/*noinspection CssUnusedSymbol*/
 .db-container-tab_2.favorites-only:has(.db-source select) {
     grid-template-areas:
         "filters_h messages_h details_h tags_h"
@@ -307,7 +307,7 @@ button, .header, .group-label {
 
 /* The class is set from the script, the templates or `utils.py`: a false warning of the IDE */
 /* Класс ставится скриптом, шаблонами или `utils.py`: ложное предупреждение IDE */
-/* noinspection CssUnusedSymbol */
+/*noinspection CssUnusedSymbol*/
 .col-splitter:hover, .col-splitter:focus-visible, .col-splitter.is-dragging {
     background-color: #90a4ae;
 }
@@ -315,7 +315,7 @@ button, .header, .group-label {
 /* The text is not selected and the cursor does not flicker while dragging / При перетаскивании текст не выделяется */
 /* The class is set from the script, the templates or `utils.py`: a false warning of the IDE */
 /* Класс ставится скриптом, шаблонами или `utils.py`: ложное предупреждение IDE */
-/* noinspection CssUnusedSymbol */
+/*noinspection CssUnusedSymbol*/
 body.is-resizing {
     cursor: col-resize;
     user-select: none;
@@ -413,7 +413,7 @@ button[data-needs-checked]:disabled {
    Текст операции в одну строку, длинный обрезается многоточием (полный текст во всплывающей подсказке) */
 /* The class is set from the script, the templates or `utils.py`: a false warning of the IDE */
 /* Класс ставится скриптом, шаблонами или `utils.py`: ложное предупреждение IDE */
-/* noinspection CssUnusedSymbol */
+/*noinspection CssUnusedSymbol*/
 .sb-operation-text {
     flex: 1 1 auto;
     min-width: 0;
@@ -424,7 +424,7 @@ button[data-needs-checked]:disabled {
 
 /* The class is set from the script, the templates or `utils.py`: a false warning of the IDE */
 /* Класс ставится скриптом, шаблонами или `utils.py`: ложное предупреждение IDE */
-/* noinspection CssUnusedSymbol */
+/*noinspection CssUnusedSymbol*/
 .status-section > strong, .sb-spinner, .sb-mark, .sb-progress {
     flex: 0 0 auto;
 }
@@ -438,7 +438,7 @@ button[data-needs-checked]:disabled {
    Крутилка идущей операции в строке статуса; сервер заменяет ее галочкой или крестиком */
 /* The class is set from the script, the templates or `utils.py`: a false warning of the IDE */
 /* Класс ставится скриптом, шаблонами или `utils.py`: ложное предупреждение IDE */
-/* noinspection CssUnusedSymbol */
+/*noinspection CssUnusedSymbol*/
 .sb-spinner {
     display: inline-block;
     width: 0.9em;
@@ -453,7 +453,7 @@ button[data-needs-checked]:disabled {
 /* Progress of the operation (e.g. 37%) right after the spinner / Прогресс операции (например 37%) сразу после крутилки */
 /* The class is set from the script, the templates or `utils.py`: a false warning of the IDE */
 /* Класс ставится скриптом, шаблонами или `utils.py`: ложное предупреждение IDE */
-/* noinspection CssUnusedSymbol */
+/*noinspection CssUnusedSymbol*/
 .sb-progress {
     font-variant-numeric: tabular-nums;
 }
@@ -696,7 +696,7 @@ button[data-needs-checked]:disabled {
 
 /* The class is set from the script, the templates or `utils.py`: a false warning of the IDE */
 /* Класс ставится скриптом, шаблонами или `utils.py`: ложное предупреждение IDE */
-/* noinspection CssUnusedSymbol */
+/*noinspection CssUnusedSymbol*/
 .avatar-small {
     width: 20px;
     height: 20px;
@@ -714,7 +714,7 @@ button[data-needs-checked]:disabled {
 
 /* The class is set from the script, the templates or `utils.py`: a false warning of the IDE */
 /* Класс ставится скриптом, шаблонами или `utils.py`: ложное предупреждение IDE */
-/* noinspection CssUnusedSymbol */
+/*noinspection CssUnusedSymbol*/
 .avatar-stub.avatar-small {
     font-size: 9px;
     line-height: 20px;
@@ -742,7 +742,7 @@ button[data-needs-checked]:disabled {
 /* Odd alternating colored rows, white color / Нечетные чередующиеся цветные строки в списках, цвет белый */
 /* The class is set from the script, the templates or `utils.py`: a false warning of the IDE */
 /* Класс ставится скриптом, шаблонами или `utils.py`: ложное предупреждение IDE */
-/* noinspection CssUnusedSymbol */
+/*noinspection CssUnusedSymbol*/
 .alternating-lines-white {
     padding-top: 9px;
     background-color: #ffffff;
@@ -751,7 +751,7 @@ button[data-needs-checked]:disabled {
 /* Even alternating colored rows in lists, color gray / Четные чередующиеся цветные строки в списках, цвет серый */
 /* The class is set from the script, the templates or `utils.py`: a false warning of the IDE */
 /* Класс ставится скриптом, шаблонами или `utils.py`: ложное предупреждение IDE */
-/* noinspection CssUnusedSymbol */
+/*noinspection CssUnusedSymbol*/
 .alternating-lines-gray {
     padding-top: 9px;
     background-color: #f5f5f5;
@@ -861,7 +861,7 @@ blockquote {
    Кнопка, занятая своим запросом: отключена, после надписи крутилка (см. `setButtonBusy` в скрипте) */
 /* The class is set from the script, the templates or `utils.py`: a false warning of the IDE */
 /* Класс ставится скриптом, шаблонами или `utils.py`: ложное предупреждение IDE */
-/* noinspection CssUnusedSymbol */
+/*noinspection CssUnusedSymbol*/
 button.is-busy::after {
     content: '';
     display: inline-block;

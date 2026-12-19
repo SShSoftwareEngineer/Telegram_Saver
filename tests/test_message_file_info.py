@@ -9,8 +9,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 import pytest
 from telethon.tl.custom import Message
-from telethon.tl.types import (Document, DocumentAttributeVideo, MessageMediaDocument, MessageMediaPhoto, PeerUser,
-                               Photo, PhotoSize)
+from telethon.tl.types import Document, MessageMediaDocument, MessageMediaPhoto, PeerUser, Photo, PhotoSize
 from config import MessageFileTypes
 from telegram_handler import TelegramHandler
 

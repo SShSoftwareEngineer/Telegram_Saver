@@ -45,6 +45,9 @@ def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """
     logger.error('Unhandled error in %s %s', request.method, request.url.path, exc_info=exc)
     message = f'{type(exc).__name__}: {exc}'
+    # The error handler must never raise a new error itself: any failure of the rollback is only logged
+    # Обработчик ошибок сам не должен вызывать новую ошибку: любой сбой отката только пишется в журнал
+    # noinspection PyBroadException
     try:
         # The lock is free here: the route has already left its `with state_lock`
         # Замок здесь свободен: роут уже вышел из своего `with state_lock`
@@ -52,9 +55,6 @@ def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
             # Without a rollback one failed query leaves the session in PendingRollbackError until a restart
             # Без отката один неудачный запрос оставляет сессию в PendingRollbackError до перезапуска
             get_db_handler().session.rollback()
-    # The error handler must never raise a new error itself: any failure of the rollback is only logged
-    # Обработчик ошибок сам не должен вызывать новую ошибку: любой сбой отката только пишется в журнал
-    # noinspection PyBroadException
     except Exception:  # pylint: disable=broad-exception-caught
         logger.exception('Session rollback failed')
     # The status bar text is escaped inside `status_messages.mess_update`
