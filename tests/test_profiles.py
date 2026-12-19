@@ -138,8 +138,8 @@ def test_account_of_the_profile_is_checked(work_dir: Path):
     from typing import Any, cast
     from unittest.mock import MagicMock
     from telegram_handler import TelegramHandler
-    # The stubs are mocks of the handler, so the method is taken as a function of any object
-    # Заглушки - моки обработчика, поэтому метод берется как функция любого объекта
+    # The stubs are `MagicMock` objects, so the method is taken as a function of any object
+    # Заглушки - объекты `MagicMock`, поэтому метод берется как функция любого объекта
     check = cast(Callable[[Any], None], TelegramHandler._check_profile_account)  # pylint: disable=protected-access
     me = SimpleNamespace(id=5, first_name='Ivan', last_name='Ivanov', username='iv')
     handler = MagicMock(spec=TelegramHandler, me=me)

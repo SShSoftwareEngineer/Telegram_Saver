@@ -76,6 +76,9 @@ def test_handler_refuses_other_chats():
     client.delete_messages.assert_not_called()
 
 
+# The IDE narrows the value to the one assigned above, but the route resets it: the checks below are reachable
+# IDE сужает значение до присвоенного выше, но роут его сбрасывает: проверки ниже достижимы
+# noinspection PyUnreachableCode
 def test_route_deletes_all_messages_of_the_marked_groups(client: TestClient, tg_handler: SimpleNamespace,
                                                          favorites: list[TgMessageGroup]):
     """The album goes entirely, a saved group can be deleted too; the list is read again, the details are cleared"""
@@ -126,6 +129,9 @@ def test_route_refuses_other_chats(client: TestClient, tg_handler: SimpleNamespa
     tg_handler.delete_messages.assert_not_called()
 
 
+# The IDE narrows the value to the one assigned above, but the route resets it: the checks below are reachable
+# IDE сужает значение до присвоенного выше, но роут его сбрасывает: проверки ниже достижимы
+# noinspection PyUnreachableCode
 def test_route_drops_the_source_filter_of_the_vanished_source(client: TestClient, tg_handler: SimpleNamespace,
                                                               favorites: list[TgMessageGroup]):
     """The chosen source is gone with the deleted messages: the filter is reset, so the list is not empty"""

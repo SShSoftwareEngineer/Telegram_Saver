@@ -180,6 +180,9 @@ def test_filter_resets_by_default():
 # The Telegram routes / Маршруты Telegram
 # ----------------------------------------------------------------------------------------------------------------------
 
+# The IDE narrows the value to the one assigned above, but the route resets it: the checks below are reachable
+# IDE сужает значение до присвоенного выше, но роут его сбрасывает: проверки ниже достижимы
+# noinspection PyUnreachableCode
 def test_open_dialog_shows_the_filter_and_resets_the_selection(client: TestClient, tg_handler: SimpleNamespace):
     """The sources of "Saved Messages" are drawn as the filter (the title is escaped); a new dialog drops the old
     selection; a dialog without sources has no filter"""
