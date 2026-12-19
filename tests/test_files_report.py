@@ -6,13 +6,13 @@ that uses it and the database list that forms it at display time from the files 
 """
 
 from datetime import datetime
-from types import SimpleNamespace
+from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import event
 from config import DialogTypes, MessageFileTypes
 from database_handler import DatabaseHandler, DbCurrentState, DbDialog, DbFile, DbMessageGroup, DbMessageSortFilter
-from telegram_handler import TgMessageGroup
+from telegram_handler import TgFile, TgMessageGroup
 from utils import format_files_report
 from tests.helpers import ui
 
@@ -87,7 +87,7 @@ def test_format_files_report_takes_any_iterable():
 def test_telegram_group_report():
     """The Telegram group forms the line from its files (`2 Images, Video`)"""
     group = TgMessageGroup('42_1', 42)
-    group.files = [SimpleNamespace(file_type=file_type) for file_type in (VIDEO, THUMBNAIL, IMAGE, PHOTO)]
+    group.files = [MagicMock(spec=TgFile, file_type=file_type) for file_type in (VIDEO, THUMBNAIL, IMAGE, PHOTO)]
     group.set_files_report()
     assert group.files_report == '2 Images, Video'  # the video thumbnail is not counted / миниатюра видео не считается
     group.files = []

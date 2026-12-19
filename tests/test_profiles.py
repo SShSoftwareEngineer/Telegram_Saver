@@ -134,16 +134,18 @@ def test_profile_info_roundtrip(tmp_path: Path):
 def test_account_of_the_profile_is_checked(work_dir: Path):
     """The first login writes the account to `profile.json`, another account is refused later"""
     from types import SimpleNamespace
+    from unittest.mock import MagicMock
     from telegram_handler import TelegramHandler
     check = TelegramHandler._check_profile_account  # pylint: disable=protected-access
     me = SimpleNamespace(id=5, first_name='Ivan', last_name='Ivanov', username='iv')
-    check(SimpleNamespace(me=me))
+    handler = MagicMock(spec=TelegramHandler, me=me)
+    check(handler)
     assert read_profile_info(work_dir) == {'user_id': 5, 'name': 'Ivan Ivanov'}
     me.first_name = 'Petr'  # The name is refreshed, the ID is the same / Имя обновляется, ID тот же
-    check(SimpleNamespace(me=me))
+    check(handler)
     assert read_profile_info(work_dir)['name'] == 'Petr Ivanov'
     with pytest.raises(RuntimeError, match='profile belongs'):
-        check(SimpleNamespace(me=SimpleNamespace(id=6, first_name='X', last_name=None, username=None)))
+        check(MagicMock(spec=TelegramHandler, me=SimpleNamespace(id=6, first_name='X', last_name=None, username=None)))
 
 
 def test_failed_creation_leaves_no_directory(profiles_dir: Path, tmp_path: Path):

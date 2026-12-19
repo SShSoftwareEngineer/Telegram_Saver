@@ -6,13 +6,12 @@ cleaning by age and the cache report.
 
 import os
 from datetime import datetime, timedelta
-from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 from fastapi.testclient import TestClient
 from config import GlobalConst, MessageFileTypes, ProjectDirs
-from telegram_handler import TelegramHandler, TgFile
+from telegram_handler import TelegramHandler, TgDialog, TgFile
 from utils import clean_cache, remove_empty_dirs
 from tests.helpers import ui
 
@@ -26,14 +25,14 @@ def make_tg_file(size: int = 10) -> TgFile:
                   file_type=MessageFileTypes.IMAGE)
 
 
-def make_handler() -> SimpleNamespace:
+def make_handler() -> TelegramHandler:
     """Handler stub: `_run` returns what the fake `download_media` has written / Заглушка обработчика"""
     def download_media(**params):
         Path(params['file']).write_bytes(b'x')
         return str(params['file'])
 
-    return SimpleNamespace(client=SimpleNamespace(download_media=MagicMock(side_effect=download_media)),
-                           _run=lambda value: value)
+    return MagicMock(spec=TelegramHandler, client=SimpleNamespace(download_media=MagicMock(side_effect=download_media)),
+                     _run=lambda value: value)
 
 
 def test_preview_is_downloaded_to_the_cache_not_to_the_media_directory(work_dir: Path):
@@ -119,9 +118,9 @@ def test_clean_cache_without_directory(tmp_path: Path):
 # Chat avatars / Аватарки чатов
 # ----------------------------------------------------------------------------------------------------------------------
 
-def make_dialog(dialog_id: int, photo_id: int | None) -> SimpleNamespace:
+def make_dialog(dialog_id: int, photo_id: int | None) -> TgDialog:
     """A Telegram dialog with an avatar (or without it) / Диалог Telegram с аватаркой (или без нее)"""
-    return SimpleNamespace(dialog_id=dialog_id, photo_id=photo_id, entity=SimpleNamespace(id=dialog_id))
+    return MagicMock(spec=TgDialog, dialog_id=dialog_id, photo_id=photo_id, entity=SimpleNamespace(id=dialog_id))
 
 
 async def fake_download(_entity, file, download_big):
@@ -131,11 +130,11 @@ async def fake_download(_entity, file, download_big):
     return str(file)
 
 
-def make_avatar_handler(download=fake_download) -> SimpleNamespace:
+def make_avatar_handler(download=fake_download) -> TelegramHandler:
     """Handler stub with a fake client and `_run` that runs the coroutine / Заглушка обработчика"""
     import asyncio
-    return SimpleNamespace(client=SimpleNamespace(download_profile_photo=MagicMock(side_effect=download)),
-                           _run=lambda coro: asyncio.run(coro))
+    return MagicMock(spec=TelegramHandler, client=SimpleNamespace(download_profile_photo=MagicMock(side_effect=download)),
+                     _run=lambda coro: asyncio.run(coro))
 
 
 def avatar_path(dialog_id: int, photo_id: int) -> Path:
