@@ -7,6 +7,7 @@ of a message and the maintenance.
 """
 
 from datetime import datetime
+from typing import cast
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -91,7 +92,8 @@ def test_details_download_the_small_files_and_wait_for_the_others(work_dir):
              make_tg_file(MessageFileTypes.UNKNOWN, 0, 'nosize.bin')]
     handler = make_handler(files)
     details = TelegramHandler.get_message_detail(handler, 1, 'g')  # type: ignore[arg-type]
-    assert [call.args[0].file_name for call in handler.download_message_file.call_args_list] == [
+    download = cast(MagicMock, handler.download_message_file)
+    assert [call.args[0].file_name for call in download.call_args_list] == [
         'small.pdf', 'photo.jpg']
     assert [tg_file.file_name for tg_file in details['pending_files']] == ['v.mp4', 'a.mp4', 'big.zip']
     assert 'too_large_files' not in details
@@ -138,7 +140,7 @@ def test_download_pending_file_takes_a_big_file_and_refuses_the_others(work_dir)
         TelegramHandler.download_pending_file(handler, 1, 'g', 'no/such/file')  # type: ignore[arg-type]
     with pytest.raises(RuntimeError):
         TelegramHandler.download_pending_file(handler, 1, 'g', big.file_path)  # type: ignore[arg-type]
-    assert handler.download_message_file.call_args.kwargs['ignore_limit'] is True
+    assert cast(MagicMock, handler.download_message_file).call_args.kwargs['ignore_limit'] is True
 
 
 def test_progress_callback_goes_to_telethon(work_dir):

@@ -134,9 +134,13 @@ def test_profile_info_roundtrip(tmp_path: Path):
 def test_account_of_the_profile_is_checked(work_dir: Path):
     """The first login writes the account to `profile.json`, another account is refused later"""
     from types import SimpleNamespace
+    from collections.abc import Callable
+    from typing import Any, cast
     from unittest.mock import MagicMock
     from telegram_handler import TelegramHandler
-    check = TelegramHandler._check_profile_account  # pylint: disable=protected-access
+    # The stubs are mocks of the handler, so the method is taken as a function of any object
+    # Заглушки - моки обработчика, поэтому метод берется как функция любого объекта
+    check = cast(Callable[[Any], None], TelegramHandler._check_profile_account)  # pylint: disable=protected-access
     me = SimpleNamespace(id=5, first_name='Ivan', last_name='Ivanov', username='iv')
     handler = MagicMock(spec=TelegramHandler, me=me)
     check(handler)
@@ -158,6 +162,9 @@ def test_failed_creation_leaves_no_directory(profiles_dir: Path, tmp_path: Path)
 def test_menu_reports_a_creation_error(profiles_dir: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     """An OS error while creating the profile ends the start with a message, not with a traceback"""
     monkeypatch.setattr(profiles, 'SETTINGS_TEMPLATE', tmp_path / 'missing.example')
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(profiles.create_profile, '__defaults__', (profiles_dir, tmp_path / 'missing.example'))
     with pytest.raises(SystemExit, match='Could not create'):
         profiles.choose_profile([], {}, profiles_dir, Answers('work').ask, Answers().tell)

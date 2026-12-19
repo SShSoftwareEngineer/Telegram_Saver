@@ -26,7 +26,9 @@ BIG_USER_ID = 8837960131  # A user ID over int32 / ID пользователя �
 
 def head_revision() -> str:
     """The latest revision of the migration scripts / Последняя ревизия скриптов миграций"""
-    return ScriptDirectory.from_config(schema_migrations.alembic_config()).get_current_head()
+    head = ScriptDirectory.from_config(schema_migrations.alembic_config()).get_current_head()
+    assert head is not None, 'The migration scripts must have a head'
+    return head
 
 
 def migrate_to(database_file: Path, revision: str) -> None:

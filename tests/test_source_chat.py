@@ -102,7 +102,7 @@ def make_handler(messages: list, entity_titles: dict[int, str] | None = None) ->
     handler.get_message_file_info = lambda *args: None  # type: ignore[method-assign]
     titles = entity_titles or {}
 
-    def get_entity(entity_id: int) -> SimpleNamespace:
+    def get_entity(entity_id: int) -> Chat:
         if entity_id not in titles:
             raise ValueError('Could not find the input entity')
         # A real chat object: Telethon builds the display name from its type / Настоящий объект чата: имя по его типу
@@ -187,7 +187,8 @@ def test_open_dialog_shows_the_filter_and_resets_the_selection(client: TestClien
     tg_handler.message_sort_filter.selected_source_list = ['5']
     tg_handler.current_state.source_chat_list = [ChatSource(CHANNEL, '<i>News</i>'), ChatSource(None, 'Bob')]
     data = ui(client.get(f'/tg_messages/{ME}'))
-    assert tg_handler.message_sort_filter.selected_source_list is None
+    selected_sources = tg_handler.message_sort_filter.selected_source_list
+    assert selected_sources is None
     assert f'id="{TG_SOURCE}"' in data['tg_source_filter'] and 'Bob' in data['tg_source_filter']
     assert '&lt;i&gt;News&lt;/i&gt;' in data['tg_source_filter']
     tg_handler.current_state.source_chat_list = []

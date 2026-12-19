@@ -147,7 +147,13 @@ def test_telegram_handler_creates_its_own_default_filter(monkeypatch: pytest.Mon
         async def disconnect(self):
             """Logout / Отключение"""
 
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(telegram_handler, 'TelegramClient', FakeClient)
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(telegram_handler, 'dotenv_values', lambda *_: {
         'API_ID': '1', 'API_HASH': 'x', 'PHONE': 'x', 'PASSWORD': 'x'})
     first, second = telegram_handler.TelegramHandler(), telegram_handler.TelegramHandler()

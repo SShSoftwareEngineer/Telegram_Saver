@@ -32,6 +32,9 @@ def test_unsupported_media_and_no_media_have_no_text():
     """A photo, a missing media and a point that is not set give no text block"""
     assert describe_media(None) is None
     assert describe_media(MessageMediaPhoto()) is None
+    # A wrong type of `geo` on purpose: such a point has no coordinates and is not described
+    # Неверный тип `geo` намеренно: у такой точки нет координат, и она не описывается
+    # noinspection PyTypeChecker
     assert describe_media(MessageMediaGeo(geo=SimpleNamespace())) is None
 
 

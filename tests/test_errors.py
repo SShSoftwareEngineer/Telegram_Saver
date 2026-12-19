@@ -74,6 +74,9 @@ def test_unhandled_error_returns_json_and_updates_status(error_client: TestClien
 def test_unhandled_error_rolls_back_session(error_client: TestClient, db_handler: DatabaseHandler, monkeypatch):
     """The handler rolls the shared database session back / Обработчик откатывает общую сессию БД"""
     rollback = MagicMock(wraps=db_handler.session.rollback)
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(db_handler.session, 'rollback', rollback)
     assert error_client.get('/_test_boom').status_code == 500
     rollback.assert_called_once()
@@ -82,6 +85,9 @@ def test_unhandled_error_rolls_back_session(error_client: TestClient, db_handler
 @pytest.mark.usefixtures('failing_routes')
 def test_unhandled_error_survives_rollback_failure(error_client: TestClient, db_handler: DatabaseHandler, monkeypatch):
     """A failing rollback does not break the error response / Сбой отката не ломает ответ с ошибкой"""
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(db_handler.session, 'rollback', MagicMock(side_effect=RuntimeError('rollback failed')))
     response = error_client.get('/_test_boom')
     assert response.status_code == 500

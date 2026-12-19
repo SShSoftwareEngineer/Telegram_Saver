@@ -281,6 +281,9 @@ def test_export_and_delete_keeps_messages_when_the_export_fails(
     def broken(*_args, **_kwargs):
         raise OSError('disk is full')
 
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(database_routes, 'render_fragment', broken)
     with pytest.raises(OSError):
         client.post('/db_export_and_delete_selected_messages', data=checkbox(first))
@@ -365,6 +368,9 @@ def test_delete_error_rolls_back_everything(error_client: TestClient, db_handler
         calls()  # the first call passes, the second raises / первый вызов проходит, второй падает
         real_delete(instance)
 
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(session, 'delete', failing_delete)
     response = error_client.post('/db_delete_selected_from_database', data=checkbox(*two_groups))
 
@@ -374,6 +380,9 @@ def test_delete_error_rolls_back_everything(error_client: TestClient, db_handler
     assert session.query(DbFile).count() == 1
     assert media_file.is_file()
     # The next request works / Следующий запрос работает
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(session, 'delete', real_delete)
     assert error_client.post('/db_delete_selected_from_database', data=checkbox(*two_groups)).status_code == 200
     assert session.query(DbMessageGroup).count() == 0
@@ -439,6 +448,9 @@ def test_delete_file_error_does_not_fail_the_request(client: TestClient, db_hand
     def unlink(self: Path, *args, **kwargs):
         if self.name == 'a.jpg':
             raise PermissionError('busy')
+        # `Path.unlink` is called as a plain function with `self`: a false warning of the IDE
+        # `Path.unlink` вызывается как обычная функция с `self`: ложное предупреждение IDE
+        # noinspection PyTypeChecker
         real_unlink(self, *args, **kwargs)
 
     monkeypatch.setattr(Path, 'unlink', unlink)
@@ -466,6 +478,9 @@ def test_delete_updates_saved_flags_of_the_telegram_list(client: TestClient, tg_
     tg_groups = [SimpleNamespace(grouped_id=grouped_id, saved_to_db=True) for grouped_id in (first, second, third)]
     tg_handler.current_state.message_group_list = tg_groups
     real_render = database_routes.render_fragment
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(database_routes, 'render_fragment',
                         lambda request, name, **context: 'TG LIST' if name == 'tg_messages.html'
                         else real_render(request, name, **context))

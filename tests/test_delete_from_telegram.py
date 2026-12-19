@@ -89,7 +89,8 @@ def test_route_deletes_all_messages_of_the_marked_groups(client: TestClient, tg_
     assert data['tg-messages-count'] == '(1)'
     assert data['tg_details'] == ''
     assert 'Message 1' in data['tg_messages'] and 'Message 2' not in data['tg_messages']
-    assert tg_handler.current_state.message_details is None
+    details = tg_handler.current_state.message_details
+    assert details is None
     assert [group.grouped_id for group in tg_handler.current_state.message_group_list] == [favorites[0].grouped_id]
 
 
@@ -135,7 +136,11 @@ def test_route_drops_the_source_filter_of_the_vanished_source(client: TestClient
 
     def reload(_dialog_id: int) -> list[TgMessageGroup]:
         left = [group for group in favorites if group is not favorites[0]]
-        keys = {group_source.key for group in left if (group_source := group.source)}
+        keys = set()
+        for group in left:
+            group_source = group.source
+            if group_source is not None:
+                keys.add(group_source.key)
         tg_handler.current_state.source_chat_list = [x for x in [source] if x.key in keys]
         selected = tg_handler.message_sort_filter.selected_source_list
         return [group for group in left if not selected or ((group_source := group.source) and group_source.key in selected)]
@@ -143,7 +148,8 @@ def test_route_drops_the_source_filter_of_the_vanished_source(client: TestClient
     tg_handler.get_message_group_list = MagicMock(side_effect=reload)
     response = client.post('/tg_delete_selected_messages', data=form(favorites[0]))
     assert response.status_code == 200
-    assert tg_handler.message_sort_filter.selected_source_list is None
+    selected_sources = tg_handler.message_sort_filter.selected_source_list
+    assert selected_sources is None
     assert ui(response)['tg-messages-count'] == '(2)'
 
 
@@ -173,7 +179,11 @@ def test_action_bar_has_the_radio_buttons_and_do_it(client: TestClient):
     """Save is the default action; the deleting ones start disabled (no "Saved Messages" open); one button 'Do it'"""
     page = client.get('/').text
     radios = re.findall(r'<input type="radio"[^>]*name="tg_action_mode"[^>]*>', page)
-    values = [match.group(1) for tag in radios if (match := re.search(r'value="(\w+)"', tag))]
+    values = []
+    for tag in radios:
+        match = re.search(r'value="(\w+)"', tag)
+        assert match is not None
+        values.append(match.group(1))
     assert values == ['save', 'delete', 'save_delete']
     assert 'checked' in radios[0] and 'disabled' not in radios[0]
     assert all('disabled' in tag and 'checked' not in tag for tag in radios[1:])

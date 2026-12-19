@@ -101,6 +101,9 @@ def test_startup_operation_is_finished(tg_handler, db_handler, monkeypatch: pyte
         status_messages.mess_update('Loading chat lists', '3 chats loaded', True)
         return db_handler
 
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(web_main, 'get_db_handler', loading_handler)
     with TestClient(app):
         assert status_messages.state == OPERATION_DONE

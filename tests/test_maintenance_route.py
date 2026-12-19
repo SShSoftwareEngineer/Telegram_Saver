@@ -367,6 +367,9 @@ def test_backup_rotation_reports_files_it_cannot_delete(work_dir: Path, monkeypa
     def fake_unlink(self: Path, *args, **kwargs):
         if self.name == locked:
             raise PermissionError('in use')
+        # `Path.unlink` is called as a plain function with `self`: a false warning of the IDE
+        # `Path.unlink` вызывается как обычная функция с `self`: ложное предупреждение IDE
+        # noinspection PyTypeChecker
         original_unlink(self, *args, **kwargs)
 
     monkeypatch.setattr(Path, 'unlink', fake_unlink)
