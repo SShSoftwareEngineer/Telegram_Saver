@@ -64,7 +64,7 @@
 
 ## Ключевые факты
 - Запуск: `python telegram_saver.py` (запускатель uvicorn, порт 5000) или `uvicorn web.main:app`.
-- Конфиг: `config.py` в корне (`BASE_DIR`, `PROFILE`, `HOST`/`PORT`, `FormCfg`, `ProjectDirs`), выбор и создание
+- Конфиг: `config.py` в корне (`BASE_DIR`, `PROFILE`, `HOST`/`PORT`, `ProjectDirs`), выбор и создание
   профилей - `profiles.py`. Профиль = каталог `profiles/<имя профиля>/` (не в git): `.env` (секреты), `telegram.session`,
   `profile.json` (ID аккаунта, сверяется при входе), `database/` (БД и `backup/`), `media_storage/`,
   `exported_messages/`, `cache/` (превью `previews/`, аватарки `_avatars/<dialog_id>/<photo_id>.jpg`; maintenance его
@@ -72,7 +72,8 @@
   выставляет сам), иначе единственный каталог или меню. URL `/media_storage` и `/cache` не зависят от профиля. Пути
   `ProjectDirs` абсолютные (в тестах подменяются на временные в `conftest.py`).
 - Файлы: `telegram_handler.py`, `database_handler.py`, `utils.py` (`status_messages`, `format_files_report`),
-  `web/` (роуты и `deps.py` с глобалами Jinja), `templates/`, `static/js/my_scripts.js`.
+  `web/` (роуты, `deps.py` с глобалами Jinja и `forms.py` со схемой форм: ID элементов объявлены один раз),
+  `templates/`, `static/js/my_scripts.js`.
 - Интерфейс: роуты отвечают через `web/ui.py` (`ui_update`): секции `html` ({`id` элемента: HTML}) и `checked`
   ({`id` чек-бокса: состояние}), ошибка - `{"error": ...}` с кодом не 2xx; скрипт - `updateElementsFromResponse` и
   `requestJSON` (ошибки в строку статуса, нажатая кнопка занята `is-busy`). Кнопки, которым нужен выбор:

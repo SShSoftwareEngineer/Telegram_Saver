@@ -7,7 +7,7 @@ from datetime import datetime
 from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
-from config import FormCfg
+from web import forms
 from tests.helpers import ui
 
 # Negative IDs are normal in Telegram: groups and channels / Отрицательные ID - норма в Telegram: группы и каналы
@@ -161,13 +161,13 @@ def test_get_details_not_a_number(client: TestClient, tg_handler: SimpleNamespac
 
 def test_dialog_apply_filters(client: TestClient, tg_handler: SimpleNamespace):
     """Dialog filters come from the form, the message list and details are cleared / Фильтры диалогов из формы"""
-    cfg = FormCfg.tg_dialog_filter
+    cfg = forms.tg_dialog_filter
     tg_handler.current_state.message_group_list = [make_message_group()]
     tg_handler.current_state.message_details = make_details()
     tg_handler.get_dialog_list.return_value = [make_dialog()]
     response = client.post('/tg_dialog_apply_filters', data={
-        cfg['sorting_field']: '0', cfg['sorting_order']: '1', cfg['dialog_type']: '2',
-        cfg['dialog_title_query']: 'chat'})
+        cfg.sorting_field: '0', cfg.sorting_order: '1', cfg.dialog_type: '2',
+        cfg.dialog_title_query: 'chat'})
     assert response.status_code == 200
     data = ui(response)
     assert set(data) == {'tg_dialogs', 'tg-chats-count', 'tg-messages-count', 'tg_messages', 'tg_details', 'tg_source_filter'}
@@ -192,13 +192,13 @@ def test_dialog_apply_filters_empty_form(client: TestClient, tg_handler: SimpleN
 
 def test_message_apply_filters(client: TestClient, tg_handler: SimpleNamespace):
     """Message filters come from the form, the list is rebuilt for the selected dialog, details are cleared"""
-    cfg = FormCfg.tg_message_filter
+    cfg = forms.tg_message_filter
     tg_handler.current_state.selected_dialog_id = CHANNEL_ID
     tg_handler.current_state.message_details = make_details()
     tg_handler.get_message_group_list.return_value = [make_message_group()]
     response = client.post('/tg_message_apply_filters', data={
-        cfg['sorting_order']: '1', cfg['date_from']: '2026-01-01', cfg['date_to']: '2026-02-01',
-        cfg['message_query']: 'hello'})
+        cfg.sorting_order: '1', cfg.date_from: '2026-01-01', cfg.date_to: '2026-02-01',
+        cfg.message_query: 'hello'})
     assert response.status_code == 200
     data = ui(response)
     assert set(data) == {'tg_messages', 'tg-messages-count', 'tg_details', 'tg_source_filter'}

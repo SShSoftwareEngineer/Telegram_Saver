@@ -9,12 +9,12 @@ characters.
 from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
-from config import DialogTypes, FormCfg
+from config import DialogTypes
+from web import forms
 from database_handler import DatabaseHandler, DbCurrentState, DbDialog, DbMessageGroup, DbMessageSortFilter, DbTag
 from tests.helpers import ui
 
-FILTER_CFG = FormCfg.db_message_filter
-
+FILTER_CFG = forms.db_message_filter
 # Tags of the groups; the group `g3` has no tags / Теги групп; у группы `g3` тегов нет
 TAGS_BY_GROUP = {'g1': ('alpha', 'beta'), 'g2': ('beta',), 'g3': (), 'g4': ('Звіт',), 'g5': ('discount 50%',),
                  'g6': ('snake_case',), 'g7': ('back\\slash',), 'g8': ('art ad',), 'g9': ('abc',)}
@@ -116,7 +116,7 @@ def test_special_characters_are_ordinary(tagged: DatabaseHandler):
 
 def test_filter_route_ignores_the_empty_part(client: TestClient, tagged: DatabaseHandler):
     """The same through the route: the counter of the list has only the group with the tag"""
-    form = {FILTER_CFG['tag_query']: 'alpha; ', FILTER_CFG['sorting_field']: '0', FILTER_CFG['sorting_order']: '0'}
+    form = {FILTER_CFG.tag_query: 'alpha; ', FILTER_CFG.sorting_field: '0', FILTER_CFG.sorting_order: '0'}
     response = client.post('/db_message_apply_filters', data=form)
     assert response.status_code == 200
     assert ui(response)['db-messages-count'] == '(1)'
@@ -174,13 +174,13 @@ def test_modes_agree_for_one_keyword_and_no_keywords(tagged: DatabaseHandler):
 
 def test_filter_route_passes_the_mode(client: TestClient, tagged: DatabaseHandler):
     """The same through the route: the radio value goes to the filter; a missing value is OR"""
-    form = {FILTER_CFG['tag_query']: 'alpha; beta', FILTER_CFG['sorting_field']: '0',
-            FILTER_CFG['sorting_order']: '0'}
+    form = {FILTER_CFG.tag_query: 'alpha; beta', FILTER_CFG.sorting_field: '0',
+            FILTER_CFG.sorting_order: '0'}
     counts = {}
     for mode in ('1', '0', None):
         data = dict(form)
         if mode is not None:
-            data[FILTER_CFG['tag_mode']] = mode
+            data[FILTER_CFG.tag_mode] = mode
         response = client.post('/db_message_apply_filters', data=data)
         assert response.status_code == 200
         counts[mode] = ui(response)['db-messages-count']
@@ -190,7 +190,7 @@ def test_filter_route_passes_the_mode(client: TestClient, tagged: DatabaseHandle
 def test_page_has_the_mode_radio_buttons(client: TestClient):
     """The main page has the OR / AND radio buttons under the tag field; OR is checked by default"""
     page = client.get('/').text
-    mode_name = FILTER_CFG['tag_mode']
+    mode_name = FILTER_CFG.tag_mode
     assert f'id="{mode_name}"' in page  # the container the page script reads the value from / контейнер для скрипта
     assert f'name="{mode_name}" value="0" checked' in page
     assert f'name="{mode_name}" value="1">' in page

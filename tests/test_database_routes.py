@@ -14,18 +14,19 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from config import DialogTypes, FormCfg, GlobalConst, MessageFileTypes, ProjectDirs
+from config import DialogTypes, GlobalConst, MessageFileTypes, ProjectDirs
 from database_handler import (DatabaseHandler, DbCurrentState, DbDialog, DbFile, DbMessageGroup, DbMessageSortFilter,
                               DbTag, message_group_tag_links)
 from utils import status_messages
+from web import forms
 from web.routers import database as database_routes
 from tests.helpers import ui
 
-DIALOG_SELECT = FormCfg.db_message_filter['dialog_select']
-SOURCE_SELECT = FormCfg.db_message_filter['source_filter']
-CURR_TAGS = FormCfg.db_detail_tags['curr_message_tags']
-ALL_TAGS = FormCfg.db_detail_tags['all_detail_tags']
-CHECKBOX = FormCfg.db_checkbox_list['db_checkbox_list']
+DIALOG_SELECT = forms.db_message_filter.dialog_select
+SOURCE_SELECT = forms.db_message_filter.source_filter
+CURR_TAGS = forms.db_detail_tags.curr_message_tags
+ALL_TAGS = forms.db_detail_tags.all_detail_tags
+CHECKBOX = forms.db_checkbox_list.db_checkbox_list
 
 
 @pytest.fixture(autouse=True)
@@ -79,14 +80,14 @@ def test_apply_filters(client: TestClient, db_handler: DatabaseHandler):
     add_group(session, 3, 2, 'beta text')
     db_handler.current_state.message_details = {'html': 'old'}
     db_handler.current_state.selected_message_group_id = '1_1'
-    form = {DIALOG_SELECT: ['2'], FormCfg.db_message_filter['message_query']: 'alpha',
-            FormCfg.db_message_filter['sorting_field']: '0', FormCfg.db_message_filter['sorting_order']: '0'}
+    form = {DIALOG_SELECT: ['2'], forms.db_message_filter.message_query: 'alpha',
+            forms.db_message_filter.sorting_field: '0', forms.db_message_filter.sorting_order: '0'}
     response = client.post('/db_message_apply_filters', data=form)
 
     assert response.status_code == 200
     data = ui(response)
     assert set(data) == {'db_messages', 'db-messages-count', 'db_details', CURR_TAGS,
-                         FormCfg.db_message_filter['source_filter']}
+                         forms.db_message_filter.source_filter}
     assert data['db-messages-count'] == '(1)'
     assert data['db_details'] == '' and data[CURR_TAGS] == ''
     assert 'alpha other' in data['db_messages'] and 'alpha text' not in data['db_messages']
@@ -101,7 +102,7 @@ def test_apply_filters_empty_form_shows_all(client: TestClient, db_handler: Data
     add_dialog(session, 1, 'First chat')
     add_group(session, 1, 1, 'alpha')
     add_group(session, 2, 1, 'beta')
-    client.post('/db_message_apply_filters', data={FormCfg.db_message_filter['message_query']: 'alpha'})
+    client.post('/db_message_apply_filters', data={forms.db_message_filter.message_query: 'alpha'})
     assert len(db_handler.current_state.message_group_list) == 1
     response = client.post('/db_message_apply_filters')
     assert response.status_code == 200
@@ -114,7 +115,7 @@ def test_apply_filters_by_tag(client: TestClient, db_handler: DatabaseHandler):
     add_dialog(session, 1, 'First chat')
     add_group(session, 1, 1, 'tagged', tags=('travel',))
     add_group(session, 2, 1, 'plain')
-    response = client.post('/db_message_apply_filters', data={FormCfg.db_message_filter['tag_query']: 'trav'})
+    response = client.post('/db_message_apply_filters', data={forms.db_message_filter.tag_query: 'trav'})
     assert ui(response)['db-messages-count'] == '(1)'
     assert 'tagged' in ui(response)['db_messages']
 

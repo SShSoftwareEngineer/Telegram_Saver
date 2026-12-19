@@ -15,11 +15,12 @@ from markupsafe import Markup
 from starlette.datastructures import FormData
 from starlette.templating import Jinja2Templates
 import config
-from config import GlobalConst, MessageFileTypes, FormCfg, ProjectDirs, UnavailableReason
+from config import GlobalConst, MessageFileTypes, ProjectDirs, UnavailableReason
 from profiles import profile_title
 from telegram_handler import get_tg_handler
 from database_handler import get_db_handler
 from utils import avatar_color, avatar_initials, find_avatar, format_file_size, format_files_report, to_local
+from web import forms
 
 # Project root: templates and static files are looked up relative to it, not to the current directory
 # Корень проекта: шаблоны и статические файлы ищем относительно него, а не текущей директории
@@ -49,7 +50,7 @@ def inject_field_names(_request: Request) -> dict[str, Any]:
         'constants': GlobalConst,
         'tg_file_types': MessageFileTypes,
         'unavailable_reasons': UnavailableReason,
-        'form_ctrl_cfg': FormCfg,
+        'form_ctrl_cfg': forms,
         'tg_me': tg_handler.me,
         'profile_title': profile_title(config.PROFILE) if config.PROFILE else '',
         'tg_mess_date_from': filter_date(tg_handler.message_sort_filter.date_from),
@@ -150,9 +151,9 @@ def render_fragment(request: Request, name: str, **context: Any) -> str:
 
 async def read_form(request: Request) -> FormData:
     """
-    Reads the submitted form. The field names are dynamic (see `FormCfg`), so `Form(...)` parameters do not fit.
+    Reads the submitted form. The field names are dynamic (see `web/forms.py`), so `Form(...)` parameters do not fit.
     The dependency is async, so a route that uses it can stay a regular `def` (it runs in a thread).
-    Читает отправленную форму. Имена полей динамические (см. `FormCfg`), поэтому параметры `Form(...)` не подходят.
+    Читает отправленную форму. Имена полей динамические (см. `web/forms.py`), поэтому параметры `Form(...)` не подходят.
     Зависимость асинхронная, поэтому использующий ее роут может остаться обычным `def` (он выполняется в потоке).
     """
     return await request.form()
@@ -161,20 +162,18 @@ async def read_form(request: Request) -> FormData:
 FormDep = Annotated[FormData, Depends(read_form)]
 
 
-def form_str(form: FormData, key: Any) -> Any:
+def form_str(form: FormData, key: str) -> Any:
     """
-    Value of a text form field, or None if the field is absent (like `request.form.get` in Flask). It is typed `Any`
-    on purpose: the `FormCfg` dictionaries mix strings and lists, and the handler methods are annotated `str`
-    although they receive None for a missing field, as in Flask.
-    Значение текстового поля формы или None, если поля нет (как `request.form.get` во Flask). Тип `Any` намеренный:
-    словари `FormCfg` смешивают строки и списки, а методы обработчика аннотированы `str`, хотя получают None для
-    отсутствующего поля, как во Flask.
+    Value of a text form field, or None if the field is absent (like `request.form.get` in Flask). The result is typed
+    `Any` on purpose: the handler methods are annotated `str` although they receive None for a missing field, as in Flask.
+    Значение текстового поля формы или None, если поля нет (как `request.form.get` во Flask). Тип результата `Any`
+    намеренный: методы обработчика аннотированы `str`, хотя получают None для отсутствующего поля, как во Flask.
     """
     value = form.get(key)
     return value if isinstance(value, str) else None
 
 
-def form_list(form: FormData, key: Any) -> list[str]:
+def form_list(form: FormData, key: str) -> list[str]:
     """
     All values of a repeated text form field (like `request.form.getlist` in Flask). Starlette types them as
     `str | UploadFile`; the fields here are text only, so uploaded files are skipped.

@@ -66,7 +66,7 @@ Variables:
         <button class="action-bar-button"
                 disabled data-needs-checked=".db-message-checkbox"
                 title="Does the chosen action with the checked messages"
-                onclick="doDbAction({{ form_ctrl_cfg.get_form_cfg(form_cfg) }})">
+                onclick="doDbAction({{ form_cfg.js_config() }})">
             Do it
         </button>
     </div>

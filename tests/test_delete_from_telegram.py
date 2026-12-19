@@ -11,7 +11,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 import pytest
 from fastapi.testclient import TestClient
-from config import FormCfg, GlobalConst
+from config import GlobalConst
+from web import forms
 from database_handler import DatabaseHandler
 import web.routers.telegram as telegram_routes
 from telegram_handler import TelegramHandler, TgMessageGroup
@@ -19,7 +20,7 @@ from utils import ChatSource
 from tests.helpers import ui
 
 ME = 1
-CHECKBOX = FormCfg.tg_checkbox_list['tg_checkbox_list']
+CHECKBOX = forms.tg_checkbox_list.tg_checkbox_list
 
 
 def make_group(number: int, dialog_id: int = ME, ids: tuple[int, ...] = (), saved: bool = False,
@@ -253,4 +254,4 @@ def test_save_and_delete_refuses_other_chats_before_saving(client: TestClient, t
 def test_database_filters_redraw_the_source_select(client: TestClient, db_handler: DatabaseHandler):
     """Applying the filters returns the source select, so it shows the filter the list really has"""
     data = ui(client.post('/db_message_apply_filters', data={}))
-    assert FormCfg.db_message_filter['source_filter'] in data
+    assert forms.db_message_filter.source_filter in data

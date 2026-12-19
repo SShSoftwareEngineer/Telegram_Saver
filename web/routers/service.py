@@ -7,10 +7,11 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from db_backup import create_database_backup, rotate_database_backups
-from config import FormCfg, GlobalConst, MessageFileTypes, ProjectDirs
+from config import GlobalConst, MessageFileTypes, ProjectDirs
 from database_handler import DbFile, get_db_handler
 from telegram_handler import get_tg_handler
 from utils import format_file_size, limit_list, status_messages
+from web import forms
 from web.deps import state_lock, templates
 from web.ui import ui_update
 from web.message_html import write_message_html
@@ -212,6 +213,6 @@ def db_database_maintenance(request: Request) -> JSONResponse:
         # Updating dialogue lists and tags in the database form
         # Обновление списков диалогов и тегов в форме базы данных
         return ui_update({
-            FormCfg.db_message_filter['dialog_select']: db_handler.get_select_content_string(
+            forms.db_message_filter.dialog_select: db_handler.get_select_content_string(
                 db_handler.current_state.dialog_list, 'dialog_id', 'title'),
-            FormCfg.db_detail_tags['all_detail_tags']: db_handler.get_all_tags_select()})
+            forms.db_detail_tags.all_detail_tags: db_handler.get_all_tags_select()})

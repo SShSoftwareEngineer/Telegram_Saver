@@ -133,6 +133,6 @@ Variables:
 {# Apply database message filters button / Кнопка применения фильтра #}
 <button class="apply-filters-buttons"
         title="Shows the saved messages that match all the filters of this column (chats, dates, text, tags)"
-        onclick="pressFormButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/db_message_apply_filters', true)">
+        onclick="pressFormButton({{ form_cfg.js_config() }}, '/db_message_apply_filters', true)">
     Apply message filters
 </button>

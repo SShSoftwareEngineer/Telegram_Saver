@@ -8,10 +8,11 @@ Every route is a regular `def` (Starlette runs it in a thread) and holds the glo
 from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
-from config import FormCfg, GlobalConst, MessageFileTypes, ProjectDirs
+from config import GlobalConst, MessageFileTypes, ProjectDirs
 from utils import format_file_size, status_messages
 from telegram_handler import DOWNLOAD_CONFIRM, get_tg_handler, make_progress_reporter, TgFile
 from database_handler import get_db_handler, DbDialog, DbMessageGroup, DbFile, DbDialogType, DbFileType
+from web import forms
 from web.deps import FormDep, form_list, form_str, render_fragment, state_lock
 from web.message_html import write_message_html
 from web.ui import ui_update
@@ -118,16 +119,16 @@ def tg_dialog_apply_filters(request: Request, form: FormDep) -> JSONResponse:
     Getting a list of Telegram chats using filters
     Получение списка диалогов Telegram с применением фильтров
     """
-    form_cfg = FormCfg.tg_dialog_filter
+    form_cfg = forms.tg_dialog_filter
     with state_lock:
         tg_handler = get_tg_handler()
         # Setting Telegram dialog filter values based on values from the form
         # Установка значений фильтров диалогов Telegram по значениям из формы
         dial_filter = tg_handler.dialog_sort_filter
-        dial_filter.sort_field(form_str(form, form_cfg['sorting_field']))
-        dial_filter.sort_order(form_str(form, form_cfg['sorting_order']))
-        dial_filter.dialog_type(form_str(form, form_cfg['dialog_type']))
-        dial_filter.title_query(form_str(form, form_cfg['dialog_title_query']))
+        dial_filter.sort_field(form_str(form, form_cfg.sorting_field))
+        dial_filter.sort_order(form_str(form, form_cfg.sorting_order))
+        dial_filter.dialog_type(form_str(form, form_cfg.dialog_type))
+        dial_filter.title_query(form_str(form, form_cfg.dialog_title_query))
         # Getting a list of dialogs using filters / Получение списка диалогов с применением фильтров
         tg_handler.current_state.dialog_list = tg_handler.get_dialog_list()
         # Clearing the message list and message details in the current state of the client
@@ -151,17 +152,17 @@ def tg_message_apply_filters(request: Request, form: FormDep) -> JSONResponse:
     Getting a list of messages from the current Telegram chat using filters
     Получение списка сообщений текущего диалога Telegram с применением фильтров
     """
-    form_cfg = FormCfg.tg_message_filter
+    form_cfg = forms.tg_message_filter
     with state_lock:
         tg_handler = get_tg_handler()
         # Setting current dialog Telegram message list filter values based on values from the form
         # Установка значений фильтров списка сообщений текущего диалога Telegram по значениям из формы
         mess_filter = tg_handler.message_sort_filter
-        mess_filter.sort_order = form_str(form, form_cfg['sorting_order'])
-        mess_filter.date_from = form_str(form, form_cfg['date_from'])
-        mess_filter.date_to = form_str(form, form_cfg['date_to'])
-        mess_filter.message_query = form_str(form, form_cfg['message_query'])
-        mess_filter.selected_source_list = form_list(form, form_cfg['source_select'])
+        mess_filter.sort_order = form_str(form, form_cfg.sorting_order)
+        mess_filter.date_from = form_str(form, form_cfg.date_from)
+        mess_filter.date_to = form_str(form, form_cfg.date_to)
+        mess_filter.message_query = form_str(form, form_cfg.message_query)
+        mess_filter.selected_source_list = form_list(form, form_cfg.source_select)
         # Getting a list of messages using filters / Получение списка сообщений с применением фильтров
         dialog_id = tg_handler.current_state.selected_dialog_id
         if dialog_id is None:
@@ -321,12 +322,12 @@ def save_groups(request: Request, selected_messages_ids: list[str]) -> dict[str,
             tg_message_group.saved_to_db = db_handler.message_group_exists(tg_message_group.grouped_id)
     # Update the message list, message counter, and dialogue list in the database dialogue filter
     # Обновление списка сообщений, счетчика сообщений и списка диалогов в фильтре диалогов базы данных
-    dialog_select_id = FormCfg.db_message_filter['dialog_select']
+    dialog_select_id = forms.db_message_filter.dialog_select
     return {'tg_messages': render_fragment(request, 'tg_messages.html'),
                       'tg-messages-count': f'({len(message_groups)})',
                       dialog_select_id: db_handler.get_select_content_string(
                           db_handler.current_state.dialog_list, 'dialog_id', 'title'),
-                      FormCfg.db_message_filter['source_filter']: render_fragment(request, 'db_source_filter.html')}
+                      forms.db_message_filter.source_filter: render_fragment(request, 'db_source_filter.html')}
 
 
 @router.post('/tg_save_selected_message_to_db')
@@ -338,7 +339,7 @@ def tg_save_selected_message_to_db(request: Request, form: FormDep) -> JSONRespo
     # Getting a list of IDs of message groups marked for saving from the form
     # Получение из формы списка ID групп сообщений, отмеченных для сохранения
     selected_messages_ids = [x.replace(GlobalConst.select_in_telegram, '').strip()
-                             for x in form_list(form, FormCfg.tg_checkbox_list['tg_checkbox_list'])]
+                             for x in form_list(form, forms.tg_checkbox_list.tg_checkbox_list)]
     with state_lock:
         return ui_update(save_groups(request, selected_messages_ids))
 
@@ -398,7 +399,7 @@ def tg_delete_selected_messages(request: Request, form: FormDep) -> JSONResponse
     Копии в базе данных остаются. Другие чаты отклоняются.
     """
     selected_messages_ids = [x.replace(GlobalConst.select_in_telegram, '').strip()
-                             for x in form_list(form, FormCfg.tg_checkbox_list['tg_checkbox_list'])]
+                             for x in form_list(form, forms.tg_checkbox_list.tg_checkbox_list)]
     with state_lock:
         return ui_update(delete_groups(request, selected_messages_ids))
 
@@ -412,7 +413,7 @@ def tg_save_and_delete_selected_messages(request: Request, form: FormDep) -> JSO
     после сохранения: сбой при сохранении (исключение) оставляет все в Telegram.
     """
     selected_messages_ids = [x.replace(GlobalConst.select_in_telegram, '').strip()
-                             for x in form_list(form, FormCfg.tg_checkbox_list['tg_checkbox_list'])]
+                             for x in form_list(form, forms.tg_checkbox_list.tg_checkbox_list)]
     with state_lock:
         tg_handler = get_tg_handler()
         if tg_handler.current_state.selected_dialog_id != tg_handler.me.id:

@@ -11,7 +11,8 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
 from telethon.tl.types import Chat, ChatPhotoEmpty, MessageFwdHeader, PeerChannel, PeerChat, PeerUser
-from config import DialogTypes, FormCfg, GlobalConst
+from config import DialogTypes, GlobalConst
+from web import forms
 from database_handler import DatabaseHandler, DbDialog, DbMessageGroup, DbMessageSortFilter, DbCurrentState
 from telegram_handler import TelegramHandler, TgCurrentState, TgMessageGroup, TgMessageSortFilter, get_message_source
 from utils import ChatSource, split_source_keys
@@ -19,9 +20,9 @@ from tests.helpers import ui
 
 ME = 1000
 CHANNEL = -1001234567891  # PeerChannel(1234567891) / ID канала с PeerChannel(1234567891)
-TG_SOURCE = FormCfg.tg_message_filter['source_select']
-DB_SOURCE = FormCfg.db_message_filter['source_select']
-DB_SOURCE_FILTER = FormCfg.db_message_filter['source_filter']
+TG_SOURCE = forms.tg_message_filter.source_select
+DB_SOURCE = forms.db_message_filter.source_select
+DB_SOURCE_FILTER = forms.db_message_filter.source_filter
 DATE = datetime(2026, 1, 2, tzinfo=timezone.utc)
 
 
@@ -273,8 +274,8 @@ def test_database_sources_go_by_the_newest_forwarding(db_handler: DatabaseHandle
 def test_database_filters_by_the_source(client: TestClient, db_handler: DatabaseHandler, forwarded_in_db: list[str]):
     """The filter finds the groups by the chat ID (whatever the saved title) and by the name of a hidden author"""
     def found(keys: list[str]) -> list[str]:
-        data = {DB_SOURCE: keys, FormCfg.db_message_filter['dialog_select']: str(ME),
-                FormCfg.db_message_filter['date_from']: '2020-01-01'}
+        data = {DB_SOURCE: keys, forms.db_message_filter.dialog_select: str(ME),
+                forms.db_message_filter.date_from: '2020-01-01'}
         client.post('/db_message_apply_filters', data=data)
         return sorted(group.grouped_id for group in db_handler.current_state.message_group_list)
 
@@ -296,9 +297,9 @@ def test_database_source_filter_works_only_for_saved_messages_alone(client: Test
                                                                      forwarded_in_db: list[str]):
     """The source exists only in "Saved Messages": with no chat chosen, or with other chats too, a stale choice of the
     hidden select is ignored (it must not hide the messages of the other chats)"""
-    dialog_select = FormCfg.db_message_filter['dialog_select']
+    dialog_select = forms.db_message_filter.dialog_select
     for data in ({DB_SOURCE: str(CHANNEL)}, {DB_SOURCE: str(CHANNEL), dialog_select: [str(ME), '5']}):
-        client.post('/db_message_apply_filters', data={**data, FormCfg.db_message_filter['date_from']: '2020-01-01'})
+        client.post('/db_message_apply_filters', data={**data, forms.db_message_filter.date_from: '2020-01-01'})
         assert db_handler.message_sort_filter.selected_source_list is None
         assert len(db_handler.current_state.message_group_list) == 5
 
@@ -306,8 +307,8 @@ def test_database_source_filter_works_only_for_saved_messages_alone(client: Test
 def test_source_filters_have_their_own_grid_cells(client: TestClient):
     """The filter of each tab stands in its own cell of the grid (not inside the action bar)"""
     page = client.get('/').text
-    assert f'class="tg-source" id="{FormCfg.tg_message_filter["source_filter"]}"' in page
-    assert f'class="db-source" id="{FormCfg.db_message_filter["source_filter"]}"' in page
+    assert f'class="tg-source" id="{forms.tg_message_filter.source_filter}"' in page
+    assert f'class="db-source" id="{forms.db_message_filter.source_filter}"' in page
 
 
 def test_database_details_header_shows_the_source_instead_of_the_dialog(client: TestClient,
@@ -342,7 +343,7 @@ def test_database_source_filter_is_one_line_and_keeps_the_choice(client: TestCli
     assert 'multiple' not in page.split(f'id="{DB_SOURCE}"')[1].split('</select>')[0]
     assert "'/db_message_apply_filters'" in page.split(f'id="{DB_SOURCE}"')[1].split('</select>')[0]
     client.post('/db_message_apply_filters',
-                data={DB_SOURCE: str(CHANNEL), FormCfg.db_message_filter['dialog_select']: str(ME)})
+                data={DB_SOURCE: str(CHANNEL), forms.db_message_filter.dialog_select: str(ME)})
     redrawn = client.get('/').text.split(f'id="{DB_SOURCE}"')[1].split('</select>')[0]
     assert f'value="{CHANNEL}" selected' in redrawn and redrawn.count(' selected') == 1
     db_handler.session.query(DbMessageGroup).update({'source_chat_id': None, 'source_chat_title': None})
@@ -377,7 +378,7 @@ def test_save_stores_the_source(client: TestClient, tg_handler: SimpleNamespace,
         group.source_chat_id, group.source_chat_title = chat_id, title
         groups.append(group)
     tg_handler.current_state.message_group_list = groups
-    checkbox = FormCfg.tg_checkbox_list['tg_checkbox_list']
+    checkbox = forms.tg_checkbox_list.tg_checkbox_list
     response = client.post('/tg_save_selected_message_to_db',
                            data={checkbox: [f'{GlobalConst.select_in_telegram}{group.grouped_id}' for group in groups]})
     assert response.status_code == 200

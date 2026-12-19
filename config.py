@@ -4,7 +4,6 @@ Project configuration: profile, directories, constants and web form settings
 """
 
 import os
-from typing import Any
 from dataclasses import dataclass
 from pathlib import Path
 from enum import Enum, StrEnum
@@ -293,90 +292,6 @@ class TableNames:
     file_types = 'file_types'
     tags = 'tags'
     message_group_tag_links = 'message_group_tag_links'
-
-
-@dataclass
-class FormCfg:
-    """
-    Configurations of form controls in the web interface that allow you to obtain the values of all forms using
-    a single processing function
-    Конфигурации элементов управления форм в веб-интерфейсе, которые позволяют получать значения всех форм с помощью
-    одной функции обработки
-
-    Attributes:
-        tg_dialog_filter: Telegram dialog filter form configuration
-        tg_message_filter: Telegram message filter form configuration
-        db_message_filter: Database message filter form configuration
-        db_detail_tags: Database tag control form configuration
-        tg_checkbox_list: Configuration of checkboxes Telegram messages list
-        db_checkbox_list: Configuration of checkboxes database messages list
-    """
-
-    # Telegram dialog filter form configuration / Конфигурация формы фильтра диалогов Telegram
-    tg_dialog_filter = {'sorting_field': 'tg_sorting_field', 'sorting_order': 'tg_dial_sort_order',
-                        'dialog_type': 'tg_dialog_type', 'dialog_title_query': 'tg_title_query',
-                        'radio': ['sorting_field', 'sorting_order', 'dialog_type'],
-                        'input': ['dialog_title_query']}
-    # Telegram message filter form configuration / Конфигурация формы фильтра сообщений Telegram
-    tg_message_filter = {'sorting_order': 'tg_mess_sort_order', 'date_from': 'tg_mess_date_from',
-                         'date_to': 'tg_mess_date_to', 'message_query': 'tg_message_query',
-                         'source_select': 'tg_source_select', 'source_filter': 'tg_source_filter',
-                         'radio': ['sorting_order'],
-                         'input': ['date_from', 'date_to', 'message_query'], 'select': ['source_select']}
-    # Database message filter form configuration / Конфигурация формы фильтра сообщений базы данных
-    db_message_filter = {'dialog_select': 'db_dialog_select', 'source_select': 'db_source_select',
-                         'source_filter': 'db_source_filter',
-                         'sorting_field': 'db_mess_sort_field',
-                         'sorting_order': 'db_mess_sort_order',
-                         'date_from': 'db_mess_date_from', 'date_to': 'db_mess_date_to',
-                         'message_query': 'db_message_query', 'tag_query': 'db_tag_query',
-                         'tag_mode': 'db_tag_mode',
-                         'radio': ['sorting_field', 'sorting_order', 'tag_mode'],
-                         'input': ['date_from', 'date_to', 'message_query', 'tag_query'],
-                         'select': ['dialog_select', 'source_select']}
-    # Database tag control form configuration / Конфигурация формы управления тегов базы данных
-    db_detail_tags = {'edit_tag_name': 'db_edit_tag_name', 'old_tag_name': 'db_old_tag_name',
-                      'curr_message_tags': 'db_current_message_tags', 'all_detail_tags': 'db_all_detail_tags',
-                      'tag_sorting_field': 'db_tag_sorting_field',
-                      # The tag buttons act on the messages checked in the list of the database tab
-                      # Кнопки тегов действуют на сообщения, отмеченные в списке вкладки БД
-                      'db_checkbox_list': 'db-message-checkbox',
-                      'input': ['edit_tag_name', 'old_tag_name'],
-                      'select': ['curr_message_tags', 'all_detail_tags'], 'radio': ['tag_sorting_field'],
-                      'checkbox_list': ['db_checkbox_list']}
-    # Configuration of checkboxes Telegram messages list / Конфигурация чекбоксов списка сообщений Telegram
-    tg_checkbox_list = {'tg_checkbox_list': 'tg-message-checkbox',
-                        'checkbox_list': ['tg_checkbox_list']}
-    # Configuration of checkboxes database messages list / Конфигурация чекбоксов списка сообщений базы данных
-    db_checkbox_list = {'db_checkbox_list': 'db-message-checkbox',
-                        'checkbox_list': ['db_checkbox_list']}
-
-    @staticmethod
-    def get_form_cfg(form_cfg: dict) -> dict:
-        """
-        Return the configuration of controls of the given form for the form processing button
-        Возвращает конфигурацию элементов управления заданной формы для кнопки обработки формы
-
-        Args:
-            form_cfg: The form configuration dictionary
-        Returns:
-            The button configuration dictionary
-        """
-        result: dict[str, list[Any]] = {'radio': [], 'input': [], 'select': [], 'checkbox': [],
-                                        # Default structure, do not change key names
-                                        # Структура по умолчанию, имена ключей не менять
-                                        'checkbox_list': []}
-        for key, value in result.items():
-            if key == 'checkbox_list':
-                for field_name in form_cfg.get(key) or []:
-                    value.append({
-                        'selector': f'input.{form_cfg[field_name]}',
-                        'name': form_cfg[field_name]
-                    })
-            else:
-                for field_name in form_cfg.get(key) or []:
-                    value.append({'id': form_cfg[field_name], 'name': form_cfg[field_name]})
-        return result
 
 
 @dataclass

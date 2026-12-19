@@ -59,6 +59,6 @@ Variables:
 {# Apply message filters button / Кнопка применения фильтра #}
 <button class="apply-filters-buttons"
         title="Reloads the messages of the open chat with the sorting, the dates and the text filter above"
-        onclick="pressFormButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/tg_message_apply_filters', true)">
+        onclick="pressFormButton({{ form_cfg.js_config() }}, '/tg_message_apply_filters', true)">
     Apply message filters
 </button>

@@ -11,9 +11,9 @@ import html
 import re
 from pathlib import Path
 from fastapi.testclient import TestClient
-from config import FormCfg
+from web import forms
 
-CFG = FormCfg.db_detail_tags
+CFG = forms.db_detail_tags
 SCRIPT = Path(__file__).resolve().parent.parent / 'static' / 'js' / 'my_scripts.js'
 
 
@@ -27,22 +27,22 @@ def select_tag(page: str, field: str) -> str:
 def test_all_tags_list_allows_several_tags(client: TestClient):
     """Only the "All tags" list is multiple; the list of the open message tags stays a single choice"""
     page = client.get('/').text
-    assert re.search(r'\bmultiple\b', select_tag(page, CFG['all_detail_tags']))
-    assert not re.search(r'\bmultiple\b', select_tag(page, CFG['curr_message_tags']))
+    assert re.search(r'\bmultiple\b', select_tag(page, CFG.all_detail_tags))
+    assert not re.search(r'\bmultiple\b', select_tag(page, CFG.curr_message_tags))
 
 
 def test_both_lists_fill_the_name_fields_through_one_function(client: TestClient):
     """Both lists call `selectTagForEdit` with the edit field and the hidden old name"""
     page = client.get('/').text
-    call = f"selectTagForEdit(this, '{CFG['edit_tag_name']}', '{CFG['old_tag_name']}')"
-    for field in (CFG['all_detail_tags'], CFG['curr_message_tags']):
+    call = f"selectTagForEdit(this, '{CFG.edit_tag_name}', '{CFG.old_tag_name}')"
+    for field in (CFG.all_detail_tags, CFG.curr_message_tags):
         assert call in select_tag(page, field)
 
 
 def test_the_clear_button_of_all_tags_stays(client: TestClient):
     """The button that clears the selection of the "All tags" list stays (it drops several selected tags at once)"""
     page = html.unescape(client.get('/').text)
-    assert f"clearFormFields(['{CFG['all_detail_tags']}'])" in page
+    assert f"clearFormFields(['{CFG.all_detail_tags}'])" in page
 
 
 def test_filter_button_waits_for_a_selected_tag(client: TestClient):
@@ -51,7 +51,7 @@ def test_filter_button_waits_for_a_selected_tag(client: TestClient):
     buttons = [tag for tag in re.findall(r'<button\b[^>]*>', page, re.S) if 'addTagToFilterFromAllTags' in tag]
     assert len(buttons) == 1
     assert re.search(r'\bdisabled\b', buttons[0])
-    assert f'data-needs-selected="{CFG["all_detail_tags"]}"' in buttons[0]
+    assert f'data-needs-selected="{CFG.all_detail_tags}"' in buttons[0]
 
 
 def test_script_updates_the_buttons_when_the_selection_changes():

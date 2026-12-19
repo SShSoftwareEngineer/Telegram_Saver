@@ -6,7 +6,7 @@ Tests of the request guard: Host, Origin and Sec-Fetch-Site checks.
 import logging
 import pytest
 from fastapi.testclient import TestClient
-from config import FormCfg
+from web import forms
 
 GOOD_ORIGINS = ['http://127.0.0.1:5000', 'http://localhost:5000']
 
@@ -33,7 +33,7 @@ def test_post_with_foreign_origin_is_rejected(client: TestClient, origin: str):
 
 def test_rejected_post_does_nothing(client: TestClient, db_handler):
     """The route is not reached: the state stays as it was / До роута дело не доходит: состояние не меняется"""
-    form = {FormCfg.db_detail_tags['tag_sorting_field']: '1'}
+    form = {forms.db_detail_tags.tag_sorting_field: '1'}
     before = db_handler.current_state.all_tags_list_sorting
     client.post('/db_tag_all_sorting', headers={'Origin': 'https://evil.example'}, data=form)
     assert db_handler.current_state.all_tags_list_sorting == before

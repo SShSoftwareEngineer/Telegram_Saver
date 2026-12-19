@@ -10,15 +10,14 @@ depend on the time zone of the machine: the expected values are local times conv
 from datetime import datetime, time, timedelta
 import pytest
 from fastapi.testclient import TestClient
-from config import DialogTypes, FormCfg, GlobalConst
+from config import DialogTypes, GlobalConst
+from web import forms
 from database_handler import DatabaseHandler, DbCurrentState, DbDialog, DbMessageGroup, DbMessageSortFilter
 from telegram_handler import TgMessageSortFilter
 from utils import local_day_start, parse_date_string
 from tests.helpers import ui
 
-FILTER_CFG = FormCfg.db_message_filter
-
-
+FILTER_CFG = forms.db_message_filter
 def local(year: int, month: int, day: int, hour: int = 0, minute: int = 0, second: int = 0,
           microsecond: int = 0) -> datetime:  # pylint: disable=too-many-arguments,too-many-positional-arguments
     """Aware datetime built from local wall time / Aware дата-время из локального «настенного» времени"""
@@ -167,8 +166,8 @@ def test_filter_route_uses_whole_local_days(client: TestClient, boundary_groups:
     """The same period through the route (form strings): the counter has the groups of the whole last day"""
     boundary_groups.message_sort_filter = DbMessageSortFilter()
     boundary_groups.current_state = DbCurrentState()
-    form = {FILTER_CFG['date_from']: '2026-01-15', FILTER_CFG['date_to']: '2026-01-15',
-            FILTER_CFG['sorting_field']: '0', FILTER_CFG['sorting_order']: '0'}
+    form = {FILTER_CFG.date_from: '2026-01-15', FILTER_CFG.date_to: '2026-01-15',
+            FILTER_CFG.sorting_field: '0', FILTER_CFG.sorting_order: '0'}
     response = client.post('/db_message_apply_filters', data=form)
     assert response.status_code == 200
     assert ui(response)['db-messages-count'] == '(4)'

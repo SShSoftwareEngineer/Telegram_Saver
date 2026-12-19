@@ -16,7 +16,7 @@ Variables:
             id="{{ form_cfg.source_select }}"
             name="{{ form_cfg.source_select }}"
             title="Show only the messages forwarded from this chat (the other filters of the form are applied too)"
-            onchange="pressFormButton({{ form_ctrl_cfg.get_form_cfg(form_cfg) }}, '/db_message_apply_filters', true)">
+            onchange="pressFormButton({{ form_cfg.js_config() }}, '/db_message_apply_filters', true)">
         <option value="">All sources (forwarded from)</option>
         {% for source in db_source_list %}
             <option value="{{ source.key }}"{% if source.key in db_source_selected %} selected{% endif %}>{{ source.label }}</option>

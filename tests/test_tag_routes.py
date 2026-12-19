@@ -10,18 +10,19 @@ fake object, the database is real (a temporary SQLite file).
 import re
 import pytest
 from fastapi.testclient import TestClient
-from config import FormCfg, GlobalConst
+from config import GlobalConst
+from web import forms
 from database_handler import DatabaseHandler, DbCurrentState
 from utils import status_messages
 from test_tag_methods import add_group, all_tags, group_tags, option
 from tests.helpers import ui
 
-CURR_TAGS = FormCfg.db_detail_tags['curr_message_tags']
-ALL_TAGS = FormCfg.db_detail_tags['all_detail_tags']
-EDIT_NAME = FormCfg.db_detail_tags['edit_tag_name']
-OLD_NAME = FormCfg.db_detail_tags['old_tag_name']
-SORTING = FormCfg.db_detail_tags['tag_sorting_field']
-CHECKBOX = FormCfg.db_checkbox_list['db_checkbox_list']
+CURR_TAGS = forms.db_detail_tags.curr_message_tags
+ALL_TAGS = forms.db_detail_tags.all_detail_tags
+EDIT_NAME = forms.db_detail_tags.edit_tag_name
+OLD_NAME = forms.db_detail_tags.old_tag_name
+SORTING = forms.db_detail_tags.tag_sorting_field
+CHECKBOX = forms.db_checkbox_list.db_checkbox_list
 NO_MESSAGES = 'No messages checked. Check the messages first.'
 
 

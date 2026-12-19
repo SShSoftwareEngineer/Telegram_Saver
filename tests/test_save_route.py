@@ -11,15 +11,16 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
-from config import DialogTypes, FormCfg, GlobalConst, MessageFileTypes, ProjectDirs
+from config import DialogTypes, GlobalConst, MessageFileTypes, ProjectDirs
+from web import forms
 from database_handler import DatabaseHandler, DbDialog, DbFile, DbMessageGroup
 from telegram_handler import TgFile, TgMessageGroup
 from tests.helpers import ui
 
 DIALOG_ID = -1001234567891
-CHECKBOX = FormCfg.tg_checkbox_list['tg_checkbox_list']
-DIALOG_SELECT = FormCfg.db_message_filter['dialog_select']
-SOURCE_SELECT = FormCfg.db_message_filter['source_filter']
+CHECKBOX = forms.tg_checkbox_list.tg_checkbox_list
+DIALOG_SELECT = forms.db_message_filter.dialog_select
+SOURCE_SELECT = forms.db_message_filter.source_filter
 
 
 @pytest.fixture
@@ -174,7 +175,7 @@ def test_saved_message_is_deleted_with_its_html_and_empty_directories(
     html_files = list(media_dir.rglob('*.html'))
     assert len(html_files) == 1
     response = client.post('/db_delete_selected_from_database', data={
-        FormCfg.db_checkbox_list['db_checkbox_list']: [f'{GlobalConst.select_in_database}{group.grouped_id}']})
+        forms.db_checkbox_list.db_checkbox_list: [f'{GlobalConst.select_in_database}{group.grouped_id}']})
     assert response.status_code == 200
     assert not html_files[0].exists()
     assert media_dir.is_dir() and not any(media_dir.iterdir())

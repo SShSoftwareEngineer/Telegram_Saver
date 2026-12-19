@@ -11,18 +11,19 @@ renamed. The database is real (a temporary SQLite file).
 
 import pytest
 from fastapi.testclient import TestClient
-from config import FormCfg, GlobalConst
+from config import GlobalConst
+from web import forms
 from database_handler import DatabaseHandler, DbCurrentState, DbMessageSortFilter, is_no_tags_name
 from utils import status_messages
 from test_tag_methods import add_group, all_tags, group_tags
 from tests.helpers import ui
 
 NO_TAGS = GlobalConst.no_tags_name
-ALL_TAGS = FormCfg.db_detail_tags['all_detail_tags']
-EDIT_NAME = FormCfg.db_detail_tags['edit_tag_name']
-OLD_NAME = FormCfg.db_detail_tags['old_tag_name']
-CHECKBOX = FormCfg.db_checkbox_list['db_checkbox_list']
-SORTING = FormCfg.db_detail_tags['tag_sorting_field']
+ALL_TAGS = forms.db_detail_tags.all_detail_tags
+EDIT_NAME = forms.db_detail_tags.edit_tag_name
+OLD_NAME = forms.db_detail_tags.old_tag_name
+CHECKBOX = forms.db_checkbox_list.db_checkbox_list
+SORTING = forms.db_detail_tags.tag_sorting_field
 
 
 @pytest.fixture(name='groups')
@@ -91,8 +92,8 @@ def test_it_combines_with_the_other_filters(db_handler: DatabaseHandler, groups:
 
 def test_filter_route(client: TestClient, db_handler: DatabaseHandler, groups: dict[str, str]):
     """The same through the route: the counter of the list has the two untagged messages"""
-    form = {FormCfg.db_message_filter['tag_query']: NO_TAGS, FormCfg.db_message_filter['sorting_field']: '0',
-            FormCfg.db_message_filter['sorting_order']: '0'}
+    form = {forms.db_message_filter.tag_query: NO_TAGS, forms.db_message_filter.sorting_field: '0',
+            forms.db_message_filter.sorting_order: '0'}
     response = client.post('/db_message_apply_filters', data=form)
     assert response.status_code == 200 and ui(response)['db-messages-count'] == '(2)'
 
