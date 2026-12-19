@@ -9,7 +9,7 @@ from threading import Lock
 from typing import Annotated, Any
 from urllib.parse import quote
 from fastapi import Depends, Request
-from jinja2 import pass_context
+from jinja2 import Environment, pass_context
 from jinja2.runtime import Context
 from markupsafe import Markup
 from starlette.datastructures import FormData
@@ -93,9 +93,13 @@ def url_for(context: Context, endpoint: str, **values: Any) -> str:
 
 
 templates = Jinja2Templates(directory=BASE_DIR / 'templates', context_processors=[inject_field_names])
+# The Jinja2 environment of the templates; the IDE reads `templates.env` as `Environment | None`, the check narrows it
+# Окружение Jinja2 шаблонов; IDE читает `templates.env` как `Environment | None`, проверка сужает тип
+jinja_env = templates.env
+assert isinstance(jinja_env, Environment), 'Jinja2Templates must create its environment'
 # Replace the built-in Starlette url_for (it always returns absolute URLs)
 # Заменяем встроенный url_for Starlette (он всегда возвращает абсолютные URL)
-templates.env.globals['url_for'] = url_for
+jinja_env.globals['url_for'] = url_for
 
 
 def local_dt(value: datetime, fmt: str) -> str:
@@ -108,11 +112,11 @@ def local_dt(value: datetime, fmt: str) -> str:
     return to_local(value).strftime(fmt)
 
 
-templates.env.filters['local_dt'] = local_dt
-templates.env.filters['file_size'] = format_file_size
+jinja_env.filters['local_dt'] = local_dt
+jinja_env.filters['file_size'] = format_file_size
 # The summary line of the files of a message group is formed in the template (it is not stored in the database)
 # Строка-резюме файлов группы сообщений формируется в шаблоне (в базе данных она не хранится)
-templates.env.globals['format_files_report'] = format_files_report
+jinja_env.globals['format_files_report'] = format_files_report
 
 
 def avatar_src(dialog_id: int) -> str:
@@ -126,7 +130,7 @@ def avatar_src(dialog_id: int) -> str:
     return quote(f'/{ProjectDirs.cache_dir_name}/{relative_path}') if relative_path else ''
 
 
-templates.env.globals.update(avatar_src=avatar_src, avatar_initials=avatar_initials, avatar_color=avatar_color)
+jinja_env.globals.update(avatar_src=avatar_src, avatar_initials=avatar_initials, avatar_color=avatar_color)
 
 
 def render_fragment(request: Request, name: str, **context: Any) -> str:
