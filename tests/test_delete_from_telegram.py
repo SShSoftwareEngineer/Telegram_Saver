@@ -98,6 +98,7 @@ def test_route_keeps_the_copies_in_the_database(client: TestClient, db_handler: 
     """The deleted saved group is not saved again and the database is not touched by the deletion"""
     from database_handler import DbDialog, DbMessageGroup
     saved = favorites[2]
+    assert saved.date is not None
     db_handler.session.add(DbDialog(dialog_id=ME, title='Saved Messages', dialog_type_id=1))
     db_handler.session.add(DbMessageGroup(grouped_id=saved.grouped_id, date=saved.date, html='', plain_text='',
                                           truncated_text='', sender_id=1, dialog_id=ME))
@@ -134,10 +135,10 @@ def test_route_drops_the_source_filter_of_the_vanished_source(client: TestClient
 
     def reload(_dialog_id: int) -> list[TgMessageGroup]:
         left = [group for group in favorites if group is not favorites[0]]
-        keys = {group.source.key for group in left if group.source}
+        keys = {group_source.key for group in left if (group_source := group.source)}
         tg_handler.current_state.source_chat_list = [x for x in [source] if x.key in keys]
         selected = tg_handler.message_sort_filter.selected_source_list
-        return [group for group in left if not selected or (group.source and group.source.key in selected)]
+        return [group for group in left if not selected or ((group_source := group.source) and group_source.key in selected)]
 
     tg_handler.get_message_group_list = MagicMock(side_effect=reload)
     response = client.post('/tg_delete_selected_messages', data=form(favorites[0]))
@@ -172,7 +173,8 @@ def test_action_bar_has_the_radio_buttons_and_do_it(client: TestClient):
     """Save is the default action; the deleting ones start disabled (no "Saved Messages" open); one button 'Do it'"""
     page = client.get('/').text
     radios = re.findall(r'<input type="radio"[^>]*name="tg_action_mode"[^>]*>', page)
-    assert [re.search(r'value="(\w+)"', tag).group(1) for tag in radios] == ['save', 'delete', 'save_delete']
+    values = [match.group(1) for tag in radios if (match := re.search(r'value="(\w+)"', tag))]
+    assert values == ['save', 'delete', 'save_delete']
     assert 'checked' in radios[0] and 'disabled' not in radios[0]
     assert all('disabled' in tag and 'checked' not in tag for tag in radios[1:])
     assert page.count('doTgAction(') == 1 and 'Do it' in page
@@ -211,7 +213,7 @@ def test_save_and_delete_keeps_everything_when_saving_fails(client: TestClient, 
                                                             favorites: list[TgMessageGroup],
                                                             monkeypatch: pytest.MonkeyPatch):
     """A failure while saving stops before the deletion: nothing is deleted from Telegram"""
-    def fail(request, ids):
+    def fail(_request, _ids):
         raise RuntimeError('disk full')
     monkeypatch.setattr(telegram_routes, 'save_groups', fail)
     with pytest.raises(RuntimeError):

@@ -30,17 +30,18 @@ def make_tg_file(file_type: MessageFileTypes, size: int, name: str = 'f.bin') ->
                   file_type=file_type)
 
 
-def make_handler(files: list[TgFile], download=None) -> SimpleNamespace:
+def make_handler(files: list[TgFile], download=None) -> TelegramHandler:
     """Handler stub with a message group of the files; `download` replaces `download_message_file`"""
     group = SimpleNamespace(date=datetime(2026, 1, 2), html='', files=files, files_report='', saved_to_db=False,
                            source=None, source_chat_id=None)
-    handler = SimpleNamespace(
+    handler = MagicMock(
+        spec=TelegramHandler,
         current_state=SimpleNamespace(message_group_list=[group]),
         get_message_group_by_id=lambda groups, group_id: groups[0],
         get_dialog_by_id=lambda dialog_id: SimpleNamespace(title='Chat'),
         download_message_file=download or MagicMock(return_value='path'))
     handler.get_message_detail = lambda dialog_id, group_id: TelegramHandler.get_message_detail(
-        handler, dialog_id, group_id)  # type: ignore[arg-type]
+        handler, dialog_id, group_id)
     return handler
 
 

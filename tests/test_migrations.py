@@ -26,12 +26,12 @@ BIG_USER_ID = 8837960131  # A user ID over int32 / ID пользователя �
 
 def head_revision() -> str:
     """The latest revision of the migration scripts / Последняя ревизия скриптов миграций"""
-    return ScriptDirectory.from_config(schema_migrations._alembic_config()).get_current_head()
+    return ScriptDirectory.from_config(schema_migrations.alembic_config()).get_current_head()
 
 
 def migrate_to(database_file: Path, revision: str) -> None:
     """Applies the migrations up to `revision` on a database file / Применяет миграции до `revision` к файлу базы"""
-    config = schema_migrations._alembic_config()
+    config = schema_migrations.alembic_config()
     engine = create_engine(f'sqlite:///{database_file}')
     with engine.begin() as connection:
         config.attributes['connection'] = connection

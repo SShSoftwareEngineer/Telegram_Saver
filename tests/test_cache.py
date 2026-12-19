@@ -5,6 +5,7 @@ cleaning by age and the cache report.
 """
 
 import os
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -130,7 +131,7 @@ async def fake_download(_entity, file, download_big):
     return str(file)
 
 
-def make_avatar_handler(download=fake_download) -> TelegramHandler:
+def make_avatar_handler(download: Callable[..., Awaitable[str]] = fake_download) -> TelegramHandler:
     """Handler stub with a fake client and `_run` that runs the coroutine / Заглушка обработчика"""
     import asyncio
     return MagicMock(spec=TelegramHandler, client=SimpleNamespace(download_profile_photo=MagicMock(side_effect=download)),

@@ -53,7 +53,7 @@ class UnknownRevisionError(RuntimeError):
             f'`*_before_migration_*` хранят схему до миграции).')
 
 
-def _alembic_config() -> Config:
+def alembic_config() -> Config:
     """
     Return the Alembic config of the project (the scripts are in `migrations/`)
     Возвращает конфигурацию Alembic проекта (скрипты лежат в `migrations/`)
@@ -106,7 +106,7 @@ def migrate_database(metadata: MetaData) -> None:
         UnknownRevisionError: If the database was migrated by a newer version of the application
     """
     database_file = Path(ProjectDirs.data_base_file)
-    config = _alembic_config()
+    config = alembic_config()
     head = ScriptDirectory.from_config(config).get_current_head()
     if head is None:
         raise RuntimeError('There are no revisions in `migrations/versions`')

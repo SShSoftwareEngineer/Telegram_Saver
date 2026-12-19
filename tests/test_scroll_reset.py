@@ -8,7 +8,6 @@ kept there; the script itself (`loadURL`, `pressFormButton`, `updateElementsFrom
 """
 
 import html
-import html
 import re
 from pathlib import Path
 from fastapi.testclient import TestClient

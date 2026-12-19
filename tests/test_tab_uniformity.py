@@ -134,11 +134,13 @@ def test_telegram_handler_creates_its_own_default_filter(monkeypatch: pytest.Mon
         async def start(self, *_args, **_kwargs):
             """Login / Вход"""
 
-        async def get_me(self):
+        @staticmethod
+        async def get_me():
             """The account / Аккаунт"""
             return SimpleNamespace(id=1, first_name='Test', last_name=None, username=None)
 
-        async def get_dialogs(self):
+        @staticmethod
+        async def get_dialogs():
             """No dialogs / Нет диалогов"""
             return []
 

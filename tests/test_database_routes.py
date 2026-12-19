@@ -136,7 +136,9 @@ def test_details_with_tags(client: TestClient, db_handler: DatabaseHandler):
     assert 'Detailed text' in data['db_details']
     assert '>travel</option>' in data[CURR_TAGS] and '>food</option>' in data[CURR_TAGS]
     assert db_handler.current_state.selected_message_group_id == grouped_id
-    assert db_handler.current_state.message_details['message_group_id'] == grouped_id
+    details = db_handler.current_state.message_details
+    assert details is not None
+    assert details['message_group_id'] == grouped_id
 
 
 def test_details_without_tags(client: TestClient, db_handler: DatabaseHandler):
@@ -147,7 +149,9 @@ def test_details_without_tags(client: TestClient, db_handler: DatabaseHandler):
     response = client.get(f'/db_details/{grouped_id}')
     assert response.status_code == 200
     assert ui(response)[CURR_TAGS] == ''
-    assert db_handler.current_state.message_details['tags'] == []
+    details = db_handler.current_state.message_details
+    assert details is not None
+    assert details['tags'] == []
 
 
 def test_details_of_missing_group_gives_500(error_client: TestClient):

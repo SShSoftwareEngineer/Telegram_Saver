@@ -367,7 +367,7 @@ def test_backup_rotation_reports_files_it_cannot_delete(work_dir: Path, monkeypa
     def fake_unlink(self: Path, *args, **kwargs):
         if self.name == locked:
             raise PermissionError('in use')
-        return original_unlink(self, *args, **kwargs)
+        original_unlink(self, *args, **kwargs)
 
     monkeypatch.setattr(Path, 'unlink', fake_unlink)
     deleted, failed = service.rotate_database_backups(backup_dir, stem, suffix, keep=2)

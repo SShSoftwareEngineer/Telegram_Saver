@@ -230,6 +230,9 @@ def add_forwarded(db_handler: DatabaseHandler, number: int, chat_id: int | None,
     if session.get(DbDialog, ME) is None:
         session.add(DbDialog(dialog_id=ME, title='Saved', dialog_type_id=DialogTypes.USER.value))
     grouped_id = f'{ME}_{number}'
+    # The columns accept NULL, but the IDE reads their type as `int` / `str`: a false warning
+    # Столбцы принимают NULL, но IDE читает их тип как `int` / `str`: ложное предупреждение
+    # noinspection PyTypeChecker
     session.add(DbMessageGroup(grouped_id=grouped_id, date=datetime(2026, 1, number, 3, 4, 5), html='x', plain_text='x',
                                truncated_text='x', sender_id=ME, dialog_id=ME, source_chat_id=chat_id,
                                source_chat_title=title))
