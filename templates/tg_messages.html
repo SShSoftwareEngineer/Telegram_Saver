@@ -42,10 +42,10 @@ Variables:
                 {% set checkbox_name = constants.select_in_telegram+' '+tg_message.grouped_id %}
                 <span class="message-checkbox">
                     <span class="saved-mark">{{ constants.saved_to_db_label }}</span>
-                    <input type="checkbox" class="tg-message-checkbox" data-saved="1"
+                    <input type="checkbox" class="{{ form_ctrl_cfg.tg_checkbox_list.tg_checkbox_list }}" data-saved="1"
                            id="{{ checkbox_name }}" name="{{ checkbox_name }}"
                            title="Delete"
-                           onchange="updateCheckboxCounter('.tg-message-checkbox', 'tg-messages-count');">
+                           onchange="updateCheckboxCounter('.{{ form_ctrl_cfg.tg_checkbox_list.tg_checkbox_list }}', '{{ form_ctrl_cfg.tg_page.messages_count }}');">
                 </span>
             {% elif tg_message.saved_to_db %}
                 <span class="selected-message-checkbox">{{ constants.saved_to_db_label }}</span>
@@ -59,10 +59,10 @@ Variables:
                        action bar
                        «Избранное»: без подписи, смысл чек-бокса зависит от выбранного действия панели #}
                     {% set in_favorites = tg_message.dialog_id == tg_me.id %}
-                    <input type="checkbox" class="tg-message-checkbox"
+                    <input type="checkbox" class="{{ form_ctrl_cfg.tg_checkbox_list.tg_checkbox_list }}"
                            id="{{ checkbox_name }}" name="{{ checkbox_name }}"
                            {% if in_favorites %}title="Save / Delete"{% endif %}
-                           onchange="updateCheckboxCounter('.tg-message-checkbox', 'tg-messages-count');">
+                           onchange="updateCheckboxCounter('.{{ form_ctrl_cfg.tg_checkbox_list.tg_checkbox_list }}', '{{ form_ctrl_cfg.tg_page.messages_count }}');">
                     {% if not in_favorites %}<label for="{{ checkbox_name }}">{{ constants.save_to_db_label }}</label>{% endif %}
                 </span>
             {% endif %}

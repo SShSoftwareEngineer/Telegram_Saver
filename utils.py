@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
 from config import GlobalConst, MessageFileTypes
+from web import forms
 
 # States of the operation shown in the status bar / Состояния операции в строке статуса
 OPERATION_RUNNING = 'running'
@@ -96,7 +97,7 @@ class StatusMessages:
         if self.report_list:
             select_string = '\n'.join([f'<option>{escape(current_report)}</option>'
                                        for current_report in self.report_list])
-        self.messages = {'sb_operation': self._operation_html(), 'sb_report': select_string}
+        self.messages = {forms.status_bar.operation: self._operation_html(), forms.status_bar.report: select_string}
         self.version += 1
         # Print the report message to the console
         # Вывод сообщения отчета в консоль
@@ -117,7 +118,7 @@ class StatusMessages:
             return
         self.state = new_state
         self.progress = ''
-        self.messages = {**self.messages, 'sb_operation': self._operation_html()}
+        self.messages = {**self.messages, forms.status_bar.operation: self._operation_html()}
         self.version += 1
 
     def _operation_html(self) -> str:

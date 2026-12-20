@@ -33,8 +33,8 @@ def tg_get_dialogs(request: Request) -> JSONResponse:
         tg_handler.current_state.dialog_list = tg_handler.get_dialog_list()
         # Updating the list of dialogs and the dialog count counter
         # Обновление списка диалогов и счетчика количества диалогов
-        return ui_update({'tg_dialogs': render_fragment(request, 'tg_dialogs.html'),
-                          'tg-chats-count': f'({len(tg_handler.current_state.dialog_list)})', })
+        return ui_update({forms.tg_page.dialogs: render_fragment(request, 'tg_dialogs.html'),
+                          forms.tg_page.chats_count: f'({len(tg_handler.current_state.dialog_list)})', })
 
 
 @router.get('/tg_messages/{dialog_id}')
@@ -70,10 +70,10 @@ def tg_get_messages(request: Request, dialog_id: int) -> JSONResponse:
         # Обновление списка сообщений, счетчика сообщений и очистка деталей текущего сообщения
         # The filter by the source chat is shown only in "Saved Messages" (the fragment is empty in the other dialogs)
         # Фильтр по чату-источнику показывается только в «Избранном» (в остальных диалогах фрагмент пуст)
-        return ui_update({'tg_messages': render_fragment(request, 'tg_messages.html'),
-                          'tg-messages-count': f'({len(tg_handler.current_state.message_group_list)})',
-                          'tg_source_filter': render_fragment(request, 'tg_source_filter.html'),
-                          'tg_details': '', })
+        return ui_update({forms.tg_page.messages: render_fragment(request, 'tg_messages.html'),
+                          forms.tg_page.messages_count: f'({len(tg_handler.current_state.message_group_list)})',
+                          forms.tg_message_filter.source_filter: render_fragment(request, 'tg_source_filter.html'),
+                          forms.tg_page.details: '', })
 
 
 @router.get('/tg_details/{dialog_id}/{message_group_id}')
@@ -89,7 +89,7 @@ def tg_get_details(request: Request, dialog_id: int, message_group_id: str) -> J
         tg_handler = get_tg_handler()
         tg_handler.current_state.message_details = tg_handler.get_message_detail(dialog_id, message_group_id)
         # Updating message details / Обновление деталей сообщения
-        return ui_update({'tg_details': render_fragment(request, 'tg_details.html')})
+        return ui_update({forms.tg_page.details: render_fragment(request, 'tg_details.html')})
 
 
 @router.post('/tg_download_file/{dialog_id}/{message_group_id}')
@@ -110,7 +110,7 @@ def tg_download_file(request: Request, dialog_id: int, message_group_id: str, fi
         except LookupError as error:
             raise HTTPException(status_code=404, detail=str(error)) from error
         # Updating message details: now with the file / Обновление деталей сообщения: теперь с файлом
-        return ui_update({'tg_details': render_fragment(request, 'tg_details.html')})
+        return ui_update({forms.tg_page.details: render_fragment(request, 'tg_details.html')})
 
 
 @router.post('/tg_dialog_apply_filters')
@@ -141,9 +141,10 @@ def tg_dialog_apply_filters(request: Request, form: FormDep) -> JSONResponse:
         # the filter by the source chat
         # Обновление списка диалогов и счетчика диалогов, очистка списка сообщений, деталей сообщения, счетчика
         # сообщений и фильтра по чату-источнику
-        return ui_update({'tg_dialogs': render_fragment(request, 'tg_dialogs.html'),
-                          'tg-chats-count': f'({len(tg_handler.current_state.dialog_list)})',
-                          'tg-messages-count': '', 'tg_messages': '', 'tg_source_filter': '', 'tg_details': '', })
+        return ui_update({forms.tg_page.dialogs: render_fragment(request, 'tg_dialogs.html'),
+                          forms.tg_page.chats_count: f'({len(tg_handler.current_state.dialog_list)})',
+                          forms.tg_page.messages_count: '', forms.tg_page.messages: '',
+                          forms.tg_message_filter.source_filter: '', forms.tg_page.details: '', })
 
 
 @router.post('/tg_message_apply_filters')
@@ -174,10 +175,10 @@ def tg_message_apply_filters(request: Request, form: FormDep) -> JSONResponse:
         # Обновление списка сообщений, счетчика сообщений и очистка деталей сообщения
         # The filter list is redrawn with the selection kept (the options come from all the loaded messages)
         # Список фильтра перерисовывается с сохранением выбора (пункты берутся из всех загруженных сообщений)
-        return ui_update({'tg_messages': render_fragment(request, 'tg_messages.html'),
-                          'tg-messages-count': f'({len(tg_handler.current_state.message_group_list)})',
-                          'tg_source_filter': render_fragment(request, 'tg_source_filter.html'),
-                          'tg_details': '', })
+        return ui_update({forms.tg_page.messages: render_fragment(request, 'tg_messages.html'),
+                          forms.tg_page.messages_count: f'({len(tg_handler.current_state.message_group_list)})',
+                          forms.tg_message_filter.source_filter: render_fragment(request, 'tg_source_filter.html'),
+                          forms.tg_page.details: '', })
 
 
 def save_groups(request: Request, selected_messages_ids: list[str]) -> dict[str, str]:
@@ -323,8 +324,8 @@ def save_groups(request: Request, selected_messages_ids: list[str]) -> dict[str,
     # Update the message list, message counter, and dialogue list in the database dialogue filter
     # Обновление списка сообщений, счетчика сообщений и списка диалогов в фильтре диалогов базы данных
     dialog_select_id = forms.db_message_filter.dialog_select
-    return {'tg_messages': render_fragment(request, 'tg_messages.html'),
-                      'tg-messages-count': f'({len(message_groups)})',
+    return {forms.tg_page.messages: render_fragment(request, 'tg_messages.html'),
+                      forms.tg_page.messages_count: f'({len(message_groups)})',
                       dialog_select_id: db_handler.get_select_content_string(
                           db_handler.current_state.dialog_list, 'dialog_id', 'title'),
                       forms.db_message_filter.source_filter: render_fragment(request, 'db_source_filter.html')}
@@ -384,10 +385,10 @@ def delete_groups(request: Request, selected_messages_ids: list[str]) -> dict[st
         load_groups()
     # The open message may be deleted: clear the details / Открытое сообщение могло быть удалено: очистка деталей
     state.message_details = None
-    return {'tg_messages': render_fragment(request, 'tg_messages.html'),
-                      'tg-messages-count': f'({len(state.message_group_list)})',
-                      'tg_source_filter': render_fragment(request, 'tg_source_filter.html'),
-                      'tg_details': '', }
+    return {forms.tg_page.messages: render_fragment(request, 'tg_messages.html'),
+                      forms.tg_page.messages_count: f'({len(state.message_group_list)})',
+                      forms.tg_message_filter.source_filter: render_fragment(request, 'tg_source_filter.html'),
+                      forms.tg_page.details: '', }
 
 
 @router.post('/tg_delete_selected_messages')

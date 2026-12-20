@@ -165,7 +165,8 @@ FormDep = Annotated[FormData, Depends(read_form)]
 def form_str(form: FormData, key: str) -> Any:
     """
     Value of a text form field, or None if the field is absent (like `request.form.get` in Flask). The result is typed
-    `Any` on purpose: the handler methods are annotated `str` although they receive None for a missing field, as in Flask.
+    `Any` on purpose: the handler methods are annotated `str` although they receive None for a missing field, as in
+    Flask.
     Значение текстового поля формы или None, если поля нет (как `request.form.get` во Flask). Тип результата `Any`
     намеренный: методы обработчика аннотированы `str`, хотя получают None для отсутствующего поля, как во Flask.
     """

@@ -1,16 +1,18 @@
 """
-Declarative schema of the page forms: every form control is declared once, together with its element type.
-Декларативная схема форм страницы: каждый элемент управления объявлен один раз вместе с типом элемента.
+Declarative schema of the page: every form control is declared once, together with its element type, and so is every
+other ID of the page (the areas the server fills, the status bar, the action modes).
+Декларативная схема страницы: каждый элемент управления формы объявлен один раз вместе с типом элемента, так же
+объявлен каждый остальной ID страницы (области, которые заполняет сервер, строка статуса, режимы действий).
 
-The ID of a control is needed by the routes (the names of the submitted fields and the keys of the response), by the
-templates (`id` and `name` of the element) and by the script (`js_config()`), so it is written here only.
-ID элемента управления нужен роутам (имена присланных полей и ключи ответа), шаблонам (`id` и `name` элемента) и
-скрипту (`js_config()`), поэтому записан только здесь.
+The ID is needed by the routes (the names of the submitted fields and the keys of the response), by the templates
+(`id` and `name` of the element) and by the script (`js_config()`), so it is written here only.
+ID нужен роутам (имена присланных полей и ключи ответа), шаблонам (`id` и `name` элемента) и скрипту (`js_config()`),
+поэтому записан только здесь.
 
 Field: the ID of a control (a `str` subclass); the element types `Radio`, `Input`, `Select`, `CheckboxList` extend it
 Form: the base class of a form, builds the configuration for the script
-The forms are the module-level instances (`tg_dialog_filter`, ..., `db_checkbox_list`); the templates get this module
-as `form_ctrl_cfg`.
+The groups are the module-level instances (`tg_dialog_filter`, ..., `db_checkbox_list`, `tg_page`, ...,
+`db_action_mode`); the templates get this module as `form_ctrl_cfg`.
 """
 
 from typing import ClassVar
@@ -188,9 +190,72 @@ class DbCheckboxList(Form):
     db_checkbox_list = DB_MESSAGE_CHECKBOX
 
 
+class TgPage(Form):
+    """
+    The areas of the Telegram tab that the server fills (the answer of a route) and their counters
+    Области вкладки Telegram, которые заполняет сервер (ответ роута), и их счетчики
+    """
+
+    dialogs = Field('tg_dialogs')
+    messages = Field('tg_messages')
+    details = Field('tg_details')
+    chats_count = Field('tg-chats-count')
+    messages_count = Field('tg-messages-count')
+
+
+class DbPage(Form):
+    """
+    The areas of the database tab that the server fills (the answer of a route) and their counter
+    Области вкладки БД, которые заполняет сервер (ответ роута), и их счетчик
+    """
+
+    messages = Field('db_messages')
+    details = Field('db_details')
+    messages_count = Field('db-messages-count')
+
+
+class StatusBar(Form):
+    """
+    The status bar: the current operation and the list of the reports (the script fills them from `/status`)
+    Строка статуса: текущая операция и список отчетов (скрипт заполняет их из `/status`)
+    """
+
+    operation = Field('sb_operation')
+    report = Field('sb_report')
+
+
+class TgActionMode(Form):
+    """
+    The radio buttons of the action mode of the Telegram tab (the name of the group and the ID of each button)
+    Радиокнопки режима действия вкладки Telegram (имя группы и ID каждой кнопки)
+    """
+
+    group = Field('tg_action_mode')
+    save = Field('tg_action_mode_save')
+    delete = Field('tg_action_mode_delete')
+    save_delete = Field('tg_action_mode_save_delete')
+
+
+class DbActionMode(Form):
+    """
+    The radio buttons of the action mode of the database tab (the name of the group and the ID of each button)
+    Радиокнопки режима действия вкладки БД (имя группы и ID каждой кнопки)
+    """
+
+    group = Field('db_action_mode')
+    export = Field('db_action_mode_export')
+    delete = Field('db_action_mode_delete')
+    export_delete = Field('db_action_mode_export_delete')
+
+
 tg_dialog_filter = TgDialogFilter()
 tg_message_filter = TgMessageFilter()
 db_message_filter = DbMessageFilter()
 db_detail_tags = DbDetailTags()
 tg_checkbox_list = TgCheckboxList()
 db_checkbox_list = DbCheckboxList()
+tg_page = TgPage()
+db_page = DbPage()
+status_bar = StatusBar()
+tg_action_mode = TgActionMode()
+db_action_mode = DbActionMode()

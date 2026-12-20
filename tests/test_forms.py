@@ -5,6 +5,8 @@ Tests of the form schema (`web/forms.py`): the configuration for the page script
 в `static/js/my_scripts.js`, поле само является строкой с ID.
 """
 
+from collections import Counter
+from fastapi.testclient import TestClient
 from web import forms
 
 
@@ -51,3 +53,36 @@ def test_database_checkboxes_are_declared_once() -> None:
     """The tag form and the messages list use the same checkbox class / Форма тегов и список используют один класс"""
     assert forms.db_detail_tags.db_checkbox_list is forms.db_checkbox_list.db_checkbox_list
     assert forms.db_detail_tags.js_config()['checkbox_list'] == forms.db_checkbox_list.js_config()['checkbox_list']
+
+
+def all_groups() -> dict[str, forms.Form]:
+    """All the form and page groups of the module by name / Все группы форм и страницы модуля по имени"""
+    return {name: value for name, value in vars(forms).items() if isinstance(value, forms.Form)}
+
+
+def test_ids_are_unique_across_all_groups() -> None:
+    """One ID belongs to one element of the page: a repeat would break `getElementById` / Один ID - один элемент"""
+    # The checkbox list of the database tab is shared by the tag form and the list on purpose: it is one class name
+    # Список чек-боксов вкладки БД намеренно общий для формы тегов и списка: это одно имя класса
+    ids = [str(field) for group in all_groups().values() for field in group.fields()
+           if field is not forms.DB_MESSAGE_CHECKBOX]
+    repeated = [name for name, count in Counter(ids).items() if count > 1]
+    assert not repeated
+
+
+def test_page_ids_are_on_the_page(client: TestClient) -> None:
+    """The areas, the counters and the status bar of the schema are elements of the page / ID схемы есть на странице"""
+    page = client.get('/').text
+    for group in (forms.tg_page, forms.db_page, forms.status_bar):
+        for field in group.fields():
+            assert f'id="{field}"' in page, f'{field} is not on the page'
+
+
+def test_action_modes_are_on_the_page(client: TestClient) -> None:
+    """Each action mode radio button has its ID and the name of the group / У радиокнопки режима есть ID и имя группы"""
+    page = client.get('/').text
+    for mode in (forms.tg_action_mode, forms.db_action_mode):
+        assert f'name="{mode.group}"' in page
+        for button in mode.fields():
+            if button is not mode.group:
+                assert f'id="{button}"' in page, f'{button} is not on the page'
