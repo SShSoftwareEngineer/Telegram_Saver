@@ -15,7 +15,7 @@ The groups are the module-level instances (`tg_dialog_filter`, ..., `db_checkbox
 `db_action_mode`); the templates get this module as `form_ctrl_cfg`.
 """
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
 
 class Field(str):
@@ -82,11 +82,38 @@ class CheckboxList(Field):
         return {'selector': f'input.{self}', 'name': str(self)}
 
 
+GROUPS: dict[str, 'Form'] = {}
+
+
 class Form:
     """
-    The base class of a form: its fields are the class attributes of the `Field` types, in the order of declaration
-    Базовый класс формы: ее поля - атрибуты класса типов `Field`, в порядке объявления
+    The base class of a form or another group of the page IDs: its fields are the class attributes of the `Field`
+    types, in the order of declaration. A group has a name (the name of its module-level instance); the script finds
+    the configuration of a form by it (`UI.forms[name]`).
+    Базовый класс формы или другой группы ID страницы: ее поля - атрибуты класса типов `Field`, в порядке объявления.
+    У группы есть имя (имя ее экземпляра в модуле); по нему скрипт находит конфигурацию формы (`UI.forms[name]`).
+
+    Attributes:
+        name: The name of the group, the same as the name of its instance in this module
     """
+
+    def __init__(self, name: str) -> None:
+        """
+        Creates the group and registers it by its name
+        Создает группу и регистрирует ее по имени
+
+        Args:
+            name: The name of the group
+        """
+        self.name = name
+        GROUPS[name] = self
+
+    def ids(self) -> dict[str, str]:
+        """
+        The IDs of the fields by the names of the fields, in the order of declaration
+        ID полей по именам полей, в порядке объявления
+        """
+        return {name: str(field) for name, field in vars(type(self)).items() if isinstance(field, Field)}
 
     def fields(self) -> list[Field]:
         """
@@ -248,14 +275,28 @@ class DbActionMode(Form):
     export_delete = Field('db_action_mode_export_delete')
 
 
-tg_dialog_filter = TgDialogFilter()
-tg_message_filter = TgMessageFilter()
-db_message_filter = DbMessageFilter()
-db_detail_tags = DbDetailTags()
-tg_checkbox_list = TgCheckboxList()
-db_checkbox_list = DbCheckboxList()
-tg_page = TgPage()
-db_page = DbPage()
-status_bar = StatusBar()
-tg_action_mode = TgActionMode()
-db_action_mode = DbActionMode()
+tg_dialog_filter = TgDialogFilter('tg_dialog_filter')
+tg_message_filter = TgMessageFilter('tg_message_filter')
+db_message_filter = DbMessageFilter('db_message_filter')
+db_detail_tags = DbDetailTags('db_detail_tags')
+tg_checkbox_list = TgCheckboxList('tg_checkbox_list')
+db_checkbox_list = DbCheckboxList('db_checkbox_list')
+tg_page = TgPage('tg_page')
+db_page = DbPage('db_page')
+status_bar = StatusBar('status_bar')
+tg_action_mode = TgActionMode('tg_action_mode')
+db_action_mode = DbActionMode('db_action_mode')
+
+
+def ui_config() -> dict[str, dict[str, Any]]:
+    """
+    The data for the script, written into the page once (`const UI` in `index.html`): the configurations of the forms
+    for the buttons (`UI.forms[name]`) and the IDs of the groups by the names of the fields (`UI.ids.<group>.<field>`)
+    Данные для скрипта, записываются в страницу один раз (`const UI` в `index.html`): конфигурации форм для кнопок
+    (`UI.forms[name]`) и ID групп по именам полей (`UI.ids.<группа>.<поле>`)
+
+    Returns:
+        The sections `forms` and `ids`
+    """
+    return {'forms': {name: group.js_config() for name, group in GROUPS.items()},
+            'ids': {name: group.ids() for name, group in GROUPS.items()}}

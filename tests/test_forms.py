@@ -86,3 +86,31 @@ def test_action_modes_are_on_the_page(client: TestClient) -> None:
         for button in mode.fields():
             if button is not mode.group:
                 assert f'id="{button}"' in page, f'{button} is not on the page'
+
+
+def test_group_name_is_the_name_of_its_instance() -> None:
+    """The script finds a form by `name`: it is the name of the instance in the module / Имя группы - имя экземпляра"""
+    for name, group in all_groups().items():
+        assert group.name == name
+    assert set(forms.GROUPS) == set(all_groups())
+
+
+def test_ui_config_gives_the_script_the_forms_and_the_ids(client: TestClient) -> None:
+    """The page has `const UI` before the page script, with the forms and the IDs by the names / UI на странице"""
+    config = forms.ui_config()
+    assert config['forms']['db_message_filter'] == forms.db_message_filter.js_config()
+    assert config['ids']['status_bar'] == {'operation': 'sb_operation', 'report': 'sb_report'}
+    assert config['ids']['db_message_filter']['dialog_select'] == 'db_dialog_select'
+    page = client.get('/').text
+    assert page.index('const UI = ') < page.index('js/my_scripts.js')
+    assert '"sb_operation"' in page
+
+
+def test_buttons_name_their_form(client: TestClient) -> None:
+    """A button gives its form by the name, not by the configuration: the configuration is in `UI.forms` / По имени"""
+    page = client.get('/').text
+    assert "pressFormButton('db_message_filter', '/db_message_apply_filters', true)" in page
+    assert "pressFormButton('tg_message_filter', '/tg_message_apply_filters', true)" in page
+    assert "doTgAction('tg_checkbox_list')" in page
+    assert "doDbAction('db_checkbox_list')" in page
+    assert "'radio':" not in page.split('const UI = ')[0]

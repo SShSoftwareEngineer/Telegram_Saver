@@ -68,6 +68,6 @@ Variables:
 {# Apply dialog filters button / Кнопка применения фильтра #}
 <button class="apply-filters-buttons"
         title="Reloads the list of chats with the sorting, the type and the name filter above"
-        onclick="pressFormButton({{ form_cfg.js_config() }}, '/tg_dialog_apply_filters', true)">
+        onclick="pressFormButton('{{ form_cfg.name }}', '/tg_dialog_apply_filters', true)">
     Apply chat filters
 </button>

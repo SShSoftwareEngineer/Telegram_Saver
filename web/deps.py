@@ -30,6 +30,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Временное решение: один замок на базу данных и глобальное состояние (см. ROADMAP.md, F35)
 state_lock = Lock()
 
+# The IDs and the form configurations for the script: they do not change while the application works
+# ID и конфигурации форм для скрипта: пока приложение работает, они не меняются
+UI_CONFIG = forms.ui_config()
+
 
 def filter_date(value: datetime | None) -> str:
     """
@@ -51,6 +55,7 @@ def inject_field_names(_request: Request) -> dict[str, Any]:
         'tg_file_types': MessageFileTypes,
         'unavailable_reasons': UnavailableReason,
         'form_ctrl_cfg': forms,
+        'ui_config': UI_CONFIG,
         'tg_me': tg_handler.me,
         'profile_title': profile_title(config.PROFILE) if config.PROFILE else '',
         'tg_mess_date_from': filter_date(tg_handler.message_sort_filter.date_from),

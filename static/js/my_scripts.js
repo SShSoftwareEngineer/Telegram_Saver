@@ -1,3 +1,9 @@
+// `UI` is written into the page by the server before this script (`index.html`, built in `web/forms.py`):
+// `UI.forms[name]` is the configuration of a form for the buttons, `UI.ids.<group>.<field>` is the ID of an element
+// `UI` записывает в страницу сервер до этого скрипта (`index.html`, строится в `web/forms.py`):
+// `UI.forms[name]` - конфигурация формы для кнопок, `UI.ids.<группа>.<поле>` - ID элемента
+/* global UI */
+
 // Function that implements switching between tabs / Функция, реализующая переключение между вкладками
 function openTab(evt, tabName) {
     // Hide all tab contents / Скрываем все содержимое вкладок
@@ -179,7 +185,7 @@ function setButtonBusy(button, busy) {
 function showRequestError(error) {
     console.error('Request failed:', error);
     const message = error instanceof Error ? error.message : String(error);
-    const operation = document.getElementById('sb_operation');
+    const operation = document.getElementById(UI.ids.status_bar.operation);
     if (operation) {
         const label = document.createElement('strong');
         label.textContent = 'Operation: ';
@@ -193,7 +199,7 @@ function showRequestError(error) {
         text.textContent = message;
         operation.replaceChildren(label, mark, ' ', text);
     }
-    const report = document.getElementById('sb_report');
+    const report = document.getElementById(UI.ids.status_bar.report);
     if (report) {
         const option = document.createElement('option');
         option.textContent = `${new Date().toLocaleTimeString('en-GB')} - ${message}`;
@@ -273,8 +279,8 @@ function updateElementsFromResponse(data, resetScroll = false) {
             element.scrollTop = 0;
         }
         // The chat list of the database tab was redrawn: its selection is gone / Список чатов БД перерисован
-        if (id === 'db_dialog_select') syncDbSourceFilter();
-        if (id === 'tg_messages') syncTgActionModes();
+        if (id === UI.ids.db_message_filter.dialog_select) syncDbSourceFilter();
+        if (id === UI.ids.tg_page.messages) syncTgActionModes();
     });
     // `checked`: the state of the checkboxes / `checked`: состояние чек-боксов
     Object.entries(data.checked || {}).forEach(([id, state]) => {
@@ -339,7 +345,12 @@ window.addEventListener('pageshow', () => syncDbSourceFilter());
 // `resetScroll` равен true у кнопок, загружающих новый список (фильтры), см. `updateElementsFromResponse`
 // The button that was pressed is busy until the answer (a spinner, no second press), a failure goes to the status bar
 // Нажатая кнопка занята до ответа (крутилка, второе нажатие невозможно), ошибка выводится в строку статуса
-function pressFormButton(config, url, resetScroll = false) {
+function pressFormButton(formName, url, resetScroll = false) {
+    const config = UI.forms[formName];
+    if (!config) {
+        console.error(`Unknown form '${formName}': it is not declared in web/forms.py`);
+        return;
+    }
     submitFormData(config, url, clickedButton()).then(data => {
         if (data) {
             updateElementsFromResponse(data, resetScroll);
@@ -383,7 +394,7 @@ function callHandler(url) {
 // Без аргумента ID берется из `data-favorites-id` списка диалогов: так работает и после восстановления выбора браузером
 // при перезагрузке (события `change` нет), и после перерисовки списка сервером
 function syncDbSourceFilter(favoritesId) {
-    const dialogSelect = document.getElementById('db_dialog_select');
+    const dialogSelect = document.getElementById(UI.ids.db_message_filter.dialog_select);
     const container = document.querySelector('.db-container-tab_2');
     if (!dialogSelect || !container) return;
     if (favoritesId === undefined) {
@@ -514,7 +525,7 @@ setInterval(() => {
         .then(data => {
             if (Object.keys(data).length > 0) {
                 updateElementsFromResponse(data);
-                const report = document.getElementById('sb_report');
+                const report = document.getElementById(UI.ids.status_bar.report);
                 // The IDE takes the element for a general `HTMLElement`: a false warning
                 // IDE считает элемент общим `HTMLElement`: ложное предупреждение
                 // noinspection JSUnresolvedReference
@@ -593,18 +604,18 @@ function updateCheckboxCounter(checkboxSelector, modifyElementId) {
 // если не сохранять вместе с удалением); сервер разрешает их только в «Избранном». После каждого нажатия выбор
 // возвращается на «Save», каким бы ни был ответ: защита от повторного удаления
 /**
- * @param {Object} config
+ * @param {string} formName
  */
-function doTgAction(config) {
-    const modeInput = document.querySelector('input[name="tg_action_mode"]:checked');
+function doTgAction(formName) {
+    const modeInput = document.querySelector(`input[name="${UI.ids.tg_action_mode.group}"]:checked`);
     const mode = modeInput ? modeInput.value : 'save';
-    const saveRadio = document.getElementById('tg_action_mode_save');
+    const saveRadio = document.getElementById(UI.ids.tg_action_mode.save);
     if (saveRadio) saveRadio.checked = true;
     if (mode === 'save') {
-        pressFormButton(config, '/tg_save_selected_message_to_db');
+        pressFormButton(formName, '/tg_save_selected_message_to_db');
         return;
     }
-    const checked = document.querySelectorAll('.tg-message-checkbox:checked');
+    const checked = document.querySelectorAll(`.${UI.ids.tg_checkbox_list.tg_checkbox_list}:checked`);
     if (checked.length === 0) return;
     const saveFirst = mode === 'save_delete';
     const notSaved = Array.from(checked).filter(checkbox => !checkbox.dataset.saved).length;
@@ -620,7 +631,7 @@ function doTgAction(config) {
         text += `\n\n${checked.length - notSaved} of them are saved: their copies stay in the database.`;
     }
     if (confirm(text)) {
-        pressFormButton(config, saveFirst ? '/tg_save_and_delete_selected_messages' : '/tg_delete_selected_messages', true);
+        pressFormButton(formName, saveFirst ? '/tg_save_and_delete_selected_messages' : '/tg_delete_selected_messages', true);
     }
 }
 
@@ -633,18 +644,18 @@ function doTgAction(config) {
 // Удаляющие действия просят подтверждение с подсчетом сообщений. После каждого нажатия выбор возвращается на «Export»,
 // каким бы ни был ответ: защита от повторного удаления
 /**
- * @param {Object} config
+ * @param {string} formName
  */
-function doDbAction(config) {
-    const modeInput = document.querySelector('input[name="db_action_mode"]:checked');
+function doDbAction(formName) {
+    const modeInput = document.querySelector(`input[name="${UI.ids.db_action_mode.group}"]:checked`);
     const mode = modeInput ? modeInput.value : 'export';
-    const exportRadio = document.getElementById('db_action_mode_export');
+    const exportRadio = document.getElementById(UI.ids.db_action_mode.export);
     if (exportRadio) exportRadio.checked = true;
     if (mode === 'export') {
-        pressFormButton(config, '/db_export_selected_messages');
+        pressFormButton(formName, '/db_export_selected_messages');
         return;
     }
-    const total = document.querySelectorAll('.db-message-checkbox:checked').length;
+    const total = document.querySelectorAll(`.${UI.ids.db_checkbox_list.db_checkbox_list}:checked`).length;
     if (total === 0) return;
     const exportFirst = mode === 'export_delete';
     const text = exportFirst
@@ -653,14 +664,14 @@ This action cannot be undone!`
         : `Are you sure you want to delete ${total} message(s) and their files from the database and the disk?
 This action cannot be undone!`;
     if (confirm(text)) {
-        pressFormButton(config, exportFirst ? '/db_export_and_delete_selected_messages' : '/db_delete_selected_from_database');
+        pressFormButton(formName, exportFirst ? '/db_export_and_delete_selected_messages' : '/db_delete_selected_from_database');
     }
 }
 
 // The browser may restore the chosen radio button after a reload: the safe action is chosen again
 // Браузер может восстановить выбранную радиокнопку после перезагрузки: снова выбирается безопасное действие
 window.addEventListener('pageshow', () => {
-    const exportRadio = document.getElementById('db_action_mode_export');
+    const exportRadio = document.getElementById(UI.ids.db_action_mode.export);
     if (exportRadio) exportRadio.checked = true;
 });
 
@@ -669,12 +680,12 @@ window.addEventListener('pageshow', () => {
 // Удаляющие действия доступны, только пока открыто «Избранное» (список сообщений несет маркер `data-favorites`);
 // иначе выбрано «Save»
 function syncTgActionModes() {
-    const inFavorites = !!document.querySelector('#tg_messages [data-favorites]');
-    ['tg_action_mode_delete', 'tg_action_mode_save_delete'].forEach(id => {
+    const inFavorites = !!document.querySelector(`#${UI.ids.tg_page.messages} [data-favorites]`);
+    [UI.ids.tg_action_mode.delete, UI.ids.tg_action_mode.save_delete].forEach(id => {
         const radio = document.getElementById(id);
         if (radio) radio.disabled = !inFavorites;
     });
-    const saveRadio = document.getElementById('tg_action_mode_save');
+    const saveRadio = document.getElementById(UI.ids.tg_action_mode.save);
     if (!inFavorites && saveRadio) saveRadio.checked = true;
 }
 

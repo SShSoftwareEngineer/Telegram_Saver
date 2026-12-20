@@ -70,7 +70,7 @@ def test_script_shows_errors_in_the_status_bar_without_alert():
     script = SCRIPT.read_text(encoding='utf-8')
     code = '\n'.join(line for line in script.splitlines() if not line.lstrip().startswith('//'))
     assert 'alert(' not in code
-    assert 'showRequestError(error)' in code and "getElementById('sb_operation')" in code
+    assert 'showRequestError(error)' in code and 'getElementById(UI.ids.status_bar.operation)' in code
     assert code.count('fetch(') == 2  # `requestJSON` and the status poll / `requestJSON` и опрос статуса
     assert 'data.error' in code
 

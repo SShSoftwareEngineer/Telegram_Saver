@@ -67,7 +67,7 @@ Variables:
         <button class="action-bar-button"
                 disabled data-needs-checked=".{{ form_ctrl_cfg.tg_checkbox_list.tg_checkbox_list }}"
                 title="Does the chosen action with the checked messages"
-                onclick="doTgAction({{ form_cfg.js_config() }})">
+                onclick="doTgAction('{{ form_cfg.name }}')">
             Do it
         </button>
     </div>

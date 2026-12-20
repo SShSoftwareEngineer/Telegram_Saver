@@ -7,6 +7,7 @@ fake object, the database is real (a temporary SQLite file).
 база данных - настоящая (временный файл SQLite).
 """
 
+import json
 import re
 import pytest
 from fastapi.testclient import TestClient
@@ -282,11 +283,14 @@ def test_error_gives_json_500_and_the_session_stays_usable(error_client: TestCli
 
 @pytest.mark.parametrize('url', ['/db_tag_add', '/db_tag_remove', '/db_tag_update', '/db_tag_update_everywhere'])
 def test_tag_buttons_send_the_checked_messages(client: TestClient, url: str):
-    """The configuration of every tag button has the checkboxes of the message list: the page sends the checked ones"""
+    """Every tag button names the tag form, whose configuration on the page has the checkboxes of the message list:
+    the page sends the checked ones"""
     page = client.get('/').text
-    match = re.search(rf'onclick="pressFormButton\(([^"]*?){url}\'', page)
-    assert match, f'the button of {url} is not on the page'
-    assert 'db-message-checkbox' in match.group(1)
+    assert f"onclick=\"pressFormButton('db_detail_tags', '{url}'" in page, f'the button of {url} is not on the page'
+    match = re.search(r'const UI = (\{.*?\});</script>', page, re.S)
+    assert match
+    tag_form = json.loads(match.group(1))['forms']['db_detail_tags']
+    assert tag_form['checkbox_list'] == [{'selector': 'input.db-message-checkbox', 'name': 'db-message-checkbox'}]
 
 
 def test_script_fires_change_when_a_response_unchecks_a_box(client: TestClient):

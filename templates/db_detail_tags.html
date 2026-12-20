@@ -61,7 +61,7 @@ Variables:
 <button class="apply-filters-buttons vertical-spread-detail-tags"
         disabled data-needs-checked=".{{ form_ctrl_cfg.db_checkbox_list.db_checkbox_list }}"
         title="Adds the tag to the checked messages"
-        onclick="pressFormButton({{ form_cfg.js_config() }}, '/db_tag_add');">
+        onclick="pressFormButton('{{ form_cfg.name }}', '/db_tag_add');">
     Add
 </button>
 
@@ -70,7 +70,7 @@ Variables:
 <button class="apply-filters-buttons vertical-spread-detail-tags"
         disabled data-needs-checked=".{{ form_ctrl_cfg.db_checkbox_list.db_checkbox_list }}"
         title="Removes the tag from the checked messages"
-        onclick="pressFormButton({{ form_cfg.js_config() }}, '/db_tag_remove')">
+        onclick="pressFormButton('{{ form_cfg.name }}', '/db_tag_remove')">
     Remove
 </button>
 
@@ -79,7 +79,7 @@ Variables:
 <button class="apply-filters-buttons vertical-spread-detail-tags"
         disabled data-needs-checked=".{{ form_ctrl_cfg.db_checkbox_list.db_checkbox_list }}"
         title="Changes the tag in the checked messages that have it"
-        onclick="pressFormButton({{ form_cfg.js_config() }}, '/db_tag_update');
+        onclick="pressFormButton('{{ form_cfg.name }}', '/db_tag_update');
                 clearFormFields([{{ clear_tag_fields }}])">
     Update
 </button>
@@ -88,7 +88,7 @@ Variables:
 {# Update tag everywhere / Изменить тег у всех сообщений #}
 <button class="apply-filters-buttons vertical-spread-detail-tags"
         title="Renames the tag in all messages that have it, checked or not"
-        onclick="pressFormButton({{ form_cfg.js_config() }}, '/db_tag_update_everywhere');
+        onclick="pressFormButton('{{ form_cfg.name }}', '/db_tag_update_everywhere');
                 clearFormFields([{{ clear_tag_fields }}])">
     Update everywhere
 </button>
@@ -102,7 +102,7 @@ Variables:
 <div class="field-with-clear has-extra-row fill vertical-spread-detail-tags">
 <label for="{{ form_cfg.all_detail_tags }}" class="group-label">All tags</label>
 
-<form class="field-extra-row" onchange="pressFormButton({{ form_cfg.js_config() }}, '/db_tag_all_sorting')">
+<form class="field-extra-row" onchange="pressFormButton('{{ form_cfg.name }}', '/db_tag_all_sorting')">
     <div id="{{ form_cfg.tag_sorting_field }}">
         <input type="radio" id="db_tag_sort_field_0" name="{{ form_cfg.tag_sorting_field }}" value="0" checked>
         <label for="db_tag_sort_field_0">Sort by name</label><br>

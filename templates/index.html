@@ -173,6 +173,14 @@ Variables:
     </div>
 </div>
 
+{#
+The IDs of the page elements and the form configurations of the buttons (web/forms.py): the script reads them
+from `UI`. Must stand before my_scripts.js.
+ID элементов страницы и конфигурации форм кнопок (web/forms.py): скрипт читает их из `UI`. Должен стоять раньше
+my_scripts.js.
+#}
+<script>const UI = {{ ui_config|tojson }};</script>
+
 {# Using a JavaScript function file / Подключение файла функций JavaScript #}
 <script src="{{ url_for('static', filename='js/my_scripts.js') }}"></script>
 
