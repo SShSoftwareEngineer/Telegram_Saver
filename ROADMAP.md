@@ -892,6 +892,19 @@ _Перенесено из этапа 10 механически, номера и
   (3) Роуты: `too-many-locals/branches/statements` в `db_database_maintenance` (`web/routers/service.py:75`, 26 локальных,
   66 операторов), `web/routers/telegram.py:182`, `web/routers/database.py:90`, `web/routers/tags.py:40` - выделить
   вспомогательные функции.
+  Обсуждение (решения пользователя): `db_database_maintenance` - четыре подфункции, этапы 1 и 1а вместе (отчет о лишних
+  файлах и пересоздание HTML), 2 (докачка), 3 (копия БД), 4 (обновление списков); роут вызывает их по очереди, замок и
+  `_failed_downloads` остаются как есть. `export_groups` - `_export_files` и `_json_message`, роут вызывает по очереди.
+  `run_tag_action` - `_tag_names`. `get_message_file_info` (`telegram_handler.py:1467`, тоже превышает пороги, а
+  `# pylint: disable` в списке параметров не действует) оставлен до F25, который его перепишет; там же убрать этот
+  `disable`. `save_groups` - три части (решение пользователя: разделить на БД и диск; пользователь согласился на три, так как
+  HTML файл группы строится по записям БД, а его размер попадает в запись): `_upsert_group_records` (записи диалога,
+  группы и файлов), `_download_group_files` (скачивание файлов), `_write_group_html` (HTML файл и его запись). Порядок
+  внутри транзакции изменился: все записи БД идут до скачивания файлов (результат тот же, ошибка БД проявляется до
+  долгой части). В родительских функциях у вызовов подфункций комментарии на двух языках, зачем сделано разбиение.
+  ВЫПОЛНЕНО, кроме `get_message_file_info` (ждет F25): `db_database_maintenance` (`_sync_local_files` для шагов 1 и 1а,
+  `_download_missing_files`, `_backup_database`, `_refresh_database_lists`), `export_groups` (`_export_files`,
+  `_json_message`), `run_tag_action` (`_tag_names`), `save_groups`. Тесты зеленые (627), pylint по `web/` без замечаний.
   (4) `too-many-lines`: `database_handler.py` (около 1200 строк) и `telegram_handler.py` (около 1500) - разбить на
   модули (модели и фильтры отдельно от обработчика); публичные импорты не должны ломаться.
   (5) `broad-exception-caught` в `close()`, `too-few-public-methods` у ASGI-класса в `web/middleware.py`.

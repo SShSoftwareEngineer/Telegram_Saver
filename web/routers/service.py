@@ -8,8 +8,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from db_backup import create_database_backup, rotate_database_backups
 from config import GlobalConst, MessageFileTypes, ProjectDirs
-from database_handler import DbFile, get_db_handler
-from telegram_handler import get_tg_handler
+from database_handler import DatabaseHandler, DbFile, get_db_handler
+from telegram_handler import TelegramHandler, get_tg_handler
 from utils import format_file_size, limit_list, status_messages
 from web import forms
 from web.deps import state_lock, templates
@@ -72,6 +72,170 @@ def _format_size(size: int) -> str:
     return f'{size / 2 ** 20:.2f} MB' if size >= 2 ** 20 else f'{size / 2 ** 10:.1f} KB'
 
 
+# The extensions of the files that maintenance synchronizes: the database stores the paths relative to the media
+# directory
+# Расширения файлов, которые синхронизирует сервисное обслуживание: в базе данных пути хранятся относительно директории
+# медиа
+_SYNC_EXTENSIONS = [
+    MessageFileTypes.IMAGE.default_ext,  # '.jpg'
+    MessageFileTypes.VIDEO.default_ext,  # '.mp4'
+    MessageFileTypes.CONTENT.default_ext  # '.html'
+]
+
+
+def _sync_local_files(request: Request, db_handler: DatabaseHandler, media_dir: Path) -> list[str]:
+    """
+    Steps 1 and 1a of the maintenance: compares the files of the database with the local files, reports the local files
+    without a record (they are only reported, to delete manually) and recreates the lost HTML files of messages.
+    Шаги 1 и 1а сервисного обслуживания: сверяет файлы базы данных с локальными, сообщает о локальных файлах без
+    записи (только сообщает, для ручного удаления) и пересоздает потерянные HTML файлы сообщений.
+
+    Args:
+        request: The request (the HTML files are rendered with the templates)
+        db_handler: The database handler
+        media_dir: The media directory
+    Returns:
+        The sorted paths of the files that are in the database but not in the local file system (the HTML files that
+        could not be restored are among them)
+    """
+    database_files = set(db_handler.get_file_list_by_extension(_SYNC_EXTENSIONS))
+    local_files = {path.relative_to(media_dir).as_posix() for ext in _SYNC_EXTENSIONS
+                   for path in media_dir.rglob(f'*{ext}') if path.is_file()}
+    # 1. Local files without a record in the database: only report them, with sizes, to delete manually
+    # 1. Локальные файлы без записи в базе данных: только сообщаем о них с размерами, для ручного удаления
+    orphan_files = sorted(local_files - database_files)
+    orphan_lines = [f'{name} ({_format_size((media_dir / name).stat().st_size)})'
+                    for name in orphan_files]
+    total_size = sum((media_dir / name).stat().st_size for name in orphan_files)
+    status_messages.mess_update('Synchronizing the list of local files with the database',
+                                f'Local files without a record in the database: {len(orphan_files)}'
+                                f'{f" ({_format_size(total_size)})" if orphan_files else ""}', True)
+    for line in limit_list(orphan_lines, GlobalConst.status_list_max_items):
+        status_messages.mess_update('', line)
+    # 1a. Recreate the HTML files of the messages that are in the database but not in the local file system:
+    # they are rendered from the database, so Telegram is not needed (and there is no limit as for downloading)
+    # 1а. Пересоздаем HTML файлы сообщений, которые есть в базе данных, но отсутствуют в локальной файловой системе:
+    # они строятся по базе данных, поэтому Telegram не нужен (и лимита, как у докачки, нет)
+    restored_count = 0
+    unrestored_lines = []
+    for file_path in sorted(database_files - local_files):
+        if Path(file_path).suffix != MessageFileTypes.CONTENT.default_ext:
+            continue
+        # The path is unique and every file record belongs to a message group (a foreign key, NOT NULL)
+        # Путь уникален, а каждая запись файла принадлежит группе сообщений (внешний ключ, NOT NULL)
+        db_file = db_handler.session.query(DbFile).filter_by(file_path=file_path).one()
+        try:
+            db_file.size = write_message_html(request, db_file.message_group, media_dir / file_path)
+        except OSError as error:
+            unrestored_lines.append(f'{file_path}: {error.strerror or error}')
+            continue
+        restored_count += 1
+    db_handler.session.commit()
+    if restored_count:
+        status_messages.mess_update('', f'HTML files restored: {restored_count}')
+    if unrestored_lines:
+        status_messages.mess_update('', f'HTML files not restored: {len(unrestored_lines)}')
+        for line in limit_list(unrestored_lines, GlobalConst.status_list_max_items):
+            status_messages.mess_update('', line)
+    return sorted(database_files - local_files)
+
+
+def _download_missing_files(tg_handler: TelegramHandler, db_handler: DatabaseHandler, media_dir: Path,
+                            missing_paths: list[str]) -> None:
+    """
+    Step 2 of the maintenance: downloads the files that are in the database but not in the local file system,
+    excluding the HTML files (step 1a restores them). Not more than `maintenance_max_downloads` per run: the lock is
+    held all this time, so a lost media directory must not freeze the application for minutes; the next run continues
+    with the rest.
+    Шаг 2 сервисного обслуживания: докачивает файлы, которые есть в базе данных, но отсутствуют в локальной файловой
+    системе, кроме HTML (их восстанавливает шаг 1а). Не больше `maintenance_max_downloads` за запуск: замок держится
+    все это время, поэтому потерянная директория медиа не должна подвешивать приложение на минуты; следующий запуск
+    продолжит с остатка.
+
+    Args:
+        tg_handler: The Telegram handler (downloads the files)
+        db_handler: The database handler
+        media_dir: The media directory
+        missing_paths: The paths of the files missing in the local file system (the result of step 1)
+    """
+    missing_files = []
+    skipped_count = 0
+    too_big_count = 0
+    for file_path in missing_paths:
+        if Path(file_path).suffix == MessageFileTypes.CONTENT.default_ext:
+            continue
+        if file_path in _failed_downloads:
+            skipped_count += 1
+            continue
+        downloaded_file = db_handler.get_file_by_local_path(file_path)
+        if downloaded_file and (downloaded_file['size'] or 0) > GlobalConst.button_download_size:
+            # A file over the limit is downloaded by the button "Download anyway", not by the maintenance
+            # Файл больше лимита загружается кнопкой «Download anyway», а не сервисным обслуживанием
+            too_big_count += 1
+        elif downloaded_file:
+            missing_files.append(downloaded_file)
+    batch = missing_files[:GlobalConst.maintenance_max_downloads]
+    if batch:
+        tg_handler.download_message_file_from_list(batch)
+        # A file that is still missing could not be downloaded (e.g. the message is deleted in Telegram): do not
+        # try it again until the restart, otherwise such files would take the whole limit of every run
+        # Файл, которого все еще нет, скачать не удалось (например, сообщение удалено в Telegram): повторно не
+        # пытаемся до перезапуска, иначе такие файлы занимали бы весь лимит каждого запуска
+        failed = [f['file_path'] for f in batch if not (media_dir / f['file_path']).exists()]
+        _failed_downloads.update(failed)
+        status_messages.mess_update('', f'Missing files processed: {len(batch)} of {len(missing_files)}, '
+                                        f'failed to download: {len(failed)}')
+        if len(missing_files) > len(batch):
+            status_messages.mess_update('', f'Limit of {GlobalConst.maintenance_max_downloads} files per run, '
+                                            f'run again to download the rest')
+    if too_big_count:
+        status_messages.mess_update('', f'Skipped {too_big_count} files over the limit of '
+                                        f'{format_file_size(GlobalConst.button_download_size)}')
+    if skipped_count:
+        status_messages.mess_update('', f'Skipped {skipped_count} files that could not be downloaded earlier '
+                                        f'(retried after the restart)')
+
+
+def _backup_database() -> None:
+    """
+    Step 3 of the maintenance: backs up the database (SQLite backup API: the database is in the WAL mode) and deletes
+    the oldest backups over the limit.
+    Шаг 3 сервисного обслуживания: резервная копия базы данных (SQLite backup API: база в режиме WAL) и удаление
+    самых старых копий сверх лимита.
+    """
+    database_file = Path(ProjectDirs.data_base_file)
+    database_backup = create_database_backup(database_file, Path(ProjectDirs.data_base_dir) / 'backup')
+    status_messages.mess_update('', 'Database backup created')
+    # Delete the oldest backups over the limit / Удаляем самые старые копии сверх лимита
+    deleted_backups, failed_backups = rotate_database_backups(
+        database_backup.parent, database_file.stem, database_file.suffix, GlobalConst.db_backup_keep)
+    if deleted_backups:
+        status_messages.mess_update('', f'Old backups removed: {deleted_backups} '
+                                        f'(the latest {GlobalConst.db_backup_keep} are kept)')
+    if failed_backups:
+        status_messages.mess_update('', f'Could not remove old backups: {", ".join(failed_backups)}')
+
+
+def _refresh_database_lists(db_handler: DatabaseHandler) -> dict[str, str]:
+    """
+    Step 4 of the maintenance: refreshes the lists of dialogs (the unused ones are deleted) and of tags (the usage is
+    recalculated, the unused ones are deleted), both sorted by the current settings.
+    Шаг 4 сервисного обслуживания: обновляет списки диалогов (неиспользуемые удаляются) и тегов (пересчет
+    использования, удаление неиспользуемых), оба с сортировкой по текущим установкам.
+
+    Args:
+        db_handler: The database handler
+    Returns:
+        The fragments of the database form to update (the dialog list and the tag list)
+    """
+    db_handler.all_dialogues_list = db_handler.get_dialog_list()
+    db_handler.current_state.dialog_list = db_handler.all_dialogues_list.copy()
+    db_handler.all_tags_list = db_handler.get_all_tag_list()
+    return {forms.db_message_filter.dialog_select: db_handler.get_select_content_string(
+                db_handler.current_state.dialog_list, 'dialog_id', 'title'),
+            forms.db_detail_tags.all_detail_tags: db_handler.get_all_tags_select()}
+
+
 @router.post('/db_database_maintenance')
 def db_database_maintenance(request: Request) -> JSONResponse:
     """
@@ -97,122 +261,25 @@ def db_database_maintenance(request: Request) -> JSONResponse:
            неиспользуемых)
     """
 
+    # The route only runs the stages in a row, under the lock: the work of each stage is in its own function, so that
+    # the route stays readable and every stage can be read (and tested) on its own
+    # Роут только по очереди запускает этапы под замком: работа каждого этапа в своей функции, чтобы роут оставался
+    # читаемым, а каждый этап можно было читать (и тестировать) отдельно
     with state_lock:
         tg_handler = get_tg_handler()
         db_handler = get_db_handler()
         media_dir = Path(ProjectDirs.media_dir)
-        # Files with the specified extensions: the database stores the paths relative to the media directory
-        # Файлы с указанными расширениями: в базе данных пути хранятся относительно директории медиа
-        file_ext_to_sync = [
-            MessageFileTypes.IMAGE.default_ext,  # '.jpg'
-            MessageFileTypes.VIDEO.default_ext,  # '.mp4'
-            MessageFileTypes.CONTENT.default_ext  # '.html'
-        ]
-        database_files = set(db_handler.get_file_list_by_extension(file_ext_to_sync))
-        local_files = {path.relative_to(media_dir).as_posix() for ext in file_ext_to_sync
-                       for path in media_dir.rglob(f'*{ext}') if path.is_file()}
-        # 1. Local files without a record in the database: only report them, with sizes, to delete manually
-        # 1. Локальные файлы без записи в базе данных: только сообщаем о них с размерами, для ручного удаления
-        orphan_files = sorted(local_files - database_files)
-        orphan_lines = [f'{name} ({_format_size((media_dir / name).stat().st_size)})'
-                        for name in orphan_files]
-        total_size = sum((media_dir / name).stat().st_size for name in orphan_files)
-        status_messages.mess_update('Synchronizing the list of local files with the database',
-                                    f'Local files without a record in the database: {len(orphan_files)}'
-                                    f'{f" ({_format_size(total_size)})" if orphan_files else ""}', True)
-        for line in limit_list(orphan_lines, GlobalConst.status_list_max_items):
-            status_messages.mess_update('', line)
-        # 1a. Recreate the HTML files of the messages that are in the database but not in the local file system:
-        # they are rendered from the database, so Telegram is not needed (and there is no limit as for downloading)
-        # 1а. Пересоздаем HTML файлы сообщений, которые есть в базе данных, но отсутствуют в локальной файловой системе:
-        # они строятся по базе данных, поэтому Telegram не нужен (и лимита, как у докачки, нет)
-        restored_count = 0
-        unrestored_lines = []
-        for file_path in sorted(database_files - local_files):
-            if Path(file_path).suffix != MessageFileTypes.CONTENT.default_ext:
-                continue
-            # The path is unique and every file record belongs to a message group (a foreign key, NOT NULL)
-            # Путь уникален, а каждая запись файла принадлежит группе сообщений (внешний ключ, NOT NULL)
-            db_file = db_handler.session.query(DbFile).filter_by(file_path=file_path).one()
-            try:
-                db_file.size = write_message_html(request, db_file.message_group, media_dir / file_path)
-            except OSError as error:
-                unrestored_lines.append(f'{file_path}: {error.strerror or error}')
-                continue
-            restored_count += 1
-        db_handler.session.commit()
-        if restored_count:
-            status_messages.mess_update('', f'HTML files restored: {restored_count}')
-        if unrestored_lines:
-            status_messages.mess_update('', f'HTML files not restored: {len(unrestored_lines)}')
-            for line in limit_list(unrestored_lines, GlobalConst.status_list_max_items):
-                status_messages.mess_update('', line)
-        # 2. Download the files that are in the database but not in the local file system, excluding HTML files.
-        # Not more than `maintenance_max_downloads` per run: the lock is held all this time, so a lost media directory
-        # must not freeze the application for minutes; the next run continues with the rest
-        # 2. Докачиваем файлы, которые есть в базе данных, но отсутствуют в локальной файловой системе, кроме HTML.
-        # Не больше `maintenance_max_downloads` за запуск: замок держится все это время, поэтому потерянная директория
-        # медиа не должна подвешивать приложение на минуты; следующий запуск продолжит с остатка
-        missing_files = []
-        skipped_count = 0
-        too_big_count = 0
-        for file_path in sorted(database_files - local_files):
-            if Path(file_path).suffix == MessageFileTypes.CONTENT.default_ext:
-                continue
-            if file_path in _failed_downloads:
-                skipped_count += 1
-                continue
-            downloaded_file = db_handler.get_file_by_local_path(file_path)
-            if downloaded_file and (downloaded_file['size'] or 0) > GlobalConst.button_download_size:
-                # A file over the limit is downloaded by the button "Download anyway", not by the maintenance
-                # Файл больше лимита загружается кнопкой «Download anyway», а не сервисным обслуживанием
-                too_big_count += 1
-            elif downloaded_file:
-                missing_files.append(downloaded_file)
-        batch = missing_files[:GlobalConst.maintenance_max_downloads]
-        if batch:
-            tg_handler.download_message_file_from_list(batch)
-            # A file that is still missing could not be downloaded (e.g. the message is deleted in Telegram): do not
-            # try it again until the restart, otherwise such files would take the whole limit of every run
-            # Файл, которого все еще нет, скачать не удалось (например, сообщение удалено в Telegram): повторно не
-            # пытаемся до перезапуска, иначе такие файлы занимали бы весь лимит каждого запуска
-            failed = [f['file_path'] for f in batch if not (media_dir / f['file_path']).exists()]
-            _failed_downloads.update(failed)
-            status_messages.mess_update('', f'Missing files processed: {len(batch)} of {len(missing_files)}, '
-                                            f'failed to download: {len(failed)}')
-            if len(missing_files) > len(batch):
-                status_messages.mess_update('', f'Limit of {GlobalConst.maintenance_max_downloads} files per run, '
-                                                f'run again to download the rest')
-        if too_big_count:
-            status_messages.mess_update('', f'Skipped {too_big_count} files over the limit of '
-                                            f'{format_file_size(GlobalConst.button_download_size)}')
-        if skipped_count:
-            status_messages.mess_update('', f'Skipped {skipped_count} files that could not be downloaded earlier '
-                                            f'(retried after the restart)')
-        # 3. Database backup / Резервное копирование базы данных
-        database_file = Path(ProjectDirs.data_base_file)
-        database_backup = create_database_backup(database_file, Path(ProjectDirs.data_base_dir) / 'backup')
-        status_messages.mess_update('', 'Database backup created')
-        # Delete the oldest backups over the limit / Удаляем самые старые копии сверх лимита
-        deleted_backups, failed_backups = rotate_database_backups(
-            database_backup.parent, database_file.stem, database_file.suffix, GlobalConst.db_backup_keep)
-        if deleted_backups:
-            status_messages.mess_update('', f'Old backups removed: {deleted_backups} '
-                                            f'(the latest {GlobalConst.db_backup_keep} are kept)')
-        if failed_backups:
-            status_messages.mess_update('', f'Could not remove old backups: {", ".join(failed_backups)}')
-        # 4. Update the list of dialogs in the database, sorting them according to current settings and removing the
-        # unused ones / Обновление списка диалогов в базе данных с сортировкой по текущим установкам и удалением
-        # неиспользуемых
-        db_handler.all_dialogues_list = db_handler.get_dialog_list()
-        db_handler.current_state.dialog_list = db_handler.all_dialogues_list.copy()
-        # Update list of tags in database, sorting them according to current settings and recalculating the number of
-        # uses / Обновление списка тегов в базе данных с сортировкой по текущим установкам и пересчетом количества
-        # использований
-        db_handler.all_tags_list = db_handler.get_all_tag_list()
-        # Updating dialogue lists and tags in the database form
-        # Обновление списков диалогов и тегов в форме базы данных
-        return ui_update({
-            forms.db_message_filter.dialog_select: db_handler.get_select_content_string(
-                db_handler.current_state.dialog_list, 'dialog_id', 'title'),
-            forms.db_detail_tags.all_detail_tags: db_handler.get_all_tags_select()})
+        # Steps 1 and 1a go together: both compare the database with the local files, and step 2 needs their result
+        # (the list of the missing files)
+        # Шаги 1 и 1а идут вместе: оба сверяют базу данных с локальными файлами, а шагу 2 нужен их результат (список
+        # отсутствующих файлов)
+        missing_paths = _sync_local_files(request, db_handler, media_dir)
+        # Step 2: download what is still missing (the HTML files are not downloaded, step 1a restored them)
+        # Шаг 2: докачиваем то, чего все еще нет (HTML не докачиваются, их восстановил шаг 1а)
+        _download_missing_files(tg_handler, db_handler, media_dir, missing_paths)
+        # Step 3: the backup goes after the changes of the steps above, so it holds the restored state
+        # Шаг 3: копия делается после изменений предыдущих шагов, поэтому содержит восстановленное состояние
+        _backup_database()
+        # Step 4: the lists of the database form are updated last (the unused dialogs and tags are deleted on the way)
+        # Шаг 4: списки формы базы данных обновляются последними (неиспользуемые диалоги и теги удаляются попутно)
+        return ui_update(_refresh_database_lists(db_handler))

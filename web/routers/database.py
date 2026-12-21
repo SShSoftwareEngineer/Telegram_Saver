@@ -9,6 +9,7 @@ import json
 import shutil
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
@@ -89,6 +90,64 @@ def db_get_details(request: Request, message_group_id: str) -> JSONResponse:
                               details.get('tags', []), 'id', 'name')})
 
 
+def _export_files(export_data: dict[str, Any], export_date_time: str) -> list[dict[str, Any]]:
+    """
+    Copies the files of an exported message to the folder named by the date and corrects their paths in `export_data`
+    (in place), so the exported HTML file can open them. The HTML file of the message itself is not exported. A file
+    that is missing on the disk is not copied: its path stays the one of the media storage.
+    Копирует файлы экспортируемого сообщения в папку с названием по дате и исправляет их пути в `export_data` (на
+    месте), чтобы их мог открыть экспортированный HTML файл. HTML файл самого сообщения не экспортируется. Файл,
+    которого нет на диске, не копируется: его путь остается путем в хранилище медиа.
+
+    Args:
+        export_data: the data of the message group (`DbMessageGroup.get_export_data`)
+        export_date_time: the name of the export folder (the date and time of the export)
+    Returns:
+        the files of the message for the JSON file (path, type, size, whether the file was copied)
+    """
+    json_files = []
+    for file in export_data.get('files', []):
+        # The HTML file of the message itself is not exported / HTML файл самого сообщения не экспортируется
+        if Path(file['file_path']).suffix == MessageFileTypes.CONTENT.default_ext:
+            continue
+        copied = (Path(ProjectDirs.media_dir) / file['file_path']).exists()
+        if copied:
+            new_file_path = Path(ProjectDirs.export_dir) / export_date_time / Path(file['file_path']).name
+            new_file_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(Path(ProjectDirs.media_dir) / file['file_path'], new_file_path)
+            file['file_path'] = (Path(export_date_time) / Path(file['file_path']).name).as_posix()
+        # `copied` is false for a file that is missing on the disk: its path is the one of the media storage
+        # `copied` ложно у файла, которого нет на диске: его путь - путь в хранилище медиа
+        json_files.append({'file_path': file['file_path'], 'type_name': file['type_name'], 'size': file['size'],
+                           'copied': copied})
+    return json_files
+
+
+def _json_message(export_data: dict[str, Any], json_files: list[dict[str, Any]]) -> dict[str, Any]:
+    """
+    Builds the record of a message group for the JSON file of the export (the fields for programs, the same names as
+    in the database)
+    Формирует запись группы сообщений для JSON файла экспорта (поля для программ, названия как в базе данных)
+
+    Args:
+        export_data: the data of the message group (`DbMessageGroup.get_export_data`)
+        json_files: the files of the message (the result of `_export_files`)
+    Returns:
+        the message record for the JSON file
+    """
+    return {'message_group_id': export_data['message_group_id'],
+            'date': export_data['date_iso'],
+            'dialog_id': export_data['dialog_id'],
+            'dialog_title': export_data['dialog_title'],
+            'source_chat_id': export_data['source_chat_id'],
+            'source_chat_title': export_data['source_chat_title'],
+            'sender_id': export_data['sender_id'],
+            'text': export_data['text'],
+            'html': export_data['html'],
+            'tags': export_data['tags'],
+            'files': json_files}
+
+
 def export_groups(request: Request, message_group_ids: list[str]) -> int:
     """
     Exports the message groups to `exported_messages/`: the HTML file for reading and the JSON file with the same
@@ -104,9 +163,9 @@ def export_groups(request: Request, message_group_ids: list[str]) -> int:
                                 new_list=True)
     # Querying the database for message groups to be exported (read only, no transaction is needed)
     # Запрос в базу данных групп сообщений, подлежащих экспорту (только чтение, транзакция не нужна)
-    stmt = (select(DbMessageGroup).where(DbMessageGroup.grouped_id.in_(message_group_ids))
-            .order_by(DbMessageGroup.date))
-    query_result = db_handler.session.execute(stmt).scalars().all()
+    query_result = db_handler.session.execute(
+        select(DbMessageGroup).where(DbMessageGroup.grouped_id.in_(message_group_ids)).order_by(DbMessageGroup.date)
+    ).scalars().all()
     exported_messages = []
     json_messages = []
     # Generating a subdirectory name based on the current date and time for exporting files
@@ -117,51 +176,30 @@ def export_groups(request: Request, message_group_ids: list[str]) -> int:
     export_date_time = clean_file_path(now.strftime(GlobalConst.message_datetime_format)) or ''
     for counter, result in enumerate(query_result, start=1):
         export_data = result.get_export_data()
-        json_files = []
-        # Correcting file paths so they can be opened from an exported HTML file
-        # Коррекция путей к файлам для возможности открытия из экспортированного HTML файла
-        for file in export_data.get('files', []):
-            # The HTML file of the message itself is not exported / HTML файл самого сообщения не экспортируется
-            if Path(file['file_path']).suffix == MessageFileTypes.CONTENT.default_ext:
-                continue
-            copied = (Path(ProjectDirs.media_dir) / file['file_path']).exists()
-            if copied:
-                new_file_path = Path(ProjectDirs.export_dir) / export_date_time / Path(file['file_path']).name
-                new_file_path.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(Path(ProjectDirs.media_dir) / file['file_path'], new_file_path)
-                file['file_path'] = (Path(export_date_time) / Path(file['file_path']).name).as_posix()
-            # `copied` is false for a file that is missing on the disk: its path is the one of the media storage
-            # `copied` ложно у файла, которого нет на диске: его путь - путь в хранилище медиа
-            json_files.append({'file_path': file['file_path'], 'type_name': file['type_name'], 'size': file['size'],
-                               'copied': copied})
+        # The work on one message is in two functions, so this loop only shows the order: the files are copied first
+        # (their paths in `export_data` are corrected for the exported HTML file), then the JSON record is built from
+        # the corrected data and the list of the copied files
+        # Работа над одним сообщением разнесена по двум функциям, поэтому цикл лишь показывает порядок: сначала
+        # копируются файлы (их пути в `export_data` исправляются для экспортируемого HTML файла), затем по
+        # исправленным данным и списку скопированных файлов строится запись для JSON
+        json_files = _export_files(export_data, export_date_time)
         exported_messages.append(export_data)
-        json_messages.append({'message_group_id': export_data['message_group_id'],
-                              'date': export_data['date_iso'],
-                              'dialog_id': export_data['dialog_id'],
-                              'dialog_title': export_data['dialog_title'],
-                              'source_chat_id': export_data['source_chat_id'],
-                              'source_chat_title': export_data['source_chat_title'],
-                              'sender_id': export_data['sender_id'],
-                              'text': export_data['text'],
-                              'html': export_data['html'],
-                              'tags': export_data['tags'],
-                              'files': json_files})
+        json_messages.append(_json_message(export_data, json_files))
         status_messages.mess_update('', f'Export message {counter} of {len(message_group_ids)}')
     # Rendering a page with exported messages and saving it to a file. The export folder is created here too:
     # without copied files nothing else creates it (Flask failed with FileNotFoundError on the first export)
     # Рендеринг страницы с экспортированными сообщениями и сохранение её в файл. Папка экспорта создается и здесь:
     # без скопированных файлов ее больше никто не создает (Flask падал с FileNotFoundError при первом экспорте)
-    html_content = render_fragment(request, 'export_multiple_messages.html',
-                                   exported_messages=exported_messages,
-                                   export_date=now.strftime(GlobalConst.message_datetime_format))
-    json_content = json.dumps({'exported_at': now.astimezone().isoformat(timespec='seconds'),
-                               'total_messages': len(json_messages),
-                               'messages': json_messages}, ensure_ascii=False, indent=2)
     export_dir = Path(ProjectDirs.export_dir)
     export_dir.mkdir(parents=True, exist_ok=True)
     base_name = f'{export_date_time} - {len(exported_messages)} messages'
-    (export_dir / f'{base_name}.html').write_text(html_content, encoding='utf-8')
-    (export_dir / f'{base_name}.json').write_text(json_content, encoding='utf-8')
+    (export_dir / f'{base_name}.html').write_text(
+        render_fragment(request, 'export_multiple_messages.html', exported_messages=exported_messages,
+                        export_date=now.strftime(GlobalConst.message_datetime_format)), encoding='utf-8')
+    (export_dir / f'{base_name}.json').write_text(
+        json.dumps({'exported_at': now.astimezone().isoformat(timespec='seconds'),
+                    'total_messages': len(json_messages), 'messages': json_messages}, ensure_ascii=False, indent=2),
+        encoding='utf-8')
     # Status bar update / Обновление строки статуса
     status_messages.mess_update('', f'{len(exported_messages)} messages exported to HTML and JSON files')
     return len(exported_messages)
