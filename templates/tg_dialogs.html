@@ -15,13 +15,18 @@ Variables:
 {# Displaying a list of Telegram dialogs as hyperlinks / Вывод списка диалогов Telegram в виде гиперссылок #}
 <ul class="dialogs-messages-list chat-list">
     {% for tg_dialog in tg_dialogs %}
+        {# A deleted account has no name: the list shows "Deleted account" and the ID, the title itself is not changed
+           (it is part of the directory name and goes to the database) #}
+        {# У удаленного аккаунта нет имени: список показывает «Deleted account» и ID, само название не меняется (оно входит
+           в имя каталога и попадает в базу данных) #}
+        {% set shown_title = 'Deleted account · ' ~ tg_dialog.dialog_id if tg_dialog.is_deleted else tg_dialog.title %}
         <li class="{{ loop.cycle('alternating-lines-white', 'alternating-lines-gray') }}">
             <a href="/tg_messages/{{ tg_dialog.dialog_id }}"
                onclick="loadURL('{{ url_for('tg_get_messages', dialog_id=tg_dialog.dialog_id) }}'); return false;">
-                {{ avatar(tg_dialog.dialog_id, tg_dialog.title) }}
+                {{ avatar(tg_dialog.dialog_id, shown_title) }}
                 {# "Saved Messages" (the chat with yourself) is bold #}
                 {# «Избранное» (чат с самим собой) выделено жирным #}
-                <span class="dialog-title{% if tg_me and tg_dialog.dialog_id == tg_me.id %} favorites-title{% endif %}">{{ tg_dialog.title }}</span>
+                <span class="dialog-title{% if tg_me and tg_dialog.dialog_id == tg_me.id %} favorites-title{% endif %}">{{ shown_title }}</span>
             </a>
         </li>
     {% endfor %}

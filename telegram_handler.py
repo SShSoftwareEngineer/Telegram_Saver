@@ -101,6 +101,7 @@ class TgDialog:
         photo_id (int | None): ID of the current photo (avatar) of the chat, None if it has no photo
         entity (Any): Telethon entity of the chat (to download the avatar)
         folder_kind (str): the kind of the chat for the rules of the folders (`FOLDER_KIND_*`)
+        is_deleted (bool): the chat is with a deleted account (Telegram gives no name: the title is `<No Title>`)
         archived (bool): the chat is in the archive
         muted (bool): the notifications of the chat are turned off
         has_unread (bool): the chat has unread messages (or is marked as unread)
@@ -145,6 +146,7 @@ class TgDialog:
             is_user=getattr(dialog, 'is_user', None) is True, is_group=getattr(dialog, 'is_group', None) is True,
             is_channel=getattr(dialog, 'is_channel', None) is True,
             is_bot=getattr(self.entity, 'bot', None) is True, is_contact=getattr(self.entity, 'contact', None) is True)
+        self.is_deleted = getattr(self.entity, 'deleted', None) is True
         self.archived = getattr(dialog, 'archived', None) is True
         raw_dialog = getattr(dialog, 'dialog', None)
         self.muted = self.is_muted(getattr(getattr(raw_dialog, 'notify_settings', None), 'mute_until', None))

@@ -248,3 +248,19 @@ def test_refresh_redraws_the_folder_choice(client: TestClient, tg_handler: Simpl
     assert block.index('All chats') < block.index('Work') < block.index('Not in any folder')
     assert 'Family &amp; friends' in block  # escaped / экранировано
     assert '<option value="5" selected>' in block and '<option value="2" selected>' not in block
+
+
+def test_deleted_account_is_labelled_in_the_list_but_keeps_its_title(client: TestClient,
+                                                                      tg_handler: SimpleNamespace) -> None:
+    """A chat with a deleted account is flagged from the Telethon entity; the list shows "Deleted account" and the ID,
+    while the title (the directory name, the database) stays as it is / Чат с удаленным аккаунтом помечается
+    флагом; список показывает «Deleted account» и ID, а само название не меняется"""
+    assert not make_tg_dialog().is_deleted
+    dialog = fake_dialog(1234567890, '', kind='user')
+    dialog.entity.deleted = True
+    deleted = TgDialog(dialog)
+    assert deleted.is_deleted
+    tg_handler.get_dialog_list.return_value = [deleted, make_tg_dialog(11, 'Friend')]
+    page = ui(client.post('/tg_dialogs'))['tg_dialogs']
+    assert 'Deleted account · 1234567890' in page and 'Friend' in page
+    assert deleted.title == GlobalConst.dialog_no_title
