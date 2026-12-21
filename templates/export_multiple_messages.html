@@ -1,5 +1,7 @@
 {#
 Export one or more saved messages from the database.
+Экспорт одного или нескольких сохраненных сообщений из БД.
+
 Variables:
   - export_date: date and time of export
   - exported_messages: list of messages to be exported
@@ -123,7 +125,8 @@ Variables:
         {# Displaying the message text / Вывод текста сообщения #}
         {% if message.html %}
             <br>
-            {# Safe HTML built by render_message_html when the message was received / Безопасный HTML из render_message_html #}
+            {# Safe HTML built by render_message_html when the message was received #}
+            {# Безопасный HTML из render_message_html #}
             {{ message.html|safe }}
         {% endif %}
 
@@ -132,7 +135,8 @@ Variables:
             <br>
             <div class="media-files-area">
                 {% for message_file in message.files %}
-                    {# Image, video, audio, or a link to a file of an unknown type / Изображение, видео, аудио или ссылка #}
+                    {# Image, video, audio, or a link to a file of an unknown type #}
+                    {# Изображение, видео, аудио или ссылка #}
                     {{ media_file(message_file.alt_text, message_file.file_path, message_file.file_path.rsplit('/', 1)[-1],
                                   message_file.size, message.files|length>1) }}
                 {% endfor %}

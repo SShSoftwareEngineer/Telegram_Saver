@@ -1,5 +1,7 @@
 {#
 Display a list of message groups for the selected dialogue from the database.
+Показывает список групп сообщений выбранного диалога из БД.
+
 Variables:
   - db_messages: list of message groups
   - message_grouped_id: name of the hidden field for grouped_id of the message group
@@ -23,7 +25,8 @@ Variables:
         {# Style of alternation of message group backgrounds / Стиль чередования фонов групп сообщений  #}
         <li class="{{ loop.cycle('alternating-lines-white', 'alternating-lines-gray') }}">
 
-            {# Forming the date and time of a message as a reference / Формирование даты и времени сообщения как ссылки #}
+            {# Forming the date and time of a message as a reference #}
+            {# Формирование даты и времени сообщения как ссылки #}
             {% set message_date = db_message.date|local_dt(constants.message_datetime_format) %}
 
             {# Link to message details for loading / Ссылка на детали сообщения для загрузки #}
@@ -34,17 +37,18 @@ Variables:
             {# Displaying the beginning of the dialog title / Вывод начала названия диалога #}
             <span style="color: #777777">&nbsp;&nbsp;|&nbsp;&nbsp; {{ avatar(db_message.dialog.dialog_id, db_message.dialog.title, True) }} {{ db_message.dialog.title|truncate(constants.truncated_title_length) }}</span>
 
-            {# Creating a checkbox for marking for export or deletion / Создание чекбокса для отметки на экспорт или удаление #}
+            {# Creating a checkbox for marking for export or deletion #}
+            {# Создание чекбокса для отметки на экспорт или удаление #}
             <span class="message-checkbox">
                 {% set checkbox_name = constants.select_in_database+' '+db_message.grouped_id %}
-                <input type="checkbox" class="db-message-checkbox"
+                <input type="checkbox" class="{{ form_ctrl_cfg.db_checkbox_list.db_checkbox_list }}"
                        id="{{ checkbox_name }}" name="{{ checkbox_name }}"
-                       onchange="updateCheckboxCounter('.db-message-checkbox', 'db-messages-count');">
+                       onchange="updateCheckboxCounter('.{{ form_ctrl_cfg.db_checkbox_list.db_checkbox_list }}', '{{ form_ctrl_cfg.db_page.messages_count }}');">
                 <label for="{{ checkbox_name }}">{{ constants.check_in_db_label }}</label>
             </span>
 
-            {# Displaying the beginning of the text; the messages of the account owner are indented, as in the
-               Telegram list / Вывод начального фрагмента текста; сообщения владельца аккаунта с отступом, как в списке Telegram #}
+            {# Displaying the beginning of the text; the messages of the account owner are indented, as in the Telegram list
+               Вывод начального фрагмента текста; сообщения владельца аккаунта с отступом, как в списке Telegram #}
             {% if db_message.plain_text %}
                 {# The plain text is cut and escaped automatically (no |safe); the line breaks come from the CSS
                    Обычный текст обрезается и экранируется автоматически (без |safe); переводы строк - через CSS #}
@@ -53,7 +57,8 @@ Variables:
                 </div>
             {% endif %}
 
-            {# Displaying information about files in a message group / Вывод строки информации о файлах в группе сообщений #}
+            {# Displaying information about files in a message group #}
+            {# Вывод строки информации о файлах в группе сообщений #}
             {# The line is formed from the files of the group, it is not stored
                Строка формируется по файлам группы, она не хранится #}
             {% set files_summary = format_files_report(db_message.files|map(attribute='file_type_id')) %}

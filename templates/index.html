@@ -1,5 +1,7 @@
 {#
 Application home page.
+Главная страница приложения.
+
 Variables:
 - profile_title: the active profile (the profile name and the account name), shown in the tab bar
 - the lists (tg_dialogs, tg_messages, db_messages) and the filter dates come from the context processor; a counter
@@ -40,8 +42,8 @@ Variables:
         <div id="tab1" class="tab-content" style="display: block;">
             <div class="tg-container-tab_1">
                 <div class="header tg-filter_h">Filters</div>
-                <div class="header tg-chat_h">Chats&nbsp;<span id="tg-chats-count">{% if tg_dialogs %}({{ tg_dialogs|length }}){% endif %}</span></div>
-                <div class="header tg-message_h">Messages&nbsp;<span id="tg-messages-count">{% if tg_messages %}({{ tg_messages|length }}){% endif %}</span></div>
+                <div class="header tg-chat_h">Chats&nbsp;<span id="{{ form_ctrl_cfg.tg_page.chats_count }}">{% if tg_dialogs %}({{ tg_dialogs|length }}){% endif %}</span></div>
+                <div class="header tg-message_h">Messages&nbsp;<span id="{{ form_ctrl_cfg.tg_page.messages_count }}">{% if tg_messages %}({{ tg_messages|length }}){% endif %}</span></div>
                 <div class="header tg-detail_h">Message Details</div>
                 <div class="grid tg-filters">
                     {# Filters for Telegram chats and messages / Фильтры для диалогов и сообщений Telegram #}
@@ -58,7 +60,7 @@ Variables:
                     </button>
                 </div>
                 <div class="tg-chats">
-                    <div class="grid scroll" id="tg_dialogs">
+                    <div class="grid scroll" id="{{ form_ctrl_cfg.tg_page.dialogs }}">
                         {# Displaying the list of Telegram dialogs / Вывод списка диалогов Telegram #}
                         {% if tg_dialogs %}
                             {% include "tg_dialogs.html" %}
@@ -76,10 +78,11 @@ Variables:
                    показан (заполняет сервер, см. tg_source_filter.html и CSS) #}
                 <div class="tg-source" id="{{ form_ctrl_cfg.tg_message_filter.source_filter }}">{% include "tg_source_filter.html" %}</div>
                 <div class="tg-messages">
-                    {# The splitter between the chat list and the message list / Разделитель между чатами и сообщениями #}
+                    {# The splitter between the chat list and the message list #}
+                    {# Разделитель между чатами и сообщениями #}
                     <div class="col-splitter" role="separator" aria-orientation="vertical" tabindex="0"
                          title="Drag to resize, double-click to reset" data-key="tg" data-index="0"></div>
-                    <div class="grid scroll" id="tg_messages">
+                    <div class="grid scroll" id="{{ form_ctrl_cfg.tg_page.messages }}">
                         {# Displaying a list of Telegram message groups / Вывод списка групп сообщений Telegram #}
                         {% if tg_messages %}
                             {% include "tg_messages.html" %}
@@ -94,7 +97,7 @@ Variables:
                     <div class="col-splitter" role="separator" aria-orientation="vertical" tabindex="0"
                          title="Drag to resize, double-click to reset" data-key="tg" data-index="1"></div>
                     {# Details of selected Telegram message / Детали выбранного сообщения Telegram #}
-                    <div class="grid scroll" id="tg_details">
+                    <div class="grid scroll" id="{{ form_ctrl_cfg.tg_page.details }}">
                         {% if tg_details %}
                             {% include "tg_details.html" %}
                         {% endif %}
@@ -107,7 +110,7 @@ Variables:
         <div id="tab2" class="tab-content">
             <div class="db-container-tab_2">
                 <div class="header db-filters_h"> Filters</div>
-                <div class="header db-messages_h">Messages&nbsp;<span id="db-messages-count">{% if db_messages %}({{ db_messages|length }}){% endif %}</span></div>
+                <div class="header db-messages_h">Messages&nbsp;<span id="{{ form_ctrl_cfg.db_page.messages_count }}">{% if db_messages %}({{ db_messages|length }}){% endif %}</span></div>
                 <div class="header db-details_h">Message details</div>
                 <div class="header db-tags_h">Tags</div>
                 <div class="grid db-filters">
@@ -119,14 +122,15 @@ Variables:
                        Панель действий над списком групп сообщений из базы данных #}
                     {% include "db_action_bar.html" %}
                 </div>
-                {# The filter by the source chat: its own grid cell under the buttons, shown only while the dialog filter
-                   is "Saved Messages" alone (see db_source_filter.html, syncDbSourceFilter and the CSS)
+                {# The filter by the source chat: its own grid cell under the buttons, shown only while the dialog
+                   filter is "Saved Messages" alone (see db_source_filter.html, syncDbSourceFilter and the CSS)
                    Фильтр по чату-источнику: своя ячейка сетки под кнопками, показывается, только пока в фильтре
                    диалогов выбрано одно «Избранное» (см. db_source_filter.html, syncDbSourceFilter и CSS) #}
                 <div class="db-source" id="{{ form_ctrl_cfg.db_message_filter.source_filter }}">{% include "db_source_filter.html" %}</div>
                 <div class="db-messages">
-                    {# Displaying a list of message groups from the database / Вывод списка групп сообщений из базы данных #}
-                    <div class="grid scroll" id="db_messages">
+                    {# Displaying a list of message groups from the database #}
+                    {# Вывод списка групп сообщений из базы данных #}
+                    <div class="grid scroll" id="{{ form_ctrl_cfg.db_page.messages }}">
                         {% if db_messages %}
                             {% set context = db_messages %}
                             {% include "db_messages.html" with context %}
@@ -138,7 +142,7 @@ Variables:
                     <div class="col-splitter" role="separator" aria-orientation="vertical" tabindex="0"
                          title="Drag to resize, double-click to reset" data-key="db" data-index="0"></div>
                     {# Details of the selected message from the database / Детали выбранного сообщения из базы данных #}
-                    <div class="grid scroll" id="db_details">
+                    <div class="grid scroll" id="{{ form_ctrl_cfg.db_page.details }}">
                         {% if db_details %}
                             {% set context = db_details %}
                             {% include "db_details.html" with context %}
@@ -158,16 +162,24 @@ Variables:
     {# Status bar with custom CSSGrid / Строка статуса с собственным CSSGrid #}
 
     <div class="status-bar-grid">
-        <div id="sb_operation" class="status-section">
+        <div id="{{ form_ctrl_cfg.status_bar.operation }}" class="status-section">
             <strong>Operation: </strong>
         </div>
         <div class="status-section">
-            <label for="sb_report"><strong>Report:</strong></label>
-            <select id="sb_report" style="width: 100%;">
+            <label for="{{ form_ctrl_cfg.status_bar.report }}"><strong>Report:</strong></label>
+            <select id="{{ form_ctrl_cfg.status_bar.report }}" style="width: 100%;">
             </select>
         </div>
     </div>
 </div>
+
+{#
+The IDs of the page elements and the form configurations of the buttons (web/forms.py): the script reads them
+from `UI`. Must stand before my_scripts.js.
+ID элементов страницы и конфигурации форм кнопок (web/forms.py): скрипт читает их из `UI`. Должен стоять раньше
+my_scripts.js.
+#}
+<script>const UI = {{ ui_config|tojson }};</script>
 
 {# Using a JavaScript function file / Подключение файла функций JavaScript #}
 <script src="{{ url_for('static', filename='js/my_scripts.js') }}"></script>

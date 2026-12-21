@@ -9,7 +9,7 @@ errors in the status bar (no `alert`) and makes the pressed button busy for the 
 
 from pathlib import Path
 from fastapi.testclient import TestClient
-from config import FormCfg
+from web import forms
 from web.ui import ui_content, ui_update
 
 SCRIPT = Path(__file__).resolve().parent.parent / 'static' / 'js' / 'my_scripts.js'
@@ -45,7 +45,7 @@ def test_routes_answer_by_the_contract(client: TestClient, db_handler, tg_handle
         assert set(body) <= SECTIONS, response.url
         assert all(isinstance(value, str) for value in body.get('html', {}).values())
     assert 'tg_dialogs' in responses[0].json()['html']
-    assert FormCfg.db_detail_tags['all_detail_tags'] in responses[2].json()['html']
+    assert forms.db_detail_tags.all_detail_tags in responses[2].json()['html']
 
 
 def test_error_has_the_error_key_and_no_sections(client: TestClient):
@@ -70,8 +70,8 @@ def test_script_shows_errors_in_the_status_bar_without_alert():
     script = SCRIPT.read_text(encoding='utf-8')
     code = '\n'.join(line for line in script.splitlines() if not line.lstrip().startswith('//'))
     assert 'alert(' not in code
-    assert 'showRequestError(error)' in code and "getElementById('sb_operation')" in code
-    assert code.count('fetch(') == 2  # `requestJSON` and the status poll
+    assert 'showRequestError(error)' in code and 'getElementById(UI.ids.status_bar.operation)' in code
+    assert code.count('fetch(') == 2  # `requestJSON` and the status poll / `requestJSON` и опрос статуса
     assert 'data.error' in code
 
 

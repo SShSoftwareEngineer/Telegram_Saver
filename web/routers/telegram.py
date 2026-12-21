@@ -7,10 +7,12 @@ Every route is a regular `def` (Starlette runs it in a thread) and holds the glo
 
 from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
-from config import FormCfg, GlobalConst, MessageFileTypes, ProjectDirs
+from fastapi.responses import JSONResponse
+from config import GlobalConst, MessageFileTypes, ProjectDirs
 from utils import format_file_size, status_messages
-from telegram_handler import DOWNLOAD_CONFIRM, get_tg_handler, make_progress_reporter, TgDialog, TgFile
+from telegram_handler import DOWNLOAD_CONFIRM, get_tg_handler, make_progress_reporter, TgFile
 from database_handler import get_db_handler, DbDialog, DbMessageGroup, DbFile, DbDialogType, DbFileType
+from web import forms
 from web.deps import FormDep, form_list, form_str, render_fragment, state_lock
 from web.message_html import write_message_html
 from web.ui import ui_update
@@ -31,8 +33,8 @@ def tg_get_dialogs(request: Request) -> JSONResponse:
         tg_handler.current_state.dialog_list = tg_handler.get_dialog_list()
         # Updating the list of dialogs and the dialog count counter
         # Обновление списка диалогов и счетчика количества диалогов
-        return ui_update({'tg_dialogs': render_fragment(request, 'tg_dialogs.html'),
-                          'tg-chats-count': f'({len(tg_handler.current_state.dialog_list)})', })
+        return ui_update({forms.tg_page.dialogs: render_fragment(request, 'tg_dialogs.html'),
+                          forms.tg_page.chats_count: f'({len(tg_handler.current_state.dialog_list)})', })
 
 
 @router.get('/tg_messages/{dialog_id}')
@@ -68,10 +70,10 @@ def tg_get_messages(request: Request, dialog_id: int) -> JSONResponse:
         # Обновление списка сообщений, счетчика сообщений и очистка деталей текущего сообщения
         # The filter by the source chat is shown only in "Saved Messages" (the fragment is empty in the other dialogs)
         # Фильтр по чату-источнику показывается только в «Избранном» (в остальных диалогах фрагмент пуст)
-        return ui_update({'tg_messages': render_fragment(request, 'tg_messages.html'),
-                          'tg-messages-count': f'({len(tg_handler.current_state.message_group_list)})',
-                          'tg_source_filter': render_fragment(request, 'tg_source_filter.html'),
-                          'tg_details': '', })
+        return ui_update({forms.tg_page.messages: render_fragment(request, 'tg_messages.html'),
+                          forms.tg_page.messages_count: f'({len(tg_handler.current_state.message_group_list)})',
+                          forms.tg_message_filter.source_filter: render_fragment(request, 'tg_source_filter.html'),
+                          forms.tg_page.details: '', })
 
 
 @router.get('/tg_details/{dialog_id}/{message_group_id}')
@@ -87,7 +89,7 @@ def tg_get_details(request: Request, dialog_id: int, message_group_id: str) -> J
         tg_handler = get_tg_handler()
         tg_handler.current_state.message_details = tg_handler.get_message_detail(dialog_id, message_group_id)
         # Updating message details / Обновление деталей сообщения
-        return ui_update({'tg_details': render_fragment(request, 'tg_details.html')})
+        return ui_update({forms.tg_page.details: render_fragment(request, 'tg_details.html')})
 
 
 @router.post('/tg_download_file/{dialog_id}/{message_group_id}')
@@ -108,7 +110,7 @@ def tg_download_file(request: Request, dialog_id: int, message_group_id: str, fi
         except LookupError as error:
             raise HTTPException(status_code=404, detail=str(error)) from error
         # Updating message details: now with the file / Обновление деталей сообщения: теперь с файлом
-        return ui_update({'tg_details': render_fragment(request, 'tg_details.html')})
+        return ui_update({forms.tg_page.details: render_fragment(request, 'tg_details.html')})
 
 
 @router.post('/tg_dialog_apply_filters')
@@ -117,16 +119,16 @@ def tg_dialog_apply_filters(request: Request, form: FormDep) -> JSONResponse:
     Getting a list of Telegram chats using filters
     Получение списка диалогов Telegram с применением фильтров
     """
-    form_cfg = FormCfg.tg_dialog_filter
+    form_cfg = forms.tg_dialog_filter
     with state_lock:
         tg_handler = get_tg_handler()
         # Setting Telegram dialog filter values based on values from the form
         # Установка значений фильтров диалогов Telegram по значениям из формы
         dial_filter = tg_handler.dialog_sort_filter
-        dial_filter.sort_field(form_str(form, form_cfg['sorting_field']))
-        dial_filter.sort_order(form_str(form, form_cfg['sorting_order']))
-        dial_filter.dialog_type(form_str(form, form_cfg['dialog_type']))
-        dial_filter.title_query(form_str(form, form_cfg['dialog_title_query']))
+        dial_filter.sort_field(form_str(form, form_cfg.sorting_field))
+        dial_filter.sort_order(form_str(form, form_cfg.sorting_order))
+        dial_filter.dialog_type(form_str(form, form_cfg.dialog_type))
+        dial_filter.title_query(form_str(form, form_cfg.dialog_title_query))
         # Getting a list of dialogs using filters / Получение списка диалогов с применением фильтров
         tg_handler.current_state.dialog_list = tg_handler.get_dialog_list()
         # Clearing the message list and message details in the current state of the client
@@ -139,9 +141,10 @@ def tg_dialog_apply_filters(request: Request, form: FormDep) -> JSONResponse:
         # the filter by the source chat
         # Обновление списка диалогов и счетчика диалогов, очистка списка сообщений, деталей сообщения, счетчика
         # сообщений и фильтра по чату-источнику
-        return ui_update({'tg_dialogs': render_fragment(request, 'tg_dialogs.html'),
-                          'tg-chats-count': f'({len(tg_handler.current_state.dialog_list)})',
-                          'tg-messages-count': '', 'tg_messages': '', 'tg_source_filter': '', 'tg_details': '', })
+        return ui_update({forms.tg_page.dialogs: render_fragment(request, 'tg_dialogs.html'),
+                          forms.tg_page.chats_count: f'({len(tg_handler.current_state.dialog_list)})',
+                          forms.tg_page.messages_count: '', forms.tg_page.messages: '',
+                          forms.tg_message_filter.source_filter: '', forms.tg_page.details: '', })
 
 
 @router.post('/tg_message_apply_filters')
@@ -150,30 +153,32 @@ def tg_message_apply_filters(request: Request, form: FormDep) -> JSONResponse:
     Getting a list of messages from the current Telegram chat using filters
     Получение списка сообщений текущего диалога Telegram с применением фильтров
     """
-    form_cfg = FormCfg.tg_message_filter
+    form_cfg = forms.tg_message_filter
     with state_lock:
         tg_handler = get_tg_handler()
         # Setting current dialog Telegram message list filter values based on values from the form
         # Установка значений фильтров списка сообщений текущего диалога Telegram по значениям из формы
         mess_filter = tg_handler.message_sort_filter
-        mess_filter.sort_order = form_str(form, form_cfg['sorting_order'])
-        mess_filter.date_from = form_str(form, form_cfg['date_from'])
-        mess_filter.date_to = form_str(form, form_cfg['date_to'])
-        mess_filter.message_query = form_str(form, form_cfg['message_query'])
-        mess_filter.selected_source_list = form_list(form, form_cfg['source_select'])
+        mess_filter.sort_order = form_str(form, form_cfg.sorting_order)
+        mess_filter.date_from = form_str(form, form_cfg.date_from)
+        mess_filter.date_to = form_str(form, form_cfg.date_to)
+        mess_filter.message_query = form_str(form, form_cfg.message_query)
+        mess_filter.selected_source_list = form_list(form, form_cfg.source_select)
         # Getting a list of messages using filters / Получение списка сообщений с применением фильтров
-        tg_handler.current_state.message_group_list = tg_handler.get_message_group_list(
-            tg_handler.current_state.selected_dialog_id)  # type: ignore[arg-type]
+        dialog_id = tg_handler.current_state.selected_dialog_id
+        if dialog_id is None:
+            raise HTTPException(status_code=409, detail='No chat is selected')
+        tg_handler.current_state.message_group_list = tg_handler.get_message_group_list(dialog_id)
         # Clearing the message details window / Очистка окна деталей сообщения
         tg_handler.current_state.message_details = None
         # Updating the message list, message counter, and clearing the message details
         # Обновление списка сообщений, счетчика сообщений и очистка деталей сообщения
         # The filter list is redrawn with the selection kept (the options come from all the loaded messages)
         # Список фильтра перерисовывается с сохранением выбора (пункты берутся из всех загруженных сообщений)
-        return ui_update({'tg_messages': render_fragment(request, 'tg_messages.html'),
-                          'tg-messages-count': f'({len(tg_handler.current_state.message_group_list)})',
-                          'tg_source_filter': render_fragment(request, 'tg_source_filter.html'),
-                          'tg_details': '', })
+        return ui_update({forms.tg_page.messages: render_fragment(request, 'tg_messages.html'),
+                          forms.tg_page.messages_count: f'({len(tg_handler.current_state.message_group_list)})',
+                          forms.tg_message_filter.source_filter: render_fragment(request, 'tg_source_filter.html'),
+                          forms.tg_page.details: '', })
 
 
 def save_groups(request: Request, selected_messages_ids: list[str]) -> dict[str, str]:
@@ -186,11 +191,11 @@ def save_groups(request: Request, selected_messages_ids: list[str]) -> dict[str,
     tg_handler = get_tg_handler()
     db_handler = get_db_handler()
     message_groups = tg_handler.current_state.message_group_list
-    if message_groups is None:
-        # No dialog has been opened yet, so there is nothing to save: an empty JSON changes nothing on the page.
-        # Flask failed here with a TypeError (500).
-        # Диалог еще не открывался, сохранять нечего: пустой JSON ничего не меняет на странице.
-        # Во Flask здесь возникала ошибка TypeError (500).
+    if not message_groups:
+        # No dialog has been opened yet (or it is empty), so there is nothing to save: an empty JSON changes nothing on
+        # the page. Flask failed here with a TypeError (500).
+        # Диалог еще не открывался (или он пуст), сохранять нечего: пустой JSON ничего не меняет на странице. Во Flask
+        # здесь возникала ошибка TypeError (500).
         return {}
     # Processing the list of message groups in the current state of the client
     # Обработка списка групп сообщений в текущего состояния клиента
@@ -207,8 +212,9 @@ def save_groups(request: Request, selected_messages_ids: list[str]) -> dict[str,
         # где `commit` вызывался для каждой группы). Транзакцию сессия начинает сама при первом запросе.
         with db_handler.transaction():
             # Save or update the dialog / Сохраняем или обновляем диалог
-            tg_dialog: TgDialog = tg_handler.get_dialog_by_id(  # type: ignore[assignment]
-                tg_message_group.dialog_id)
+            tg_dialog = tg_handler.get_dialog_by_id(tg_message_group.dialog_id)
+            if tg_dialog is None:
+                raise LookupError(f'The chat {tg_message_group.dialog_id} is not in the list of chats')
             db_dialog = db_handler.upsert_record(DbDialog, {'dialog_id': tg_dialog.dialog_id},
                                                  {'title': tg_dialog.title,
                                                   'dialog_type_id': tg_dialog.type.value})
@@ -270,7 +276,9 @@ def save_groups(request: Request, selected_messages_ids: list[str]) -> dict[str,
             db_handler.session.flush()
             # Generating paths to files and subdirectories in the file system
             # Формирование пути к файлу и вложенных директорий в файловой системе
-            file_name = TgFile.get_self_file_name(tg_message_group.date,  # type: ignore[arg-type]
+            if tg_message_group.date is None:
+                raise ValueError(f'The message group {tg_message_group.grouped_id} has no date')
+            file_name = TgFile.get_self_file_name(tg_message_group.date,
                                                   MessageFileTypes.CONTENT, tg_message_group.grouped_id, 0,
                                                   MessageFileTypes.CONTENT.default_ext)
             file_path = (Path(ProjectDirs.media_dir) / tg_dialog.get_self_dir() / tg_message_group.get_self_dir()
@@ -315,12 +323,12 @@ def save_groups(request: Request, selected_messages_ids: list[str]) -> dict[str,
             tg_message_group.saved_to_db = db_handler.message_group_exists(tg_message_group.grouped_id)
     # Update the message list, message counter, and dialogue list in the database dialogue filter
     # Обновление списка сообщений, счетчика сообщений и списка диалогов в фильтре диалогов базы данных
-    dialog_select_id = FormCfg.db_message_filter['dialog_select']
-    return {'tg_messages': render_fragment(request, 'tg_messages.html'),
-                      'tg-messages-count': f'({len(message_groups)})',
+    dialog_select_id = forms.db_message_filter.dialog_select
+    return {forms.tg_page.messages: render_fragment(request, 'tg_messages.html'),
+                      forms.tg_page.messages_count: f'({len(message_groups)})',
                       dialog_select_id: db_handler.get_select_content_string(
                           db_handler.current_state.dialog_list, 'dialog_id', 'title'),
-                      FormCfg.db_message_filter['source_filter']: render_fragment(request, 'db_source_filter.html')}
+                      forms.db_message_filter.source_filter: render_fragment(request, 'db_source_filter.html')}
 
 
 @router.post('/tg_save_selected_message_to_db')
@@ -332,7 +340,7 @@ def tg_save_selected_message_to_db(request: Request, form: FormDep) -> JSONRespo
     # Getting a list of IDs of message groups marked for saving from the form
     # Получение из формы списка ID групп сообщений, отмеченных для сохранения
     selected_messages_ids = [x.replace(GlobalConst.select_in_telegram, '').strip()
-                             for x in form_list(form, FormCfg.tg_checkbox_list['tg_checkbox_list'])]
+                             for x in form_list(form, forms.tg_checkbox_list.tg_checkbox_list)]
     with state_lock:
         return ui_update(save_groups(request, selected_messages_ids))
 
@@ -350,7 +358,7 @@ def delete_groups(request: Request, selected_messages_ids: list[str]) -> dict[st
     if state.selected_dialog_id != tg_handler.me.id:
         raise HTTPException(status_code=403, detail=DELETE_ONLY_SAVED_MESSAGES)
     # The messages of the marked groups (an album goes entirely) / Сообщения отмеченных групп (альбом целиком)
-    message_ids = [message_id for group in state.message_group_list or []
+    message_ids = [message_id for group in state.message_group_list
                    if group.grouped_id in selected_messages_ids for message_id in group.ids]
     if not message_ids:
         return {}
@@ -360,7 +368,10 @@ def delete_groups(request: Request, selected_messages_ids: list[str]) -> dict[st
         raise HTTPException(status_code=403, detail=str(error)) from error
 
     def load_groups() -> None:
-        """Reload the list of "Saved Messages" with the filters / Перечитать список «Избранного» с фильтрами"""
+        """
+        Reload the list of "Saved Messages" with the filters
+        Перечитывает список «Избранного» с фильтрами
+        """
         state.message_group_list = tg_handler.get_message_group_list(tg_handler.me.id)
         for group in state.message_group_list:
             group.saved_to_db = db_handler.message_group_exists(group.grouped_id)
@@ -374,10 +385,10 @@ def delete_groups(request: Request, selected_messages_ids: list[str]) -> dict[st
         load_groups()
     # The open message may be deleted: clear the details / Открытое сообщение могло быть удалено: очистка деталей
     state.message_details = None
-    return {'tg_messages': render_fragment(request, 'tg_messages.html'),
-                      'tg-messages-count': f'({len(state.message_group_list)})',
-                      'tg_source_filter': render_fragment(request, 'tg_source_filter.html'),
-                      'tg_details': '', }
+    return {forms.tg_page.messages: render_fragment(request, 'tg_messages.html'),
+                      forms.tg_page.messages_count: f'({len(state.message_group_list)})',
+                      forms.tg_message_filter.source_filter: render_fragment(request, 'tg_source_filter.html'),
+                      forms.tg_page.details: '', }
 
 
 @router.post('/tg_delete_selected_messages')
@@ -389,7 +400,7 @@ def tg_delete_selected_messages(request: Request, form: FormDep) -> JSONResponse
     Копии в базе данных остаются. Другие чаты отклоняются.
     """
     selected_messages_ids = [x.replace(GlobalConst.select_in_telegram, '').strip()
-                             for x in form_list(form, FormCfg.tg_checkbox_list['tg_checkbox_list'])]
+                             for x in form_list(form, forms.tg_checkbox_list.tg_checkbox_list)]
     with state_lock:
         return ui_update(delete_groups(request, selected_messages_ids))
 
@@ -403,7 +414,7 @@ def tg_save_and_delete_selected_messages(request: Request, form: FormDep) -> JSO
     после сохранения: сбой при сохранении (исключение) оставляет все в Telegram.
     """
     selected_messages_ids = [x.replace(GlobalConst.select_in_telegram, '').strip()
-                             for x in form_list(form, FormCfg.tg_checkbox_list['tg_checkbox_list'])]
+                             for x in form_list(form, forms.tg_checkbox_list.tg_checkbox_list)]
     with state_lock:
         tg_handler = get_tg_handler()
         if tg_handler.current_state.selected_dialog_id != tg_handler.me.id:

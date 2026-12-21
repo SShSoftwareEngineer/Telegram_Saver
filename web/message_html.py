@@ -1,10 +1,8 @@
 """
-The HTML file of a saved message: rendered from the database record, so the same code creates it when the message is saved
-and when maintenance restores a lost file.
+The HTML file of a saved message: rendered from the database record, so the same code creates it when the message is
+saved and when maintenance restores a lost file.
 HTML файл сохраненного сообщения: строится по записи в базе данных, поэтому один и тот же код создает его при
 сохранении сообщения и при восстановлении потерянного файла сервисным обслуживанием.
-
-write_message_html: renders the HTML of a message group and writes it to a file
 """
 
 from pathlib import Path

@@ -9,25 +9,30 @@ from threading import Lock
 from typing import Annotated, Any
 from urllib.parse import quote
 from fastapi import Depends, Request
-from jinja2 import pass_context
+from jinja2 import Environment, pass_context
 from jinja2.runtime import Context
 from markupsafe import Markup
 from starlette.datastructures import FormData
 from starlette.templating import Jinja2Templates
 import config
-from config import GlobalConst, MessageFileTypes, FormCfg, ProjectDirs, UnavailableReason
+from config import GlobalConst, MessageFileTypes, ProjectDirs, UnavailableReason
 from profiles import profile_title
 from telegram_handler import get_tg_handler
 from database_handler import get_db_handler
 from utils import avatar_color, avatar_initials, find_avatar, format_file_size, format_files_report, to_local
+from web import forms
 
 # Project root: templates and static files are looked up relative to it, not to the current directory
 # Корень проекта: шаблоны и статические файлы ищем относительно него, а не текущей директории
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Temporary solution: one lock for the database and the global state (see ROADMAP.md, F32)
-# Временное решение: один замок на базу данных и глобальное состояние (см. ROADMAP.md, F32)
+# Temporary solution: one lock for the database and the global state (see ROADMAP.md, F35)
+# Временное решение: один замок на базу данных и глобальное состояние (см. ROADMAP.md, F35)
 state_lock = Lock()
+
+# The IDs and the form configurations for the script: they do not change while the application works
+# ID и конфигурации форм для скрипта: пока приложение работает, они не меняются
+UI_CONFIG = forms.ui_config()
 
 
 def filter_date(value: datetime | None) -> str:
@@ -49,7 +54,8 @@ def inject_field_names(_request: Request) -> dict[str, Any]:
         'constants': GlobalConst,
         'tg_file_types': MessageFileTypes,
         'unavailable_reasons': UnavailableReason,
-        'form_ctrl_cfg': FormCfg,
+        'form_ctrl_cfg': forms,
+        'ui_config': UI_CONFIG,
         'tg_me': tg_handler.me,
         'profile_title': profile_title(config.PROFILE) if config.PROFILE else '',
         'tg_mess_date_from': filter_date(tg_handler.message_sort_filter.date_from),
@@ -93,9 +99,13 @@ def url_for(context: Context, endpoint: str, **values: Any) -> str:
 
 
 templates = Jinja2Templates(directory=BASE_DIR / 'templates', context_processors=[inject_field_names])
+# The Jinja2 environment of the templates; the IDE reads `templates.env` as `Environment | None`, the check narrows it
+# Окружение Jinja2 шаблонов; IDE читает `templates.env` как `Environment | None`, проверка сужает тип
+jinja_env = templates.env
+assert isinstance(jinja_env, Environment), 'Jinja2Templates must create its environment'
 # Replace the built-in Starlette url_for (it always returns absolute URLs)
 # Заменяем встроенный url_for Starlette (он всегда возвращает абсолютные URL)
-templates.env.globals['url_for'] = url_for
+jinja_env.globals['url_for'] = url_for
 
 
 def local_dt(value: datetime, fmt: str) -> str:
@@ -108,11 +118,11 @@ def local_dt(value: datetime, fmt: str) -> str:
     return to_local(value).strftime(fmt)
 
 
-templates.env.filters['local_dt'] = local_dt
-templates.env.filters['file_size'] = format_file_size
+jinja_env.filters['local_dt'] = local_dt
+jinja_env.filters['file_size'] = format_file_size
 # The summary line of the files of a message group is formed in the template (it is not stored in the database)
 # Строка-резюме файлов группы сообщений формируется в шаблоне (в базе данных она не хранится)
-templates.env.globals['format_files_report'] = format_files_report
+jinja_env.globals['format_files_report'] = format_files_report
 
 
 def avatar_src(dialog_id: int) -> str:
@@ -126,7 +136,7 @@ def avatar_src(dialog_id: int) -> str:
     return quote(f'/{ProjectDirs.cache_dir_name}/{relative_path}') if relative_path else ''
 
 
-templates.env.globals.update(avatar_src=avatar_src, avatar_initials=avatar_initials, avatar_color=avatar_color)
+jinja_env.globals.update(avatar_src=avatar_src, avatar_initials=avatar_initials, avatar_color=avatar_color)
 
 
 def render_fragment(request: Request, name: str, **context: Any) -> str:
@@ -146,9 +156,9 @@ def render_fragment(request: Request, name: str, **context: Any) -> str:
 
 async def read_form(request: Request) -> FormData:
     """
-    Reads the submitted form. The field names are dynamic (see `FormCfg`), so `Form(...)` parameters do not fit.
+    Reads the submitted form. The field names are dynamic (see `web/forms.py`), so `Form(...)` parameters do not fit.
     The dependency is async, so a route that uses it can stay a regular `def` (it runs in a thread).
-    Читает отправленную форму. Имена полей динамические (см. `FormCfg`), поэтому параметры `Form(...)` не подходят.
+    Читает отправленную форму. Имена полей динамические (см. `web/forms.py`), поэтому параметры `Form(...)` не подходят.
     Зависимость асинхронная, поэтому использующий ее роут может остаться обычным `def` (он выполняется в потоке).
     """
     return await request.form()
@@ -157,20 +167,19 @@ async def read_form(request: Request) -> FormData:
 FormDep = Annotated[FormData, Depends(read_form)]
 
 
-def form_str(form: FormData, key: Any) -> Any:
+def form_str(form: FormData, key: str) -> Any:
     """
-    Value of a text form field, or None if the field is absent (like `request.form.get` in Flask). It is typed `Any`
-    on purpose: the `FormCfg` dictionaries mix strings and lists, and the handler methods are annotated `str`
-    although they receive None for a missing field, as in Flask.
-    Значение текстового поля формы или None, если поля нет (как `request.form.get` во Flask). Тип `Any` намеренный:
-    словари `FormCfg` смешивают строки и списки, а методы обработчика аннотированы `str`, хотя получают None для
-    отсутствующего поля, как во Flask.
+    Value of a text form field, or None if the field is absent (like `request.form.get` in Flask). The result is typed
+    `Any` on purpose: the handler methods are annotated `str` although they receive None for a missing field, as in
+    Flask.
+    Значение текстового поля формы или None, если поля нет (как `request.form.get` во Flask). Тип результата `Any`
+    намеренный: методы обработчика аннотированы `str`, хотя получают None для отсутствующего поля, как во Flask.
     """
     value = form.get(key)
     return value if isinstance(value, str) else None
 
 
-def form_list(form: FormData, key: Any) -> list[str]:
+def form_list(form: FormData, key: str) -> list[str]:
     """
     All values of a repeated text form field (like `request.form.getlist` in Flask). Starlette types them as
     `str | UploadFile`; the fields here are text only, so uploaded files are skipped.

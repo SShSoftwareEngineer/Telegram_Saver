@@ -11,10 +11,12 @@ in a thread) and holds the global state lock for the whole request.
 
 from collections.abc import Callable
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
 from starlette.datastructures import FormData
-from config import FormCfg, GlobalConst, TagsSorting
+from config import GlobalConst, TagsSorting
 from utils import status_messages
 from database_handler import DatabaseHandler, TagChange, get_db_handler, is_no_tags_name
+from web import forms
 from web.deps import FormDep, form_list, form_str, state_lock
 from web.ui import ui_update
 
@@ -57,16 +59,16 @@ def run_tag_action(form: FormData, method: TagMethod, *, rename: bool, report: s
             changed messages, `{total}` the number of checked messages / текст статуса
         everywhere (bool): the method does not depend on the checked messages / метод не зависит от отмеченных сообщений
     """
-    form_cfg = FormCfg.db_detail_tags
-    edit_tag_name = form_str(form, form_cfg['edit_tag_name'])
+    form_cfg = forms.db_detail_tags
+    edit_tag_name = form_str(form, form_cfg.edit_tag_name)
     tag_names: tuple[str, ...] = ()
     if rename:
-        old_tag_name = form_str(form, form_cfg['old_tag_name'])
+        old_tag_name = form_str(form, form_cfg.old_tag_name)
         if old_tag_name and edit_tag_name and edit_tag_name != old_tag_name:
             tag_names = (old_tag_name, edit_tag_name)
     elif edit_tag_name:
         tag_names = (edit_tag_name,)
-    checked_values = form_list(form, FormCfg.db_checkbox_list['db_checkbox_list'])
+    checked_values = form_list(form, forms.db_checkbox_list.db_checkbox_list)
     checked_ids = [message_group_id(value) for value in checked_values]
     current_tags_select = all_tags_select = None
     unchecked: dict[str, bool] = {}
@@ -95,8 +97,8 @@ def run_tag_action(form: FormData, method: TagMethod, *, rename: bool, report: s
                 unchecked = {value: False for value in checked_values}
         # Update the list of tags for the open message and all tags in the database form, uncheck the messages
         # Обновление списка тегов открытого сообщения и всех тегов в форме базы данных, снятие галочек с сообщений
-        return ui_update({form_cfg['curr_message_tags']: current_tags_select,
-                          form_cfg['all_detail_tags']: all_tags_select}, unchecked)
+        return ui_update({form_cfg.curr_message_tags: current_tags_select,
+                          form_cfg.all_detail_tags: all_tags_select}, unchecked)
 
 
 @router.post('/db_tag_add')
@@ -145,12 +147,12 @@ def db_tag_all_sorting(form: FormDep) -> JSONResponse:
     Sorting all database tags in the select all tags field
     Сортировка всех тегов базы данных в поле выбора всех тегов
     """
-    form_cfg = FormCfg.db_detail_tags
+    form_cfg = forms.db_detail_tags
     with state_lock:
         db_handler = get_db_handler()
         # Setting the sorting method for all tags based on the value from the form
         # Установка метода сортировки для всех тегов по значению из формы
-        match form_str(form, form_cfg['tag_sorting_field']):
+        match form_str(form, form_cfg.tag_sorting_field):
             case '1':
                 db_handler.current_state.all_tags_list_sorting = TagsSorting.USAGE_COUNT_DESC
             case '2':
@@ -162,4 +164,4 @@ def db_tag_all_sorting(form: FormDep) -> JSONResponse:
         db_handler.all_tags_list = db_handler.get_all_tag_list()
         # Update the list of all tags in the database form
         # Обновление списка всех тегов в форме базы данных
-        return ui_update({form_cfg['all_detail_tags']: db_handler.get_all_tags_select()})
+        return ui_update({form_cfg.all_detail_tags: db_handler.get_all_tags_select()})

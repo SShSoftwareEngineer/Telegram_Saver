@@ -1,5 +1,7 @@
 {#
 Display details of the selected message for the selected Telegram dialogue.
+Показывает детали выбранного сообщения выбранного диалога Telegram.
+
 Variables:
   - tg_details: detailed message information
   - message_grouped_id: name of the hidden field for the grouped_id of the message group
@@ -66,7 +68,8 @@ Variables:
     {# Message text / Вывод текста сообщения #}
     {% if tg_details.html %}
         <br>
-        {# Safe HTML built by render_message_html when the message was received / Безопасный HTML из render_message_html #}
+        {# Safe HTML built by render_message_html when the message was received #}
+        {# Безопасный HTML из render_message_html #}
         {{ tg_details.html|safe }}
     {% endif %}
 

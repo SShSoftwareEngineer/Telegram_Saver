@@ -32,12 +32,17 @@ def test_unsupported_media_and_no_media_have_no_text():
     """A photo, a missing media and a point that is not set give no text block"""
     assert describe_media(None) is None
     assert describe_media(MessageMediaPhoto()) is None
+    # A wrong type of `geo` on purpose: such a point has no coordinates and is not described
+    # Неверный тип `geo` намеренно: у такой точки нет координат, и она не описывается
+    # noinspection PyTypeChecker
     assert describe_media(MessageMediaGeo(geo=SimpleNamespace())) is None
 
 
 def test_contact_shows_name_and_phone_only():
-    plain, html = describe_media(MessageMediaContact(phone_number='+380501234567', first_name='Ann', last_name='<b>',
+    description = describe_media(MessageMediaContact(phone_number='+380501234567', first_name='Ann', last_name='<b>',
                                                      vcard='BEGIN:VCARD', user_id=1))  # type: ignore[misc]
+    assert description is not None
+    plain, html = description
     assert plain == 'Contact: Ann <b>, +380501234567'
     assert html == 'Contact: Ann &lt;b&gt;, +380501234567'
 

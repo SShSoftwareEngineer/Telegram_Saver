@@ -32,6 +32,9 @@ def test_another_account_is_a_short_message_without_starting_the_server(monkeypa
         raise telegram_handler.ProfileAccountError('The profile belongs to another account')
 
     monkeypatch.setenv('TELEGRAM_SAVER_PROFILE', 'test')
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(telegram_saver, 'choose_profile', lambda *_: 'test')
     monkeypatch.setattr(telegram_saver, 'ensure_port_free', lambda *_: None)
     monkeypatch.setattr(telegram_handler, 'get_tg_handler', wrong_account)

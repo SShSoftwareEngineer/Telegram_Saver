@@ -15,8 +15,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 import pytest
-import starlette.testclient
 from fastapi.testclient import TestClient
+from starlette.routing import Mount
+from starlette.staticfiles import StaticFiles
 import database_handler
 import telegram_handler
 import config
@@ -27,24 +28,21 @@ from web.main import app
 
 # The clients talk to the server address, otherwise the request guard rejects the default `testserver` host
 # Клиенты обращаются к адресу сервера, иначе защита запросов отклонит хост `testserver` по умолчанию
+# The address of the local test server, no TLS: a false warning of the IDE
+# Адрес локального тестового сервера, без TLS: ложное предупреждение IDE
+# noinspection HttpUrlsUsage
 BASE_URL = f'http://{HOST}:{PORT}'
 
 
-def _ui(self: starlette.testclient.httpx.Response) -> dict:
+def _static_files(mount_name: str) -> StaticFiles:
     """
-    The updates of a successful response of the UI contract (`web/ui.py`) as one dict: element id -> new HTML, or the
-    new `checked` state of a checkbox. A response with another body (an error) gives an empty dict, use `json()` there.
-    Обновления успешного ответа контракта интерфейса (`web/ui.py`) одним словарем: id элемента -> новый HTML или новое
-    состояние `checked` чек-бокса. Ответ с другим телом (ошибка) дает пустой словарь, для него нужен `json()`.
+    Return the static files application mounted into the web application under the given name
+    Возвращает приложение статических файлов, смонтированное в веб-приложение под заданным именем
     """
-    body = self.json()
-    return {**body.get('html', {}), **body.get('checked', {})}
-
-
-# The test client answers with the response class of the HTTP library Starlette uses (`httpx2` here)
-# Тестовый клиент отвечает классом ответа HTTP-библиотеки, которую использует Starlette (здесь `httpx2`)
-# `response.ui()` in the tests of the routes that answer by the contract / `response.ui()` в тестах роутов с контрактом
-starlette.testclient.httpx.Response.ui = _ui  # type: ignore[attr-defined]
+    for route in app.routes:
+        if isinstance(route, Mount) and route.name == mount_name and isinstance(route.app, StaticFiles):
+            return route.app
+    raise LookupError(f'No static files mount named {mount_name}')
 
 
 @pytest.fixture(autouse=True)
@@ -71,12 +69,10 @@ def work_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(config, 'PROFILE', 'test')
     # The media files are served by a mount created when the application was imported: point it to the temp directory
     # Медиафайлы отдает монтирование, созданное при импорте приложения: направляем его в временную директорию
-    media_mount = next(route for route in app.routes if getattr(route, 'name', None) == 'media_dir')
-    monkeypatch.setattr(media_mount.app, 'directory', paths['media_dir'])
-    monkeypatch.setattr(media_mount.app, 'all_directories', [paths['media_dir']])
-    cache_mount = next(route for route in app.routes if getattr(route, 'name', None) == 'cache_dir')
-    monkeypatch.setattr(cache_mount.app, 'directory', paths['cache_dir'])
-    monkeypatch.setattr(cache_mount.app, 'all_directories', [paths['cache_dir']])
+    for mount_name in ('media_dir', 'cache_dir'):
+        static_files = _static_files(mount_name)
+        monkeypatch.setattr(static_files, 'directory', paths[mount_name])
+        monkeypatch.setattr(static_files, 'all_directories', [paths[mount_name]])
     paths['data_base_dir'].mkdir()
     paths['media_dir'].mkdir()
     monkeypatch.chdir(tmp_path)

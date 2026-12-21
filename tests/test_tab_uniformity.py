@@ -13,13 +13,14 @@ from types import SimpleNamespace
 from typing import Any
 import pytest
 from fastapi.testclient import TestClient
-from config import FormCfg, GlobalConst
+from config import GlobalConst
+from web import forms
 from database_handler import DbMessageSortFilter
 import telegram_handler
 from telegram_handler import TgMessageSortFilter
 from utils import local_day_start
 
-TG_CFG = FormCfg.tg_message_filter
+TG_CFG = forms.tg_message_filter
 CHANNEL_ID = -1001234567891
 
 
@@ -80,8 +81,8 @@ def test_telegram_first_load_has_default_date_and_no_counters(client: TestClient
     """First load: the date field has the start of the default period, no list, no counters"""
     page = client.get('/').text
     start = local_day_start(GlobalConst.tg_last_days_by_default)
-    assert f'value="{start:%Y-%m-%d}"' in input_tag(page, TG_CFG['date_from'])
-    assert 'value=""' in input_tag(page, TG_CFG['date_to'])
+    assert f'value="{start:%Y-%m-%d}"' in input_tag(page, TG_CFG.date_from)
+    assert 'value=""' in input_tag(page, TG_CFG.date_to)
     assert '<span id="tg-chats-count"></span>' in page
     assert '<span id="tg-messages-count"></span>' in page
 
@@ -104,18 +105,18 @@ def test_telegram_page_shows_the_current_filter_dates(client: TestClient, tg_han
     """After the filter is applied the page (also a reloaded one) shows its dates, and an empty date stays empty"""
     tg_handler.current_state.selected_dialog_id = CHANNEL_ID
     tg_handler.get_message_group_list.return_value = [make_group(1), make_group(2)]
-    form = {TG_CFG['sorting_order']: '0', TG_CFG['date_from']: '2026-01-05', TG_CFG['date_to']: '2026-02-10'}
+    form = {TG_CFG.sorting_order: '0', TG_CFG.date_from: '2026-01-05', TG_CFG.date_to: '2026-02-10'}
     assert client.post('/tg_message_apply_filters', data=form).status_code == 200
     page = client.get('/').text
-    assert 'value="2026-01-05"' in input_tag(page, TG_CFG['date_from'])
-    assert 'value="2026-02-10"' in input_tag(page, TG_CFG['date_to'])
+    assert 'value="2026-01-05"' in input_tag(page, TG_CFG.date_from)
+    assert 'value="2026-02-10"' in input_tag(page, TG_CFG.date_to)
     assert '<span id="tg-messages-count">(2)</span>' in page
-    form[TG_CFG['date_from']] = ''
-    form[TG_CFG['date_to']] = ''
+    form[TG_CFG.date_from] = ''
+    form[TG_CFG.date_to] = ''
     assert client.post('/tg_message_apply_filters', data=form).status_code == 200
     page = client.get('/').text
-    assert 'value=""' in input_tag(page, TG_CFG['date_from'])
-    assert 'value=""' in input_tag(page, TG_CFG['date_to'])
+    assert 'value=""' in input_tag(page, TG_CFG.date_from)
+    assert 'value=""' in input_tag(page, TG_CFG.date_to)
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -134,18 +135,26 @@ def test_telegram_handler_creates_its_own_default_filter(monkeypatch: pytest.Mon
         async def start(self, *_args, **_kwargs):
             """Login / Вход"""
 
-        async def get_me(self):
+        @staticmethod
+        async def get_me():
             """The account / Аккаунт"""
             return SimpleNamespace(id=1, first_name='Test', last_name=None, username=None)
 
-        async def get_dialogs(self):
+        @staticmethod
+        async def get_dialogs():
             """No dialogs / Нет диалогов"""
             return []
 
         async def disconnect(self):
             """Logout / Отключение"""
 
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(telegram_handler, 'TelegramClient', FakeClient)
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(telegram_handler, 'dotenv_values', lambda *_: {
         'API_ID': '1', 'API_HASH': 'x', 'PHONE': 'x', 'PASSWORD': 'x'})
     first, second = telegram_handler.TelegramHandler(), telegram_handler.TelegramHandler()

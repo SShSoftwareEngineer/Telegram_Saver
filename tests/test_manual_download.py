@@ -7,6 +7,7 @@ of a message and the maintenance.
 """
 
 from datetime import datetime
+from typing import cast
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -17,6 +18,7 @@ from telegram_handler import (DOWNLOAD_AUTO, DOWNLOAD_BUTTON, DOWNLOAD_CONFIRM, 
                               TgFile)
 from tests.test_telegram_routes import CHANNEL_ID, make_details
 from utils import status_messages
+from tests.helpers import ui
 
 MB = 2 ** 20
 AUTO = GlobalConst.auto_preview_size
@@ -29,17 +31,18 @@ def make_tg_file(file_type: MessageFileTypes, size: int, name: str = 'f.bin') ->
                   file_type=file_type)
 
 
-def make_handler(files: list[TgFile], download=None) -> SimpleNamespace:
+def make_handler(files: list[TgFile], download=None) -> TelegramHandler:
     """Handler stub with a message group of the files; `download` replaces `download_message_file`"""
     group = SimpleNamespace(date=datetime(2026, 1, 2), html='', files=files, files_report='', saved_to_db=False,
                            source=None, source_chat_id=None)
-    handler = SimpleNamespace(
+    handler = MagicMock(
+        spec=TelegramHandler,
         current_state=SimpleNamespace(message_group_list=[group]),
         get_message_group_by_id=lambda groups, group_id: groups[0],
         get_dialog_by_id=lambda dialog_id: SimpleNamespace(title='Chat'),
         download_message_file=download or MagicMock(return_value='path'))
     handler.get_message_detail = lambda dialog_id, group_id: TelegramHandler.get_message_detail(
-        handler, dialog_id, group_id)  # type: ignore[arg-type]
+        handler, dialog_id, group_id)
     return handler
 
 
@@ -71,7 +74,7 @@ def test_download_level_follows_the_size(file_type: MessageFileTypes, size: int,
     (MessageFileTypes.UNKNOWN, 'noext', 'file'),
 ])
 def test_type_label_shows_the_extension_of_an_unknown_file(file_type: MessageFileTypes, name: str, label: str):
-    """The buttons name the type of a file of an unknown type by its extension, if it is known"""
+    """The buttons name an unknown file by its extension, if it is known"""
     assert make_tg_file(file_type, 10, name).type_label == label
 
 
@@ -89,7 +92,8 @@ def test_details_download_the_small_files_and_wait_for_the_others(work_dir):
              make_tg_file(MessageFileTypes.UNKNOWN, 0, 'nosize.bin')]
     handler = make_handler(files)
     details = TelegramHandler.get_message_detail(handler, 1, 'g')  # type: ignore[arg-type]
-    assert [call.args[0].file_name for call in handler.download_message_file.call_args_list] == [
+    download = cast(MagicMock, handler.download_message_file)
+    assert [call.args[0].file_name for call in download.call_args_list] == [
         'small.pdf', 'photo.jpg']
     assert [tg_file.file_name for tg_file in details['pending_files']] == ['v.mp4', 'a.mp4', 'big.zip']
     assert 'too_large_files' not in details
@@ -136,7 +140,7 @@ def test_download_pending_file_takes_a_big_file_and_refuses_the_others(work_dir)
         TelegramHandler.download_pending_file(handler, 1, 'g', 'no/such/file')  # type: ignore[arg-type]
     with pytest.raises(RuntimeError):
         TelegramHandler.download_pending_file(handler, 1, 'g', big.file_path)  # type: ignore[arg-type]
-    assert handler.download_message_file.call_args.kwargs['ignore_limit'] is True
+    assert cast(MagicMock, handler.download_message_file).call_args.kwargs['ignore_limit'] is True
 
 
 def test_progress_callback_goes_to_telethon(work_dir):
@@ -171,7 +175,7 @@ def test_route_downloads_and_returns_the_details(client: TestClient, tg_handler:
     tg_handler.download_pending_file = MagicMock(return_value=make_details())
     group_id = f'{CHANNEL_ID}_1'
     response = client.post(f'/tg_download_file/{CHANNEL_ID}/{group_id}', params={'file_path': 'chat/a b.mp4'})
-    assert response.status_code == 200 and set(response.ui()) == {'tg_details'}
+    assert response.status_code == 200 and set(ui(response)) == {'tg_details'}
     tg_handler.download_pending_file.assert_called_once_with(CHANNEL_ID, group_id, 'chat/a b.mp4')
     assert tg_handler.current_state.message_details['message_group_id'] == group_id
 
@@ -189,7 +193,7 @@ def test_details_show_the_buttons(client: TestClient, tg_handler: SimpleNamespac
     details['pending_files'] = [make_tg_file(MessageFileTypes.VIDEO, 3 * MB + 1024, 'clip 1.mp4'),
                                 make_tg_file(MessageFileTypes.UNKNOWN, 150 * MB, 'big.zip')]
     tg_handler.get_message_detail.return_value = details
-    html = client.get(f'/tg_details/{CHANNEL_ID}/{CHANNEL_ID}_1').ui()['tg_details']
+    html = ui(client.get(f'/tg_details/{CHANNEL_ID}/{CHANNEL_ID}_1'))['tg_details']
     assert f'/tg_download_file/{CHANNEL_ID}/{CHANNEL_ID}_1?file_path=chat_1/2026-01-02/clip%201.mp4' in html
     assert 'Download video (3.0 MB)' in html
     assert 'Size 150.0 MB (ZIP). Download anyway' in html and "confirm('Size 150.0 MB." in html
@@ -212,7 +216,7 @@ def test_video_button_stands_above_its_own_thumbnail(client: TestClient, tg_hand
                                 make_file(MessageFileTypes.VIDEO, 2, 'two.mp4'),
                                 make_file(MessageFileTypes.UNKNOWN, 3, 'doc.pdf')]
     tg_handler.get_message_detail.return_value = details
-    html = client.get(f'/tg_details/{CHANNEL_ID}/{CHANNEL_ID}_1').ui()['tg_details']
+    html = ui(client.get(f'/tg_details/{CHANNEL_ID}/{CHANNEL_ID}_1'))['tg_details']
     area = html.index('class="media-files-area"')
     button = {name: html.index(f'file_path=chat_1/2026-01-02/{name}') for name in ('one.mp4', 'two.mp4', 'doc.pdf')}
     assert html.count('/tg_download_file/') == 3  # Each button once / Каждая кнопка один раз

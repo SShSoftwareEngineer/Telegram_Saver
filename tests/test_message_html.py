@@ -20,6 +20,7 @@ from database_handler import DatabaseHandler, DbCurrentState, DbDialog, DbMessag
 from message_renderer import get_safe_url, plain_text_to_html, render_link_html, render_message_html
 from telegram_handler import TgFile, TgMessageGroup
 from utils import StatusMessages
+from tests.helpers import ui
 
 
 def span(text: str, part: str) -> tuple[int, int]:
@@ -150,6 +151,9 @@ def test_email_and_user_mention_links():
     assert mention.startswith('<a href="tg://user?id=12345"')
 
 
+# The `http://` links are the test data (the link check must accept them): a false warning of the IDE
+# Ссылки `http://` - данные теста (проверка ссылок должна их принимать): ложное предупреждение IDE
+# noinspection HttpUrlsUsage
 @pytest.mark.parametrize('url, expected', [
     ('https://example.com/a', 'https://example.com/a'), ('http://example.com', 'http://example.com'),
     ('tg://resolve?domain=x', 'tg://resolve?domain=x'), ('mailto:a@b.com', 'mailto:a@b.com'),
@@ -263,7 +267,7 @@ def test_database_pages_escape_titles_and_previews_but_output_stored_html(client
     assert '<script>' not in message_list and '&lt;script&gt;' in message_list
     assert '<img src=x' not in message_list and '&lt;img src=x onerror=alert(&#34;text&#34;)&gt;' in message_list
 
-    details = client.get('/db_details/1_1').ui()['db_details']
+    details = ui(client.get('/db_details/1_1'))['db_details']
     assert '<script>' not in details and '&lt;script&gt;' in details
     assert '<strong>ok</strong> &lt;img&gt;' in details
 

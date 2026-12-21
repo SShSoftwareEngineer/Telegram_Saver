@@ -12,13 +12,15 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
-from config import DialogTypes, FormCfg, GlobalConst, MessageFileTypes, ProjectDirs
+from config import DialogTypes, GlobalConst, MessageFileTypes, ProjectDirs
 from database_handler import DatabaseHandler, DbDialog, DbFile, DbMessageGroup, DbTag
 from utils import OPERATION_DONE, status_messages
+from web import forms
 from web.routers import service
+from tests.helpers import ui
 
-DIALOG_SELECT = FormCfg.db_message_filter['dialog_select']
-ALL_TAGS = FormCfg.db_detail_tags['all_detail_tags']
+DIALOG_SELECT = forms.db_message_filter.dialog_select
+ALL_TAGS = forms.db_detail_tags.all_detail_tags
 
 
 @pytest.fixture(autouse=True)
@@ -75,7 +77,7 @@ def test_maintenance_response_keys_and_list_refresh(client: TestClient, db_handl
     response = client.post('/db_database_maintenance')
 
     assert response.status_code == 200
-    data = response.ui()
+    data = ui(response)
     assert set(data) == {DIALOG_SELECT, ALL_TAGS}
     assert '>Used chat</option>' in data[DIALOG_SELECT] and 'Unused chat' not in data[DIALOG_SELECT]
     assert 'stale' not in data[ALL_TAGS]
@@ -172,7 +174,9 @@ def test_maintenance_does_not_retry_failed_files(client: TestClient, db_handler:
     assert any(f'Skipped {small_limit} files' in line for line in report())
 
     client.post('/db_database_maintenance')
-    assert len(download_mock.call_args_list) == 2  # everything was tried, nothing is left to download
+    # everything was tried, nothing is left to download
+    # перепробовали все, докачивать нечего
+    assert len(download_mock.call_args_list) == 2
     assert any(f'Skipped {small_limit + 2} files' in line for line in report())
 
 
@@ -192,8 +196,10 @@ def test_maintenance_restores_lost_html_from_the_database(client: TestClient, db
     html_path = work_dir / ProjectDirs.media_dir / HTML_PATH
     html = html_path.read_text(encoding='utf-8')
     assert 'text' in html and 'Message tags: first, second' in html and 'Attachments: Image' in html
-    assert 'src="kept.jpg"' in html and 'ctx.html' not in html  # the page does not list itself
-    assert 'media-files-one-column' in html  # one file, not two
+    # the page does not list itself
+    # страница не перечисляет саму себя
+    assert 'src="kept.jpg"' in html and 'ctx.html' not in html
+    assert 'media-files-one-column' in html  # one file, not two / один файл, а не два
     record = db_handler.session.query(DbFile).filter_by(file_path=HTML_PATH).one()
     assert record.size == len(html.encode('utf-8')) != 1
     assert any('HTML files restored: 1' in line for line in report())
@@ -215,7 +221,9 @@ def test_maintenance_keeps_existing_html(client: TestClient, db_handler: Databas
 def test_maintenance_reports_html_it_cannot_restore(client: TestClient, db_handler: DatabaseHandler, work_dir: Path):
     """A file that cannot be written (the parent of its directory is a file) is reported and does not stop the
     others; the operation is not an error / Файл, который нельзя записать, попадает в отчет и не останавливает остальные"""
-    add_message(db_handler, 1, 'chat', (), ('chat/a.html',))  # `chat` becomes a file below, so the path is blocked
+    # `chat` becomes a file below, so the path is blocked
+    # `chat` ниже становится файлом, поэтому путь занят
+    add_message(db_handler, 1, 'chat', (), ('chat/a.html',))
     add_message(db_handler, 2, 'chat2', (), ('chat2/ok.html',))
     make_media_file(work_dir, 'chat')
 
@@ -237,7 +245,9 @@ def test_maintenance_reports_files_without_records_and_deletes_nothing(client: T
     kept = make_media_file(work_dir, 'chat/2026-01-01/kept.jpg')
     orphan = make_media_file(work_dir, 'chat/2026-01-01/a&b.jpg', size=2048)
     video = make_media_file(work_dir, 'old/clip.mp4', size=3 * 2 ** 20)
-    other = make_media_file(work_dir, 'chat/2026-01-01/notes.txt')  # not a synchronized extension
+    # not a synchronized extension
+    # расширение не синхронизируется
+    other = make_media_file(work_dir, 'chat/2026-01-01/notes.txt')
     empty_dir = work_dir / ProjectDirs.media_dir / 'empty'
     empty_dir.mkdir()
 
@@ -293,7 +303,7 @@ def test_maintenance_creates_database_backup(client: TestClient, db_handler: Dat
 
 
 def make_old_backups(work_dir: Path, count: int) -> Path:
-    """Creates `count` backups dated 2020-01-01..: the bigger the number, the newer the backup / Создает `count` копий
+    """Creates `count` backups from 2020-01-01: the bigger the number, the newer the backup / Создает `count` копий
     с датами 2020 года: чем больше номер, тем новее копия"""
     backup_dir = work_dir / ProjectDirs.data_base_dir / 'backup'
     backup_dir.mkdir(parents=True, exist_ok=True)
@@ -336,7 +346,9 @@ def test_backup_rotation_does_not_touch_foreign_files(work_dir: Path):
                backup_dir / 'notes.db']
     for path in foreign:
         path.write_bytes(b'mine')
-    (backup_dir / f'{stem}_2019-01-01 00_00_00{suffix}').mkdir()  # A directory with a backup-like name
+    # A directory with a backup-like name
+    # Каталог с именем, похожим на резервную копию
+    (backup_dir / f'{stem}_2019-01-01 00_00_00{suffix}').mkdir()
 
     deleted, failed = service.rotate_database_backups(backup_dir, stem, suffix, keep=2)
 
@@ -356,7 +368,10 @@ def test_backup_rotation_reports_files_it_cannot_delete(work_dir: Path, monkeypa
     def fake_unlink(self: Path, *args, **kwargs):
         if self.name == locked:
             raise PermissionError('in use')
-        return original_unlink(self, *args, **kwargs)
+        # `Path.unlink` is called as a plain function with `self`: a false warning of the IDE
+        # `Path.unlink` вызывается как обычная функция с `self`: ложное предупреждение IDE
+        # noinspection PyTypeChecker
+        original_unlink(self, *args, **kwargs)
 
     monkeypatch.setattr(Path, 'unlink', fake_unlink)
     deleted, failed = service.rotate_database_backups(backup_dir, stem, suffix, keep=2)
@@ -388,7 +403,7 @@ def test_database_details_tell_about_the_files_not_on_the_disk(client: TestClien
     db_handler.session.commit()
     make_media_file(work_dir, 'chat/2026-01-01/kept.jpg')
 
-    html = client.get(f'/db_details/{group.grouped_id}').ui()['db_details']
+    html = ui(client.get(f'/db_details/{group.grouped_id}'))['db_details']
 
     assert 'big.mp4' in html and 'not downloaded, larger than the limit (25.0 MB)' in html
     assert 'lost.jpg' in html and 'file not found on the disk' in html

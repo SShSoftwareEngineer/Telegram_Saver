@@ -11,16 +11,18 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
 from telethon.tl.types import Chat, ChatPhotoEmpty, MessageFwdHeader, PeerChannel, PeerChat, PeerUser
-from config import DialogTypes, FormCfg, GlobalConst
+from config import DialogTypes, GlobalConst
+from web import forms
 from database_handler import DatabaseHandler, DbDialog, DbMessageGroup, DbMessageSortFilter, DbCurrentState
 from telegram_handler import TelegramHandler, TgCurrentState, TgMessageGroup, TgMessageSortFilter, get_message_source
 from utils import ChatSource, split_source_keys
+from tests.helpers import ui
 
 ME = 1000
 CHANNEL = -1001234567891  # PeerChannel(1234567891) / ID канала с PeerChannel(1234567891)
-TG_SOURCE = FormCfg.tg_message_filter['source_select']
-DB_SOURCE = FormCfg.db_message_filter['source_select']
-DB_SOURCE_FILTER = FormCfg.db_message_filter['source_filter']
+TG_SOURCE = forms.tg_message_filter.source_select
+DB_SOURCE = forms.db_message_filter.source_select
+DB_SOURCE_FILTER = forms.db_message_filter.source_filter
 DATE = datetime(2026, 1, 2, tzinfo=timezone.utc)
 
 
@@ -60,7 +62,7 @@ def test_source_is_the_name_of_a_hidden_author():
 
 
 def test_source_of_a_message_that_is_not_forwarded():
-    """A message the user wrote has no `fwd_from`: no source; a header without any data is no source too"""
+    """A message the user wrote has no `fwd_from`: no source; a header without any data is not a source either"""
     assert get_message_source(make_message(1)) == (None, '')  # type: ignore[arg-type]
     assert get_message_source(make_message(1, fwd())) == (None, '')  # type: ignore[arg-type]
 
@@ -101,7 +103,7 @@ def make_handler(messages: list, entity_titles: dict[int, str] | None = None) ->
     handler.get_message_file_info = lambda *args: None  # type: ignore[method-assign]
     titles = entity_titles or {}
 
-    def get_entity(entity_id: int) -> SimpleNamespace:
+    def get_entity(entity_id: int) -> Chat:
         if entity_id not in titles:
             raise ValueError('Could not find the input entity')
         # A real chat object: Telethon builds the display name from its type / Настоящий объект чата: имя по его типу
@@ -131,7 +133,8 @@ def test_handler_finds_titles_and_builds_the_options(forwarded_messages: list):
     by_message = {group.ids[0]: (group.source_chat_id, group.source_chat_title) for group in groups}
     assert by_message == {1: (-555, 'Family'), 2: (CHANNEL, 'News'), 3: (CHANNEL, 'News'), 4: (77, ''),
                           5: (None, 'Hidden Bob'), 6: (None, '')}
-    # Newest forwarding first (as in Telegram), not by title / Сначала самые свежие пересылки (как в Telegram), не по названию
+    # Newest forwarding first (as in Telegram), not by title
+    # Сначала самые свежие пересылки (как в Telegram), не по названию
     assert [source.label for source in handler.current_state.source_chat_list] == [
         'Hidden Bob', 'Chat 77', 'News', 'Family']
 
@@ -178,18 +181,22 @@ def test_filter_resets_by_default():
 # The Telegram routes / Маршруты Telegram
 # ----------------------------------------------------------------------------------------------------------------------
 
+# The IDE narrows the value to the one assigned above, but the route resets it: the checks below are reachable
+# IDE сужает значение до присвоенного выше, но роут его сбрасывает: проверки ниже достижимы
+# noinspection PyUnreachableCode
 def test_open_dialog_shows_the_filter_and_resets_the_selection(client: TestClient, tg_handler: SimpleNamespace):
     """The sources of "Saved Messages" are drawn as the filter (the title is escaped); a new dialog drops the old
     selection; a dialog without sources has no filter"""
     tg_handler.get_message_group_list.return_value = []
     tg_handler.message_sort_filter.selected_source_list = ['5']
     tg_handler.current_state.source_chat_list = [ChatSource(CHANNEL, '<i>News</i>'), ChatSource(None, 'Bob')]
-    data = client.get(f'/tg_messages/{ME}').ui()
-    assert tg_handler.message_sort_filter.selected_source_list is None
+    data = ui(client.get(f'/tg_messages/{ME}'))
+    selected_sources = tg_handler.message_sort_filter.selected_source_list
+    assert selected_sources is None
     assert f'id="{TG_SOURCE}"' in data['tg_source_filter'] and 'Bob' in data['tg_source_filter']
     assert '&lt;i&gt;News&lt;/i&gt;' in data['tg_source_filter']
     tg_handler.current_state.source_chat_list = []
-    assert client.get('/tg_messages/42').ui()['tg_source_filter'].strip() == ''
+    assert ui(client.get('/tg_messages/42'))['tg_source_filter'].strip() == ''
 
 
 def test_apply_filters_passes_the_selection_and_keeps_it(client: TestClient, tg_handler: SimpleNamespace):
@@ -197,10 +204,11 @@ def test_apply_filters_passes_the_selection_and_keeps_it(client: TestClient, tg_
     tg_handler.current_state.selected_dialog_id = ME
     tg_handler.get_message_group_list.return_value = []
     tg_handler.current_state.source_chat_list = [ChatSource(CHANNEL, 'News'), ChatSource(None, 'Bob')]
-    data = client.post('/tg_message_apply_filters', data={TG_SOURCE: 'name:Bob'}).ui()
+    data = ui(client.post('/tg_message_apply_filters', data={TG_SOURCE: 'name:Bob'}))
     assert tg_handler.message_sort_filter.selected_source_list == ['name:Bob']
     assert data['tg_source_filter'].count(' selected') == 1 and 'value="name:Bob" selected' in data['tg_source_filter']
     # One line, not a multiple list; the first option drops the filter; a change applies the filters at once
+    # Одна строка, а не множественный список; первый пункт снимает фильтр; изменение сразу применяет фильтры
     assert 'multiple' not in data['tg_source_filter'] and '<option value="">' in data['tg_source_filter']
     assert "'/tg_message_apply_filters'" in data['tg_source_filter'] and 'onchange=' in data['tg_source_filter']
     client.post('/tg_message_apply_filters', data={})
@@ -212,7 +220,7 @@ def test_dialog_filters_clear_the_source_filter(client: TestClient, tg_handler: 
     tg_handler.current_state.source_chat_list = [ChatSource(1, 'x')]
     tg_handler.message_sort_filter.selected_source_list = ['1']
     tg_handler.get_dialog_list.return_value = []
-    data = client.post('/tg_dialog_apply_filters', data={}).ui()
+    data = ui(client.post('/tg_dialog_apply_filters', data={}))
     assert data['tg_source_filter'] == '' and tg_handler.current_state.source_chat_list == []
     assert tg_handler.message_sort_filter.selected_source_list is None
 
@@ -227,6 +235,9 @@ def add_forwarded(db_handler: DatabaseHandler, number: int, chat_id: int | None,
     if session.get(DbDialog, ME) is None:
         session.add(DbDialog(dialog_id=ME, title='Saved', dialog_type_id=DialogTypes.USER.value))
     grouped_id = f'{ME}_{number}'
+    # The columns accept NULL, but the IDE reads their type as `int` / `str`: a false warning
+    # Столбцы принимают NULL, но IDE читает их тип как `int` / `str`: ложное предупреждение
+    # noinspection PyTypeChecker
     session.add(DbMessageGroup(grouped_id=grouped_id, date=datetime(2026, 1, number, 3, 4, 5), html='x', plain_text='x',
                                truncated_text='x', sender_id=ME, dialog_id=ME, source_chat_id=chat_id,
                                source_chat_title=title))
@@ -263,8 +274,8 @@ def test_database_sources_go_by_the_newest_forwarding(db_handler: DatabaseHandle
 def test_database_filters_by_the_source(client: TestClient, db_handler: DatabaseHandler, forwarded_in_db: list[str]):
     """The filter finds the groups by the chat ID (whatever the saved title) and by the name of a hidden author"""
     def found(keys: list[str]) -> list[str]:
-        data = {DB_SOURCE: keys, FormCfg.db_message_filter['dialog_select']: str(ME),
-                FormCfg.db_message_filter['date_from']: '2020-01-01'}
+        data = {DB_SOURCE: keys, forms.db_message_filter.dialog_select: str(ME),
+                forms.db_message_filter.date_from: '2020-01-01'}
         client.post('/db_message_apply_filters', data=data)
         return sorted(group.grouped_id for group in db_handler.current_state.message_group_list)
 
@@ -286,9 +297,9 @@ def test_database_source_filter_works_only_for_saved_messages_alone(client: Test
                                                                      forwarded_in_db: list[str]):
     """The source exists only in "Saved Messages": with no chat chosen, or with other chats too, a stale choice of the
     hidden select is ignored (it must not hide the messages of the other chats)"""
-    dialog_select = FormCfg.db_message_filter['dialog_select']
+    dialog_select = forms.db_message_filter.dialog_select
     for data in ({DB_SOURCE: str(CHANNEL)}, {DB_SOURCE: str(CHANNEL), dialog_select: [str(ME), '5']}):
-        client.post('/db_message_apply_filters', data={**data, FormCfg.db_message_filter['date_from']: '2020-01-01'})
+        client.post('/db_message_apply_filters', data={**data, forms.db_message_filter.date_from: '2020-01-01'})
         assert db_handler.message_sort_filter.selected_source_list is None
         assert len(db_handler.current_state.message_group_list) == 5
 
@@ -296,18 +307,18 @@ def test_database_source_filter_works_only_for_saved_messages_alone(client: Test
 def test_source_filters_have_their_own_grid_cells(client: TestClient):
     """The filter of each tab stands in its own cell of the grid (not inside the action bar)"""
     page = client.get('/').text
-    assert f'class="tg-source" id="{FormCfg.tg_message_filter["source_filter"]}"' in page
-    assert f'class="db-source" id="{FormCfg.db_message_filter["source_filter"]}"' in page
+    assert f'class="tg-source" id="{forms.tg_message_filter.source_filter}"' in page
+    assert f'class="db-source" id="{forms.db_message_filter.source_filter}"' in page
 
 
 def test_database_details_header_shows_the_source_instead_of_the_dialog(client: TestClient,
                                                                          forwarded_in_db: list[str]):
     """The header of the details names the chat the message came from instead of "Saved"; an own message keeps the
     dialog; there is no separate "Forwarded from" line"""
-    forwarded = client.get(f'/db_details/{forwarded_in_db[1]}').ui()['db_details']
+    forwarded = ui(client.get(f'/db_details/{forwarded_in_db[1]}'))['db_details']
     assert 'News' in forwarded and 'Saved' not in forwarded and 'Forwarded from:' not in forwarded
-    assert 'Chat 77' in client.get(f'/db_details/{forwarded_in_db[3]}').ui()['db_details']
-    assert 'Saved' in client.get(f'/db_details/{forwarded_in_db[4]}').ui()['db_details']
+    assert 'Chat 77' in ui(client.get(f'/db_details/{forwarded_in_db[3]}'))['db_details']
+    assert 'Saved' in ui(client.get(f'/db_details/{forwarded_in_db[4]}'))['db_details']
 
 
 def test_telegram_details_header_shows_the_source_instead_of_the_dialog(client: TestClient, tg_handler: SimpleNamespace):
@@ -317,10 +328,10 @@ def test_telegram_details_header_shows_the_source_instead_of_the_dialog(client: 
                'existing_files': [], 'pending_files': [], 'files_report': '', 'saved_to_db': False,
                'source_id': CHANNEL, 'source_title': '<b>News</b>'}
     tg_handler.get_message_detail.return_value = details
-    shown = client.get(f'/tg_details/{ME}/{ME}_1').ui()['tg_details']
+    shown = ui(client.get(f'/tg_details/{ME}/{ME}_1'))['tg_details']
     assert '&lt;b&gt;News&lt;/b&gt;' in shown and 'Saved Messages' not in shown
     details['source_title'] = ''
-    assert 'Saved Messages' in client.get(f'/tg_details/{ME}/{ME}_1').ui()['tg_details']
+    assert 'Saved Messages' in ui(client.get(f'/tg_details/{ME}/{ME}_1'))['tg_details']
 
 
 def test_database_source_filter_is_one_line_and_keeps_the_choice(client: TestClient, db_handler: DatabaseHandler,
@@ -332,7 +343,7 @@ def test_database_source_filter_is_one_line_and_keeps_the_choice(client: TestCli
     assert 'multiple' not in page.split(f'id="{DB_SOURCE}"')[1].split('</select>')[0]
     assert "'/db_message_apply_filters'" in page.split(f'id="{DB_SOURCE}"')[1].split('</select>')[0]
     client.post('/db_message_apply_filters',
-                data={DB_SOURCE: str(CHANNEL), FormCfg.db_message_filter['dialog_select']: str(ME)})
+                data={DB_SOURCE: str(CHANNEL), forms.db_message_filter.dialog_select: str(ME)})
     redrawn = client.get('/').text.split(f'id="{DB_SOURCE}"')[1].split('</select>')[0]
     assert f'value="{CHANNEL}" selected' in redrawn and redrawn.count(' selected') == 1
     db_handler.session.query(DbMessageGroup).update({'source_chat_id': None, 'source_chat_title': None})
@@ -367,13 +378,14 @@ def test_save_stores_the_source(client: TestClient, tg_handler: SimpleNamespace,
         group.source_chat_id, group.source_chat_title = chat_id, title
         groups.append(group)
     tg_handler.current_state.message_group_list = groups
-    checkbox = FormCfg.tg_checkbox_list['tg_checkbox_list']
+    checkbox = forms.tg_checkbox_list.tg_checkbox_list
     response = client.post('/tg_save_selected_message_to_db',
                            data={checkbox: [f'{GlobalConst.select_in_telegram}{group.grouped_id}' for group in groups]})
     assert response.status_code == 200
     saved = {group.grouped_id: (group.source_chat_id, group.source_chat_title)
              for group in db_handler.session.query(DbMessageGroup)}
     assert saved == {f'{ME}_1': (CHANNEL, 'News'), f'{ME}_2': (None, 'Hidden Bob'), f'{ME}_3': (None, None)}
-    # The filter list of the database tab is refreshed in the same answer / Список фильтра БД обновляется в том же ответе
-    assert 'News' in response.ui()[DB_SOURCE_FILTER] and 'Hidden Bob' in response.ui()[DB_SOURCE_FILTER]
-    assert f'id="{DB_SOURCE}"' in response.ui()[DB_SOURCE_FILTER]
+    # The filter list of the database tab is refreshed in the same answer
+    # Список фильтра БД обновляется в том же ответе
+    assert 'News' in ui(response)[DB_SOURCE_FILTER] and 'Hidden Bob' in ui(response)[DB_SOURCE_FILTER]
+    assert f'id="{DB_SOURCE}"' in ui(response)[DB_SOURCE_FILTER]

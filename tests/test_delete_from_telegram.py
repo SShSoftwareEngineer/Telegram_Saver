@@ -11,14 +11,16 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 import pytest
 from fastapi.testclient import TestClient
-from config import FormCfg, GlobalConst
+from config import GlobalConst
+from web import forms
 from database_handler import DatabaseHandler
 import web.routers.telegram as telegram_routes
 from telegram_handler import TelegramHandler, TgMessageGroup
 from utils import ChatSource
+from tests.helpers import ui
 
 ME = 1
-CHECKBOX = FormCfg.tg_checkbox_list['tg_checkbox_list']
+CHECKBOX = forms.tg_checkbox_list.tg_checkbox_list
 
 
 def make_group(number: int, dialog_id: int = ME, ids: tuple[int, ...] = (), saved: bool = False,
@@ -75,6 +77,9 @@ def test_handler_refuses_other_chats():
     client.delete_messages.assert_not_called()
 
 
+# The IDE narrows the value to the one assigned above, but the route resets it: the checks below are reachable
+# IDE сужает значение до присвоенного выше, но роут его сбрасывает: проверки ниже достижимы
+# noinspection PyUnreachableCode
 def test_route_deletes_all_messages_of_the_marked_groups(client: TestClient, tg_handler: SimpleNamespace,
                                                          favorites: list[TgMessageGroup]):
     """The album goes entirely, a saved group can be deleted too; the list is read again, the details are cleared"""
@@ -83,12 +88,13 @@ def test_route_deletes_all_messages_of_the_marked_groups(client: TestClient, tg_
 
     assert response.status_code == 200
     tg_handler.delete_messages.assert_called_once_with(ME, [20, 21, 22, 3])
-    data = response.ui()
+    data = ui(response)
     assert set(data) == {'tg_messages', 'tg-messages-count', 'tg_source_filter', 'tg_details'}
     assert data['tg-messages-count'] == '(1)'
     assert data['tg_details'] == ''
     assert 'Message 1' in data['tg_messages'] and 'Message 2' not in data['tg_messages']
-    assert tg_handler.current_state.message_details is None
+    details = tg_handler.current_state.message_details
+    assert details is None
     assert [group.grouped_id for group in tg_handler.current_state.message_group_list] == [favorites[0].grouped_id]
 
 
@@ -97,6 +103,7 @@ def test_route_keeps_the_copies_in_the_database(client: TestClient, db_handler: 
     """The deleted saved group is not saved again and the database is not touched by the deletion"""
     from database_handler import DbDialog, DbMessageGroup
     saved = favorites[2]
+    assert saved.date is not None
     db_handler.session.add(DbDialog(dialog_id=ME, title='Saved Messages', dialog_type_id=1))
     db_handler.session.add(DbMessageGroup(grouped_id=saved.grouped_id, date=saved.date, html='', plain_text='',
                                           truncated_text='', sender_id=1, dialog_id=ME))
@@ -110,7 +117,7 @@ def test_route_does_nothing_without_marked_groups(client: TestClient, tg_handler
     """Nothing is marked (or the mark is of an unknown group): nothing is deleted, the page is not changed"""
     for data in ({}, {CHECKBOX: [f'{GlobalConst.select_in_telegram}1_999']}):
         response = client.post('/tg_delete_selected_messages', data=data)
-        assert response.status_code == 200 and response.ui() == {}
+        assert response.status_code == 200 and ui(response) == {}
     tg_handler.delete_messages.assert_not_called()
 
 
@@ -123,6 +130,9 @@ def test_route_refuses_other_chats(client: TestClient, tg_handler: SimpleNamespa
     tg_handler.delete_messages.assert_not_called()
 
 
+# The IDE narrows the value to the one assigned above, but the route resets it: the checks below are reachable
+# IDE сужает значение до присвоенного выше, но роут его сбрасывает: проверки ниже достижимы
+# noinspection PyUnreachableCode
 def test_route_drops_the_source_filter_of_the_vanished_source(client: TestClient, tg_handler: SimpleNamespace,
                                                               favorites: list[TgMessageGroup]):
     """The chosen source is gone with the deleted messages: the filter is reset, so the list is not empty"""
@@ -133,16 +143,21 @@ def test_route_drops_the_source_filter_of_the_vanished_source(client: TestClient
 
     def reload(_dialog_id: int) -> list[TgMessageGroup]:
         left = [group for group in favorites if group is not favorites[0]]
-        keys = {group.source.key for group in left if group.source}
+        keys = set()
+        for group in left:
+            group_source = group.source
+            if group_source is not None:
+                keys.add(group_source.key)
         tg_handler.current_state.source_chat_list = [x for x in [source] if x.key in keys]
         selected = tg_handler.message_sort_filter.selected_source_list
-        return [group for group in left if not selected or (group.source and group.source.key in selected)]
+        return [group for group in left if not selected or ((group_source := group.source) and group_source.key in selected)]
 
     tg_handler.get_message_group_list = MagicMock(side_effect=reload)
     response = client.post('/tg_delete_selected_messages', data=form(favorites[0]))
     assert response.status_code == 200
-    assert tg_handler.message_sort_filter.selected_source_list is None
-    assert response.ui()['tg-messages-count'] == '(2)'
+    selected_sources = tg_handler.message_sort_filter.selected_source_list
+    assert selected_sources is None
+    assert ui(response)['tg-messages-count'] == '(2)'
 
 
 def test_saved_groups_have_a_checkbox_only_in_saved_messages(client: TestClient, tg_handler: SimpleNamespace):
@@ -171,7 +186,12 @@ def test_action_bar_has_the_radio_buttons_and_do_it(client: TestClient):
     """Save is the default action; the deleting ones start disabled (no "Saved Messages" open); one button 'Do it'"""
     page = client.get('/').text
     radios = re.findall(r'<input type="radio"[^>]*name="tg_action_mode"[^>]*>', page)
-    assert [re.search(r'value="(\w+)"', tag).group(1) for tag in radios] == ['save', 'delete', 'save_delete']
+    values = []
+    for tag in radios:
+        match = re.search(r'value="(\w+)"', tag)
+        assert match is not None
+        values.append(match.group(1))
+    assert values == ['save', 'delete', 'save_delete']
     assert 'checked' in radios[0] and 'disabled' not in radios[0]
     assert all('disabled' in tag and 'checked' not in tag for tag in radios[1:])
     assert page.count('doTgAction(') == 1 and 'Do it' in page
@@ -201,7 +221,7 @@ def test_save_and_delete_saves_first_then_deletes(client: TestClient, tg_handler
     response = client.post('/tg_save_and_delete_selected_messages', data=form(favorites[0], favorites[1]))
     assert response.status_code == 200
     assert calls == ['save', 'delete']
-    data = response.ui()
+    data = ui(response)
     assert data['db_source_filter'] == 'FILTER' and data['tg-messages-count'] == '(1)'
     tg_handler.delete_messages.assert_called_once_with(ME, [1, 20, 21, 22])
 
@@ -210,7 +230,7 @@ def test_save_and_delete_keeps_everything_when_saving_fails(client: TestClient, 
                                                             favorites: list[TgMessageGroup],
                                                             monkeypatch: pytest.MonkeyPatch):
     """A failure while saving stops before the deletion: nothing is deleted from Telegram"""
-    def fail(request, ids):
+    def fail(_request, _ids):
         raise RuntimeError('disk full')
     monkeypatch.setattr(telegram_routes, 'save_groups', fail)
     with pytest.raises(RuntimeError):
@@ -233,5 +253,5 @@ def test_save_and_delete_refuses_other_chats_before_saving(client: TestClient, t
 
 def test_database_filters_redraw_the_source_select(client: TestClient, db_handler: DatabaseHandler):
     """Applying the filters returns the source select, so it shows the filter the list really has"""
-    data = client.post('/db_message_apply_filters', data={}).ui()
-    assert FormCfg.db_message_filter['source_filter'] in data
+    data = ui(client.post('/db_message_apply_filters', data={}))
+    assert forms.db_message_filter.source_filter in data

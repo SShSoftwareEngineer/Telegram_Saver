@@ -62,8 +62,9 @@ def _list_backups(backup_dir: Path, stem: str, suffix: str) -> list[tuple[dateti
 def rotate_database_backups(backup_dir: Path, stem: str, suffix: str, keep: int) -> tuple[int, list[str]]:
     """
     Keeps only the `keep` latest backups in `backup_dir`, deletes the older ones. Only the files named
-    `<stem>_<date><suffix>` (the date in `GlobalConst.file_datetime_format`) are considered: other files are not touched.
-    The age is taken from the date in the name, not from the file time: copying a file does not change its place.
+    `<stem>_<date><suffix>` (the date in `GlobalConst.file_datetime_format`) are considered: other files are not
+    touched. The age is taken from the date in the name, not from the file time: copying a file does not change its
+    place.
     Returns the number of deleted files and the names of the files that could not be deleted.
     Оставляет в `backup_dir` только `keep` последних резервных копий, более старые удаляет. Учитываются только файлы
     `<stem>_<дата><suffix>` (дата в формате `GlobalConst.file_datetime_format`): остальные не трогаются. Возраст берется

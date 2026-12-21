@@ -7,10 +7,11 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from db_backup import create_database_backup, rotate_database_backups
-from config import FormCfg, GlobalConst, MessageFileTypes, ProjectDirs
+from config import GlobalConst, MessageFileTypes, ProjectDirs
 from database_handler import DbFile, get_db_handler
 from telegram_handler import get_tg_handler
 from utils import format_file_size, limit_list, status_messages
+from web import forms
 from web.deps import state_lock, templates
 from web.ui import ui_update
 from web.message_html import write_message_html
@@ -40,10 +41,15 @@ def status_output(since: int | None = None) -> JSONResponse:
 
 
 @router.get('/', response_class=HTMLResponse)
-def index(request: Request):
+def index(request: Request) -> HTMLResponse:
     """
     Application home page
     Главная страница приложения
+
+    Args:
+        request: The request (for the template)
+    Returns:
+        The rendered page
     """
     with state_lock:
         # The lists, the counters next to them and the filter dates all come from the current state of the handlers
@@ -54,7 +60,15 @@ def index(request: Request):
 
 
 def _format_size(size: int) -> str:
-    """Human-readable file size / Размер файла в удобном для чтения виде"""
+    """
+    Human-readable file size
+    Размер файла в удобном для чтения виде
+
+    Args:
+        size: Size in bytes
+    Returns:
+        The size in MB (from 1 MB) or in KB
+    """
     return f'{size / 2 ** 20:.2f} MB' if size >= 2 ** 20 else f'{size / 2 ** 10:.1f} KB'
 
 
@@ -199,6 +213,6 @@ def db_database_maintenance(request: Request) -> JSONResponse:
         # Updating dialogue lists and tags in the database form
         # Обновление списков диалогов и тегов в форме базы данных
         return ui_update({
-            FormCfg.db_message_filter['dialog_select']: db_handler.get_select_content_string(
+            forms.db_message_filter.dialog_select: db_handler.get_select_content_string(
                 db_handler.current_state.dialog_list, 'dialog_id', 'title'),
-            FormCfg.db_detail_tags['all_detail_tags']: db_handler.get_all_tags_select()})
+            forms.db_detail_tags.all_detail_tags: db_handler.get_all_tags_select()})

@@ -169,6 +169,9 @@ button, .header, .group-label {
         "filters chats action_bar details"
         "filters chats messages details"
         "save_to_db chats messages details";
+    /* The variable is set by the script (`setProperty`): a false warning of the IDE */
+    /* Переменную задает скрипт (`setProperty`): ложное предупреждение IDE */
+    /*noinspection CssUnresolvedCustomProperty*/
     grid-template-columns: var(--tg-filters-w) minmax(var(--chat-min), var(--split-chat-fr, 25fr)) minmax(var(--msg-min), var(--split-msg-fr, 40fr)) minmax(var(--det-min), var(--split-det-fr, 40fr));
     grid-template-rows: auto auto auto minmax(0, 1fr);
     min-height: 0;
@@ -231,6 +234,9 @@ button, .header, .group-label {
         "filters_h messages_h details_h tags_h"
         "filters action_bar details tags"
         "filters messages details tags";
+    /* The variable is set by the script (`setProperty`): a false warning of the IDE */
+    /* Переменную задает скрипт (`setProperty`): ложное предупреждение IDE */
+    /*noinspection CssUnresolvedCustomProperty*/
     grid-template-columns: var(--db-filters-w) minmax(var(--msg-min), var(--split-msg-fr, 50fr)) minmax(var(--det-min), var(--split-det-fr, 55fr)) var(--tags-w);
     grid-template-rows: auto auto minmax(0, 1fr);
     min-height: 0;

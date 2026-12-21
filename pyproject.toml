@@ -31,11 +31,41 @@ dev = [
     "pylint (>=4.1.3,<5.0.0)"
 ]
 
+[tool.pylint.main]
+# The consistency of the docstring sections `Args` / `Returns` / `Raises` with the signature (docs/docstring-style.md)
+# Согласованность секций docstring `Args` / `Returns` / `Raises` с сигнатурой (docs/docstring-style.md)
+load-plugins = ["pylint.extensions.docparams"]
+# Alembic: the names and the signatures of the revisions are required by Alembic itself, `alembic.context` and
+# `alembic.op` are proxies filled at run time (decision of the project owner, see ROADMAP.md F21)
+# Alembic: имена и сигнатуры ревизий требует сам Alembic, `alembic.context` и `alembic.op` - прокси, наполняемые во
+# время работы (решение владельца проекта, см. ROADMAP.md F21)
+ignore-paths = ["^migrations/versions/.*$"]
+ignored-modules = ["alembic.context", "alembic.op"]
+
+[tool.pylint.parameter_documentation]
+# A missing section is not an error: the sections are written only where there is something to say
+# Отсутствие секции не ошибка: секции пишутся только там, где есть что сказать
+accept-no-param-doc = true
+accept-no-return-doc = true
+accept-no-raise-doc = true
+accept-no-yields-doc = true
+
 [tool.pylint.format]
 max-line-length = 120
 
 [tool.mypy]
 python_version = "3.14"
+# The application code only (not `tests/`, not `Notes/`): `mypy` without arguments checks exactly this
+# Только код приложения (не `tests/` и не `Notes/`): `mypy` без аргументов проверяет именно его
+files = ["*.py", "web", "tools", "migrations"]
+disallow_untyped_defs = true
+warn_unused_ignores = true
+
+# Tests are not annotated strictly (the style is described in docs/docstring-style.md)
+# Тесты аннотируются не так строго (стиль описан в docs/docstring-style.md)
+[[tool.mypy.overrides]]
+module = ["tests.*", "conftest"]
+disallow_untyped_defs = false
 
 [[tool.mypy.overrides]]
 module = "telethon.*"

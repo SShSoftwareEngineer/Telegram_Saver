@@ -26,12 +26,14 @@ BIG_USER_ID = 8837960131  # A user ID over int32 / ID пользователя �
 
 def head_revision() -> str:
     """The latest revision of the migration scripts / Последняя ревизия скриптов миграций"""
-    return ScriptDirectory.from_config(schema_migrations._alembic_config()).get_current_head()
+    head = ScriptDirectory.from_config(schema_migrations.alembic_config()).get_current_head()
+    assert head is not None, 'The migration scripts must have a head'
+    return head
 
 
 def migrate_to(database_file: Path, revision: str) -> None:
     """Applies the migrations up to `revision` on a database file / Применяет миграции до `revision` к файлу базы"""
-    config = schema_migrations._alembic_config()
+    config = schema_migrations.alembic_config()
     engine = create_engine(f'sqlite:///{database_file}')
     with engine.begin() as connection:
         config.attributes['connection'] = connection
@@ -103,7 +105,9 @@ def test_old_database_is_marked_and_migrated_with_a_backup(work_dir: Path):
     migrate_to(database_file, BASELINE_REVISION)
     seed_old_database(database_file)
     with closing(sqlite3.connect(database_file)) as connection:
-        connection.execute(f'DROP TABLE {VERSION_TABLE}')  # The old application knew nothing about it
+        # The old application knew nothing about it
+        # Старое приложение о ней не знало
+        connection.execute(f'DROP TABLE {VERSION_TABLE}')
         connection.commit()
 
     handler = DatabaseHandler()
@@ -111,6 +115,7 @@ def test_old_database_is_marked_and_migrated_with_a_backup(work_dir: Path):
         assert read_revision(database_file) == head_revision()
         assert schema_differences(database_file) == []
         # The data survived, the big IDs are intact, the new column is empty
+        # Данные сохранились, большие ID целы, новый столбец пуст
         dialog = handler.session.get(DbDialog, BIG_DIALOG_ID)
         assert dialog is not None and dialog.title == 'Old channel'
         group = handler.session.get(DbMessageGroup, 'g1')
@@ -125,7 +130,9 @@ def test_old_database_is_marked_and_migrated_with_a_backup(work_dir: Path):
         handler.engine.dispose()
     backups = list((Path(ProjectDirs.data_base_dir) / 'backup').glob('*before_migration*'))
     assert len(backups) == 1
-    with closing(sqlite3.connect(backups[0])) as connection:  # The copy is the old schema with the old data
+    # The copy is the old schema with the old data
+    # Копия - старая схема со старыми данными
+    with closing(sqlite3.connect(backups[0])) as connection:
         assert connection.execute('SELECT COUNT(*) FROM message_groups').fetchone()[0] == 1
         assert 'unavailable_reason' not in [row[1] for row in connection.execute('PRAGMA table_info(files)')]
 
@@ -151,7 +158,9 @@ def test_unknown_revision_stops_the_start(work_dir: Path):
         connection.commit()
     with pytest.raises(schema_migrations.UnknownRevisionError, match='9999') as error:
         DatabaseHandler()
-    assert 'backup' in str(error.value) and 'newer version' in str(error.value)  # The message tells what to do
+    # The message tells what to do
+    # Сообщение подсказывает, что делать
+    assert 'backup' in str(error.value) and 'newer version' in str(error.value)
     assert read_revision(Path(ProjectDirs.data_base_file)) == '9999'  # Nothing changed / Ничего не изменилось
     assert not list((Path(ProjectDirs.data_base_dir) / 'backup').glob('*before_migration*'))
 

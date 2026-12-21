@@ -1,10 +1,6 @@
 """
-The module brings the database schema of the profile up to date at the start of the application (Alembic).
-Модуль приводит схему базы данных профиля к актуальному виду при старте приложения (Alembic).
-
-migrate_database: creates the schema of a new database or applies the pending migrations to an existing one
-backup_before_migration: a copy of the database made before the migrations are applied
-class UnknownRevisionError(RuntimeError): the database is newer than the application (the start is stopped)
+Bring the database schema of the profile up to date at the start of the application (Alembic)
+Приводит схему базы данных профиля к актуальному виду при старте приложения (Alembic)
 """
 
 import logging
@@ -31,12 +27,21 @@ VERSION_TABLE = 'alembic_version'
 class UnknownRevisionError(RuntimeError):
     """
     The database was migrated by a newer version of the application: this version does not know its schema, so the
-    start is stopped and the database is not touched.
+    start is stopped and the database is not touched
     База мигрирована более новой версией приложения: эта версия не знает ее схему, поэтому старт остановлен, а база не
-    тронута.
+    тронута
     """
 
-    def __init__(self, database_file: Path, current: str | None, head: str | None):
+    def __init__(self, database_file: Path, current: str | None, head: str | None) -> None:
+        """
+        Build the message that tells how to get out of the situation (English and Russian in one text)
+        Собирает сообщение о том, как выйти из положения (английский и русский в одном тексте)
+
+        Args:
+            database_file: The database file
+            current: The revision of the database
+            head: The latest revision this version knows
+        """
         super().__init__(
             f'The database {database_file} has the schema revision {current}, this version of the application knows '
             f'only up to {head}: the database was migrated by a newer version. The database is not changed. '
@@ -48,24 +53,28 @@ class UnknownRevisionError(RuntimeError):
             f'`*_before_migration_*` хранят схему до миграции).')
 
 
-def _alembic_config() -> Config:
-    """Alembic config of the project (the scripts are in `migrations/`) / Конфигурация Alembic проекта"""
-
+def alembic_config() -> Config:
+    """
+    Return the Alembic config of the project (the scripts are in `migrations/`)
+    Возвращает конфигурацию Alembic проекта (скрипты лежат в `migrations/`)
+    Returns:
+        The config made from `alembic.ini`
+    """
     return Config(str(BASE_DIR / 'alembic.ini'))
 
 
 def backup_before_migration(database_file: Path) -> Path:
     """
-    Makes a consistent copy of the database (the SQLite backup API: the database works in the WAL mode) next to the
+    Make a consistent copy of the database (the SQLite backup API: the database works in the WAL mode) next to the
     maintenance backups. The name does not match the maintenance pattern, so the rotation never deletes this copy.
     Делает согласованную копию базы данных (API резервного копирования SQLite: база работает в режиме WAL) рядом с
     копиями обслуживания. Имя не подходит под шаблон обслуживания, поэтому ротация эту копию никогда не удаляет.
-    Attributes:
-        database_file (Path): the database file
-    Returns:
-        Path: the copy
-    """
 
+    Args:
+        database_file: The database file
+    Returns:
+        The path of the copy
+    """
     stamp = datetime.now().strftime(GlobalConst.file_datetime_format)
     backup_file = Path(ProjectDirs.data_base_dir) / 'backup' / f'{database_file.stem}_before_migration_{stamp}' \
                                                                f'{database_file.suffix}'
@@ -77,7 +86,7 @@ def backup_before_migration(database_file: Path) -> Path:
 
 def migrate_database(metadata: MetaData) -> None:
     """
-    Brings the schema of the database of the profile up to date:
+    Bring the schema of the database of the profile up to date:
     - a new database (no tables): the tables are created from the models and marked as the latest revision (the same as
       running all the migrations, a test checks that the models and the migrations agree);
     - a database made before the migrations (tables without `alembic_version`): marked as the baseline revision;
@@ -89,13 +98,18 @@ def migrate_database(metadata: MetaData) -> None:
     - база, созданная до миграций (таблицы без `alembic_version`): помечается базовой ревизией;
     - затем, если ревизия не последняя, делается резервная копия и применяются недостающие миграции.
     При последней ревизии ничего не меняется (одно быстрое чтение таблицы версии).
-    Attributes:
-        metadata (MetaData): the metadata of the models (used to create a new database)
-    """
 
+    Args:
+        metadata: The metadata of the models (used to create a new database)
+    Raises:
+        RuntimeError: If the project has no revisions
+        UnknownRevisionError: If the database was migrated by a newer version of the application
+    """
     database_file = Path(ProjectDirs.data_base_file)
-    config = _alembic_config()
+    config = alembic_config()
     head = ScriptDirectory.from_config(config).get_current_head()
+    if head is None:
+        raise RuntimeError('There are no revisions in `migrations/versions`')
     # Foreign keys are off here (the SQLite default): a table rebuilt by a migration must not fail on its own references
     # Здесь внешние ключи выключены (умолчание SQLite): пересоздаваемая миграцией таблица не должна падать на ссылках
     engine = create_engine(f'sqlite:///{database_file}')

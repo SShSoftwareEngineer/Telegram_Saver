@@ -6,8 +6,8 @@ Tests of the profiles: the list, the creation, the choice at the start and `prof
 from pathlib import Path
 import pytest
 import profiles
-from profiles import (PROFILE_ENV_VAR, choose_profile, create_profile, list_profiles, profile_title, read_profile_info,
-                      write_profile_info)
+from profiles import (PROFILE_ENV_VAR, choose_profile, create_profile, list_profiles, profile_title, read_api_id,
+                      read_profile_info, read_setting, write_profile_info)
 
 
 @pytest.fixture
@@ -134,16 +134,22 @@ def test_profile_info_roundtrip(tmp_path: Path):
 def test_account_of_the_profile_is_checked(work_dir: Path):
     """The first login writes the account to `profile.json`, another account is refused later"""
     from types import SimpleNamespace
+    from collections.abc import Callable
+    from typing import Any, cast
+    from unittest.mock import MagicMock
     from telegram_handler import TelegramHandler
-    check = TelegramHandler._check_profile_account  # pylint: disable=protected-access
+    # The stubs are `MagicMock` objects, so the method is taken as a function of any object
+    # Заглушки - объекты `MagicMock`, поэтому метод берется как функция любого объекта
+    check = cast(Callable[[Any], None], TelegramHandler._check_profile_account)  # pylint: disable=protected-access
     me = SimpleNamespace(id=5, first_name='Ivan', last_name='Ivanov', username='iv')
-    check(SimpleNamespace(me=me))
+    handler = MagicMock(spec=TelegramHandler, me=me)
+    check(handler)
     assert read_profile_info(work_dir) == {'user_id': 5, 'name': 'Ivan Ivanov'}
     me.first_name = 'Petr'  # The name is refreshed, the ID is the same / Имя обновляется, ID тот же
-    check(SimpleNamespace(me=me))
+    check(handler)
     assert read_profile_info(work_dir)['name'] == 'Petr Ivanov'
     with pytest.raises(RuntimeError, match='profile belongs'):
-        check(SimpleNamespace(me=SimpleNamespace(id=6, first_name='X', last_name=None, username=None)))
+        check(MagicMock(spec=TelegramHandler, me=SimpleNamespace(id=6, first_name='X', last_name=None, username=None)))
 
 
 def test_failed_creation_leaves_no_directory(profiles_dir: Path, tmp_path: Path):
@@ -156,7 +162,47 @@ def test_failed_creation_leaves_no_directory(profiles_dir: Path, tmp_path: Path)
 def test_menu_reports_a_creation_error(profiles_dir: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     """An OS error while creating the profile ends the start with a message, not with a traceback"""
     monkeypatch.setattr(profiles, 'SETTINGS_TEMPLATE', tmp_path / 'missing.example')
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(profiles.create_profile, '__defaults__', (profiles_dir, tmp_path / 'missing.example'))
     with pytest.raises(SystemExit, match='Could not create'):
         profiles.choose_profile([], {}, profiles_dir, Answers('work').ask, Answers().tell)
     assert not (profiles_dir / 'work').exists()
+
+
+def test_read_api_id_returns_the_number(tmp_path: Path) -> None:
+    """
+    `API_ID` from the settings is returned as a number
+    `API_ID` из настроек возвращается числом
+    """
+    assert read_api_id({'API_ID': ' 12345 '}, tmp_path / '.env') == 12345
+
+
+@pytest.mark.parametrize('settings', [{}, {'API_ID': None}, {'API_ID': ''}, {'API_ID': 'abc'}])
+def test_read_api_id_stops_with_a_clear_error(tmp_path: Path, settings: dict[str, str | None]) -> None:
+    """
+    A missing, empty or non-numeric `API_ID` stops the start with a message that names the `.env` file
+    Отсутствующий, пустой или нечисловой `API_ID` останавливает запуск сообщением с именем файла `.env`
+    """
+    with pytest.raises(RuntimeError, match='API_ID'):
+        read_api_id(settings, tmp_path / '.env')
+
+
+def test_read_setting_returns_the_value_without_spaces(tmp_path: Path) -> None:
+    """
+    A required setting is returned without the surrounding spaces
+    Обязательная настройка возвращается без пробелов по краям
+    """
+    assert read_setting({'PHONE': ' +380991234567 '}, 'PHONE', tmp_path / '.env') == '+380991234567'
+
+
+@pytest.mark.parametrize('settings', [{}, {'API_HASH': None}, {'API_HASH': ''}, {'API_HASH': '  '}])
+def test_read_setting_stops_with_a_clear_error(tmp_path: Path, settings: dict[str, str | None]) -> None:
+    """
+    A missing or empty required setting stops the start with a message that names the key and the `.env` file
+    Отсутствующая или пустая обязательная настройка останавливает запуск с сообщением, где названы ключ и `.env`
+    """
+    with pytest.raises(RuntimeError, match='API_HASH is empty') as error:
+        read_setting(settings, 'API_HASH', tmp_path / '.env')
+    assert str(tmp_path / '.env') in str(error.value)

@@ -7,7 +7,8 @@ from datetime import datetime
 from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
-from config import FormCfg
+from web import forms
+from tests.helpers import ui
 
 # Negative IDs are normal in Telegram: groups and channels / Отрицательные ID - норма в Telegram: группы и каналы
 CHANNEL_ID = -1001234567891
@@ -43,7 +44,7 @@ def test_get_dialogs(client: TestClient, tg_handler: SimpleNamespace):
     tg_handler.get_dialog_list.return_value = [make_dialog(), make_dialog(42, 'Friend')]
     response = client.get('/tg_dialogs')
     assert response.status_code == 200
-    data = response.ui()
+    data = ui(response)
     assert set(data) == {'tg_dialogs', 'tg-chats-count'}
     assert data['tg-chats-count'] == '(2)'
     assert 'Test chat' in data['tg_dialogs'] and 'Friend' in data['tg_dialogs']
@@ -55,7 +56,7 @@ def test_saved_messages_chat_is_bold_in_the_dialog_list(client: TestClient, tg_h
     """Only the chat with yourself ("Saved Messages", `tg_me.id`) gets the bold class in the list of chats
     Только чат с самим собой («Избранное», `tg_me.id`) получает класс выделения в списке чатов"""
     tg_handler.get_dialog_list.return_value = [make_dialog(tg_handler.me.id, 'Saved Messages'), make_dialog(42, 'Friend')]
-    page = client.get('/tg_dialogs').ui()['tg_dialogs']
+    page = ui(client.get('/tg_dialogs'))['tg_dialogs']
     assert page.count('favorites-title') == 1
     assert 'favorites-title">Saved Messages' in page
 
@@ -76,7 +77,7 @@ def test_get_messages(client: TestClient, tg_handler: SimpleNamespace, dialog_id
                                                       make_message_group(dialog_id, 2)]
     response = client.get(f'/tg_messages/{dialog_id}')
     assert response.status_code == 200
-    data = response.ui()
+    data = ui(response)
     assert set(data) == {'tg_messages', 'tg-messages-count', 'tg_details', 'tg_source_filter'}
     assert data['tg-messages-count'] == '(2)'
     assert data['tg_details'] == ''
@@ -94,7 +95,7 @@ def test_get_messages_highlights_own_messages(client: TestClient, tg_handler: Si
         make_message_group(number=3, sender_id=-1001234567891), make_message_group(number=4, sender_id=None)]
     response = client.get(f'/tg_messages/{CHANNEL_ID}')
     assert response.status_code == 200
-    assert response.ui()['tg_messages'].count('my-message-in-list') == 1
+    assert ui(response)['tg_messages'].count('my-message-in-list') == 1
 
 
 def test_get_messages_files_report_on_its_own_line(client: TestClient, tg_handler: SimpleNamespace):
@@ -104,7 +105,7 @@ def test_get_messages_files_report_on_its_own_line(client: TestClient, tg_handle
     group.plain_text = ''
     tg_handler.get_message_group_list.return_value = [group]
     response = client.get(f'/tg_messages/{CHANNEL_ID}')
-    assert '<div><b>1 photo</b></div>' in response.ui()['tg_messages']
+    assert '<div><b>1 photo</b></div>' in ui(response)['tg_messages']
 
 
 def test_get_messages_marks_saved(client: TestClient, tg_handler: SimpleNamespace, monkeypatch: pytest.MonkeyPatch):
@@ -132,7 +133,7 @@ def test_get_details(client: TestClient, tg_handler: SimpleNamespace, dialog_id:
     tg_handler.get_message_detail.return_value = make_details(group_id)
     response = client.get(f'/tg_details/{dialog_id}/{group_id}')
     assert response.status_code == 200
-    data = response.ui()
+    data = ui(response)
     assert set(data) == {'tg_details'}
     assert 'Hello<br>world' in data['tg_details']
     assert 'src="/media_storage/chat/photo%201.jpg"' in data['tg_details']
@@ -147,8 +148,8 @@ def test_get_details_of_unsaved_message_uses_the_cache(client: TestClient, tg_ha
     details['existing_files'] = [make_file('Image', 'chat/photo 1.jpg', in_media=False)]
     tg_handler.get_message_detail.return_value = details
     response = client.get(f'/tg_details/{CHANNEL_ID}/{CHANNEL_ID}_1')
-    assert 'src="/cache/previews/chat/photo%201.jpg"' in response.ui()['tg_details']
-    assert '/media_storage/' not in response.ui()['tg_details']
+    assert 'src="/cache/previews/chat/photo%201.jpg"' in ui(response)['tg_details']
+    assert '/media_storage/' not in ui(response)['tg_details']
 
 
 def test_get_details_not_a_number(client: TestClient, tg_handler: SimpleNamespace):
@@ -160,15 +161,15 @@ def test_get_details_not_a_number(client: TestClient, tg_handler: SimpleNamespac
 
 def test_dialog_apply_filters(client: TestClient, tg_handler: SimpleNamespace):
     """Dialog filters come from the form, the message list and details are cleared / Фильтры диалогов из формы"""
-    cfg = FormCfg.tg_dialog_filter
+    cfg = forms.tg_dialog_filter
     tg_handler.current_state.message_group_list = [make_message_group()]
     tg_handler.current_state.message_details = make_details()
     tg_handler.get_dialog_list.return_value = [make_dialog()]
     response = client.post('/tg_dialog_apply_filters', data={
-        cfg['sorting_field']: '0', cfg['sorting_order']: '1', cfg['dialog_type']: '2',
-        cfg['dialog_title_query']: 'chat'})
+        cfg.sorting_field: '0', cfg.sorting_order: '1', cfg.dialog_type: '2',
+        cfg.dialog_title_query: 'chat'})
     assert response.status_code == 200
-    data = response.ui()
+    data = ui(response)
     assert set(data) == {'tg_dialogs', 'tg-chats-count', 'tg-messages-count', 'tg_messages', 'tg_details', 'tg_source_filter'}
     assert data['tg-chats-count'] == '(1)'
     assert data['tg-messages-count'] == data['tg_messages'] == data['tg_details'] == ''
@@ -191,22 +192,26 @@ def test_dialog_apply_filters_empty_form(client: TestClient, tg_handler: SimpleN
 
 def test_message_apply_filters(client: TestClient, tg_handler: SimpleNamespace):
     """Message filters come from the form, the list is rebuilt for the selected dialog, details are cleared"""
-    cfg = FormCfg.tg_message_filter
+    cfg = forms.tg_message_filter
     tg_handler.current_state.selected_dialog_id = CHANNEL_ID
     tg_handler.current_state.message_details = make_details()
     tg_handler.get_message_group_list.return_value = [make_message_group()]
     response = client.post('/tg_message_apply_filters', data={
-        cfg['sorting_order']: '1', cfg['date_from']: '2026-01-01', cfg['date_to']: '2026-02-01',
-        cfg['message_query']: 'hello'})
+        cfg.sorting_order: '1', cfg.date_from: '2026-01-01', cfg.date_to: '2026-02-01',
+        cfg.message_query: 'hello'})
     assert response.status_code == 200
-    data = response.ui()
+    data = ui(response)
     assert set(data) == {'tg_messages', 'tg-messages-count', 'tg_details', 'tg_source_filter'}
     assert data['tg-messages-count'] == '(1)'
     assert data['tg_details'] == ''
     mess_filter = tg_handler.message_sort_filter
     assert mess_filter.sort_order is False  # '1' is "oldest first" / '1' - сначала старые
-    assert mess_filter.date_from == datetime(2026, 1, 1).astimezone()  # the start of the local day
-    assert mess_filter.date_to == datetime(2026, 2, 1, 23, 59, 59, 999999).astimezone()  # the end of the local day
+    # the start of the local day
+    # начало локального дня
+    assert mess_filter.date_from == datetime(2026, 1, 1).astimezone()
+    # the end of the local day
+    # конец локального дня
+    assert mess_filter.date_to == datetime(2026, 2, 1, 23, 59, 59, 999999).astimezone()
     assert mess_filter.message_query == 'hello'
     tg_handler.get_message_group_list.assert_called_once_with(CHANNEL_ID)
     assert tg_handler.current_state.message_details is None

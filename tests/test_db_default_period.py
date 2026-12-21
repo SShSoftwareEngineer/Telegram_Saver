@@ -11,11 +11,12 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 import pytest
 from fastapi.testclient import TestClient
-from config import DialogTypes, FormCfg, GlobalConst
+from config import DialogTypes, GlobalConst
+from web import forms
 from database_handler import DatabaseHandler, DbDialog, DbMessageGroup, DbMessageSortFilter
 from utils import local_day_start
 
-FILTER_CFG = FormCfg.db_message_filter
+FILTER_CFG = forms.db_message_filter
 DAYS = GlobalConst.db_last_days_by_default
 START = local_day_start(DAYS)  # the start of the default period / начало периода по умолчанию
 NOW = datetime.now(timezone.utc)
@@ -138,9 +139,11 @@ def test_page_counter_list_and_date_agree(client: TestClient, started: DatabaseH
     page = client.get('/').text
     assert '<span id="db-messages-count"></span>' in page
     assert page.count('class="db-message-checkbox"') == 0
-    assert f'value="{START:%Y-%m-%d}"' in field_tag(page, FILTER_CFG['date_from'])
-    assert 'value=""' in field_tag(page, FILTER_CFG['date_to'])
-    started.current_state.message_group_list = started.get_message_group_list()  # what "Apply" does
+    assert f'value="{START:%Y-%m-%d}"' in field_tag(page, FILTER_CFG.date_from)
+    assert 'value=""' in field_tag(page, FILTER_CFG.date_to)
+    # what "Apply" does
+    # то, что делает «Применить»
+    started.current_state.message_group_list = started.get_message_group_list()
     page = client.get('/').text
     assert '<span id="db-messages-count">(3)</span>' in page
     assert page.count('class="db-message-checkbox"') == 3
@@ -149,22 +152,25 @@ def test_page_counter_list_and_date_agree(client: TestClient, started: DatabaseH
 def test_page_shows_the_current_filter_dates(client: TestClient, db_handler: DatabaseHandler):
     """After the filter is applied the page (also a reloaded one) shows its dates, and an empty date stays empty"""
     fill(db_handler)
-    form = {FILTER_CFG['date_from']: '2026-01-05', FILTER_CFG['date_to']: '2026-02-10',
-            FILTER_CFG['sorting_field']: '0', FILTER_CFG['sorting_order']: '1'}
+    form = {FILTER_CFG.date_from: '2026-01-05', FILTER_CFG.date_to: '2026-02-10',
+            FILTER_CFG.sorting_field: '0', FILTER_CFG.sorting_order: '1'}
     assert client.post('/db_message_apply_filters', data=form).status_code == 200
     page = client.get('/').text
-    assert 'value="2026-01-05"' in field_tag(page, FILTER_CFG['date_from'])
-    assert 'value="2026-02-10"' in field_tag(page, FILTER_CFG['date_to'])
-    form[FILTER_CFG['date_from']] = ''
-    form[FILTER_CFG['date_to']] = ''
+    assert 'value="2026-01-05"' in field_tag(page, FILTER_CFG.date_from)
+    assert 'value="2026-02-10"' in field_tag(page, FILTER_CFG.date_to)
+    form[FILTER_CFG.date_from] = ''
+    form[FILTER_CFG.date_to] = ''
     assert client.post('/db_message_apply_filters', data=form).status_code == 200
     page = client.get('/').text
-    assert 'value=""' in field_tag(page, FILTER_CFG['date_from'])
-    assert 'value=""' in field_tag(page, FILTER_CFG['date_to'])
+    assert 'value=""' in field_tag(page, FILTER_CFG.date_from)
+    assert 'value=""' in field_tag(page, FILTER_CFG.date_to)
     # the counter agrees with the list after the reload too / счетчик совпадает со списком и после перезагрузки
     assert f'<span id="db-messages-count">({page.count('class="db-message-checkbox"')})</span>' in page
 
 
+# The `#}` is the text that must be absent from the page, not a typo: a false warning of the IDE
+# `#}` - текст, которого не должно быть на странице, а не опечатка: ложное предупреждение IDE
+# noinspection GrazieInspection
 def test_filter_form_has_no_stray_template_tag(client: TestClient):
     """The `#}` that was left after the id of the date field is gone / Лишний `#}` после id поля даты убран"""
     assert '#}' not in client.get('/').text

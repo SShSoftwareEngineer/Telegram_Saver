@@ -5,6 +5,7 @@ every start logs in to Telegram).
 каждый старт входит в Telegram).
 """
 
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from anyio import to_thread
@@ -22,24 +23,33 @@ from web.routers import service, telegram, database, tags
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI):
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """
-    Creates the handlers on startup (Telegram login is blocking, so it runs in a thread) and closes Telegram
-    on shutdown (the Flask `atexit` equivalent).
+    Create the handlers on startup (Telegram login is blocking, so it runs in a thread) and close Telegram
+    on shutdown (the Flask `atexit` equivalent)
     Создает обработчики при старте (вход в Telegram блокирующий, поэтому выполняется в потоке) и закрывает Telegram
-    при остановке (аналог Flask `atexit`).
+    при остановке (аналог Flask `atexit`)
+
+    Yields:
+        None: While the application is running
     """
     ensure_profile_selected()
     Path(ProjectDirs.media_dir).mkdir(parents=True, exist_ok=True)
     Path(ProjectDirs.cache_dir).mkdir(parents=True, exist_ok=True)
     # Old previews and videos are deleted at the start (the chat avatars are not touched)
     # Старые превью и видео удаляются при старте (аватарки чатов не трогаются)
+    # The IDE wrongly requires the optional `now` argument here: a false warning
+    # IDE ошибочно требует здесь необязательный аргумент `now`: ложное предупреждение
+    # noinspection PyTypeChecker
     await to_thread.run_sync(clean_cache, Path(ProjectDirs.cache_dir), GlobalConst.cache_max_age_days)
     tg_handler = await to_thread.run_sync(get_tg_handler)
     try:
         await to_thread.run_sync(get_db_handler)
         # A copy of the database if the newest one is old (after the migrations, so the schema is up to date)
         # Копия базы, если самая новая устарела (после миграций, чтобы схема была актуальной)
+        # The IDE wrongly requires the optional `now` argument here: a false warning
+        # IDE ошибочно требует здесь необязательный аргумент `now`: ложное предупреждение
+        # noinspection PyTypeChecker
         await to_thread.run_sync(
             backup_if_stale, Path(ProjectDirs.data_base_file), Path(ProjectDirs.data_base_dir) / 'backup',
             GlobalConst.db_backup_max_age_days, GlobalConst.db_backup_keep)

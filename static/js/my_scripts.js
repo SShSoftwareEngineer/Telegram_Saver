@@ -1,3 +1,9 @@
+// `UI` is written into the page by the server before this script (`index.html`, built in `web/forms.py`):
+// `UI.forms[name]` is the configuration of a form for the buttons, `UI.ids.<group>.<field>` is the ID of an element
+// `UI` записывает в страницу сервер до этого скрипта (`index.html`, строится в `web/forms.py`):
+// `UI.forms[name]` - конфигурация формы для кнопок, `UI.ids.<группа>.<поле>` - ID элемента
+/* global UI */
+
 // Function that implements switching between tabs / Функция, реализующая переключение между вкладками
 function openTab(evt, tabName) {
     // Hide all tab contents / Скрываем все содержимое вкладок
@@ -21,7 +27,8 @@ function openTab(evt, tabName) {
 
 // Functions for working with form controls by ID / Функции для работы с элементами управления формы по ID
 
-// Getting value of the selected radio button by container ID / Получение значения выбранной радиокнопки по ID контейнера
+// Getting value of the selected radio button by container ID
+// Получение значения выбранной радиокнопки по ID контейнера
 function getRadioValue(identifier) {
     const container = document.getElementById(identifier);
     if (!container) return null;
@@ -126,6 +133,9 @@ function submitFormData(config, url, button = null) {
     // Обработка списка ID checkbox (не группы), обрабатывает массив ID чекбоксов
     const checkboxList = config.checkbox_list || [];
     checkboxList.forEach(field => {
+        // The fields of `field` are set by the caller's config, the IDE does not know them: a false warning
+        // Поля `field` задает конфигурация вызывающего кода, IDE их не знает: ложное предупреждение
+        // noinspection JSUnresolvedReference
         const selected = document.querySelectorAll(`${field.selector}:checked`);
         const selectedIds = Array.from(selected).map(cb => cb.id);
         selectedIds.forEach(id => {
@@ -161,7 +171,8 @@ function setButtonBusy(button, busy) {
     button.classList.toggle('is-busy', busy);
     button.disabled = busy;
     if (!busy) {
-        // The button may depend on the checked items: restore its state from them, not from the state before the request
+        // The button may depend on the checked items: restore its state from them, not from the state before the
+        // request
         // Кнопка может зависеть от отмеченных: восстанавливаем ее состояние по ним, а не по состоянию до запроса
         updateCheckedDependentButtons();
     }
@@ -174,7 +185,7 @@ function setButtonBusy(button, busy) {
 function showRequestError(error) {
     console.error('Request failed:', error);
     const message = error instanceof Error ? error.message : String(error);
-    const operation = document.getElementById('sb_operation');
+    const operation = document.getElementById(UI.ids.status_bar.operation);
     if (operation) {
         const label = document.createElement('strong');
         label.textContent = 'Operation: ';
@@ -188,11 +199,14 @@ function showRequestError(error) {
         text.textContent = message;
         operation.replaceChildren(label, mark, ' ', text);
     }
-    const report = document.getElementById('sb_report');
+    const report = document.getElementById(UI.ids.status_bar.report);
     if (report) {
         const option = document.createElement('option');
         option.textContent = `${new Date().toLocaleTimeString('en-GB')} - ${message}`;
         report.appendChild(option);
+        // The IDE takes the element for a general `HTMLElement`: a false warning
+        // IDE считает элемент общим `HTMLElement`: ложное предупреждение
+        // noinspection JSUnresolvedReference
         report.selectedIndex = report.options.length - 1;
     }
 }
@@ -214,10 +228,16 @@ async function requestJSON(url, options = {}, button = null) {
             // The body is not JSON (e.g. a proxy error page): the status line is the only thing to show
             // Тело не JSON (например, страница ошибки прокси): показать можно только строку статуса
             if (response.ok) {
+                // The error is caught by the common `catch` below on purpose: it shows the text in the status line
+                // Ошибка намеренно ловится общим `catch` ниже: он показывает текст в строке статуса
+                // noinspection ExceptionCaughtLocallyJS
                 throw new Error('The server answer is not JSON');
             }
         }
         if (!response.ok) {
+            // The error is caught by the common `catch` below on purpose: it shows the text in the status line
+            // Ошибка намеренно ловится общим `catch` ниже: он показывает текст в строке статуса
+            // noinspection ExceptionCaughtLocallyJS
             throw new Error(data.error || `HTTP ${response.status} ${response.statusText}`);
         }
         return data;
@@ -251,13 +271,16 @@ function updateElementsFromResponse(data, resetScroll = false) {
             console.warn(`Element with ID '${id}' not found on the page`);
             return;
         }
+        // The IDE takes the element for a general `HTMLElement`: a false warning
+        // IDE считает элемент общим `HTMLElement`: ложное предупреждение
+        // noinspection JSValidateTypes
         element.innerHTML = markup;
         if (resetScroll && element.classList.contains('scroll')) {
             element.scrollTop = 0;
         }
         // The chat list of the database tab was redrawn: its selection is gone / Список чатов БД перерисован
-        if (id === 'db_dialog_select') syncDbSourceFilter();
-        if (id === 'tg_messages') syncTgActionModes();
+        if (id === UI.ids.db_message_filter.dialog_select) syncDbSourceFilter();
+        if (id === UI.ids.tg_page.messages) syncTgActionModes();
     });
     // `checked`: the state of the checkboxes / `checked`: состояние чек-боксов
     Object.entries(data.checked || {}).forEach(([id, state]) => {
@@ -272,13 +295,18 @@ function updateElementsFromResponse(data, resetScroll = false) {
         // Смена `checked` из кода не вызывает `change`; вызываем его для чек-бокса, который реально изменился,
         // чтобы сработал его обработчик (счетчик отмеченных), как при клике пользователя
         const changed = element.checked !== state;
+        // The IDE takes the element for a general `HTMLElement`: a false warning
+        // IDE считает элемент общим `HTMLElement`: ложное предупреждение
+        // noinspection JSValidateTypes
         element.checked = state;
         if (changed) {
             element.dispatchEvent(new Event('change', {bubbles: true}));
         }
     });
-    // A re-rendered list has new (unchecked) checkboxes that fire no `change`: refresh the buttons that need a checked item
-    // Перерисованный список содержит новые (неотмеченные) чек-боксы без события `change`: обновляем зависящие от них кнопки
+    // A re-rendered list has new (unchecked) checkboxes that fire no `change`: refresh the buttons that need a checked
+    // item
+    // Перерисованный список содержит новые (неотмеченные) чек-боксы без события `change`: обновляем зависящие от них
+    // кнопки
     updateCheckedDependentButtons();
 }
 
@@ -296,6 +324,9 @@ function updateCheckedDependentButtons() {
     });
     document.querySelectorAll('[data-needs-selected]:not(.is-busy)').forEach(button => {
         const select = document.getElementById(button.dataset.needsSelected);
+        // The IDE takes the element for a general `HTMLElement`: a false warning
+        // IDE считает элемент общим `HTMLElement`: ложное предупреждение
+        // noinspection JSUnresolvedReference
         button.disabled = !select || select.selectedOptions.length === 0;
     });
 }
@@ -314,7 +345,12 @@ window.addEventListener('pageshow', () => syncDbSourceFilter());
 // `resetScroll` равен true у кнопок, загружающих новый список (фильтры), см. `updateElementsFromResponse`
 // The button that was pressed is busy until the answer (a spinner, no second press), a failure goes to the status bar
 // Нажатая кнопка занята до ответа (крутилка, второе нажатие невозможно), ошибка выводится в строку статуса
-function pressFormButton(config, url, resetScroll = false) {
+function pressFormButton(formName, url, resetScroll = false) {
+    const config = UI.forms[formName];
+    if (!config) {
+        console.error(`Unknown form '${formName}': it is not declared in web/forms.py`);
+        return;
+    }
     submitFormData(config, url, clickedButton()).then(data => {
         if (data) {
             updateElementsFromResponse(data, resetScroll);
@@ -358,10 +394,18 @@ function callHandler(url) {
 // Без аргумента ID берется из `data-favorites-id` списка диалогов: так работает и после восстановления выбора браузером
 // при перезагрузке (события `change` нет), и после перерисовки списка сервером
 function syncDbSourceFilter(favoritesId) {
-    const dialogSelect = document.getElementById('db_dialog_select');
+    const dialogSelect = document.getElementById(UI.ids.db_message_filter.dialog_select);
     const container = document.querySelector('.db-container-tab_2');
     if (!dialogSelect || !container) return;
-    if (favoritesId === undefined) favoritesId = dialogSelect.dataset.favoritesId;
+    if (favoritesId === undefined) {
+        // The IDE takes the element for a general `HTMLElement`: a false warning
+        // IDE считает элемент общим `HTMLElement`: ложное предупреждение
+        // noinspection JSUnresolvedReference
+        favoritesId = dialogSelect.dataset.favoritesId;
+    }
+    // The IDE takes the element for a general `HTMLElement`: a false warning
+    // IDE считает элемент общим `HTMLElement`: ложное предупреждение
+    // noinspection JSUnresolvedReference
     const selected = Array.from(dialogSelect.selectedOptions).map(option => option.value);
     const favoritesOnly = selected.length === 1 && selected[0] === String(favoritesId);
     container.classList.toggle('favorites-only', favoritesOnly);
@@ -371,17 +415,6 @@ function syncDbSourceFilter(favoritesId) {
 // Setting element values by ID
 // Установка значения элементов по ID
 
-// Setting the radio button value by container ID / Установка значения радиокнопки по ID контейнера
-function setRadioValue(containerId, value) {
-    const container = document.getElementById(containerId);
-    if (!container) return false;
-    const radio = container.querySelector(`input[type="radio"][value="${value}"]`);
-    if (radio) {
-        radio.checked = true;
-        return true;
-    }
-    return false;
-}
 
 // Setting the value of the input field by ID / Установка значения поля ввода по ID
 function setInputValue(id, value) {
@@ -473,8 +506,9 @@ function addTagToFilterFromAllTags(selectId, textareaId, separator = ';', newLin
 // Функция для обновления строки статуса. Проверяем статус каждые 500мс
 // The server returns an empty body if nothing changed since the version we send, so the list is not redrawn
 // (an open list does not jump). After a redraw the last (newest) line is selected, so the closed list shows it.
-// Сервер возвращает пустое тело, если с отправленной версии ничего не изменилось, поэтому список не перерисовывается
-// (открытый список не дергается). После перерисовки выбирается последняя (новая) строка, и закрытый список ее показывает.
+// Сервер возвращает пустое тело, если с отправленной версии ничего не изменилось, поэтому список не
+// перерисовывается (открытый список не дергается). После перерисовки выбирается последняя (новая) строка, и закрытый
+// список ее показывает.
 let statusVersion = null;
 setInterval(() => {
     const url = statusVersion === null ? '/status_output' : `/status_output?since=${statusVersion}`;
@@ -491,8 +525,12 @@ setInterval(() => {
         .then(data => {
             if (Object.keys(data).length > 0) {
                 updateElementsFromResponse(data);
-                const report = document.getElementById('sb_report');
+                const report = document.getElementById(UI.ids.status_bar.report);
+                // The IDE takes the element for a general `HTMLElement`: a false warning
+                // IDE считает элемент общим `HTMLElement`: ложное предупреждение
+                // noinspection JSUnresolvedReference
                 if (report && report.options.length > 0) {
+                    // noinspection JSUnresolvedReference
                     report.selectedIndex = report.options.length - 1;
                 }
             }
@@ -561,29 +599,30 @@ function updateCheckboxCounter(checkboxSelector, modifyElementId) {
 // good unless the saving goes with it); the server allows them only in "Saved Messages". The choice returns to "Save"
 // after each press, whatever the answer: a safeguard against a repeated deletion
 // Кнопка «Do it» панели действий Telegram делает то, что выбрано радиокнопками: сохранить отмеченные сообщения, удалить
-// их из Telegram или и то и другое (сохранение идет первым, при сбое они остаются в Telegram). Удаляющие действия просят
-// подтверждение с подсчетом сообщений и предупреждением о несохраненных в базе данных (они пропадут навсегда, если
-// не сохранять вместе с удалением); сервер разрешает их только в «Избранном». После каждого нажатия выбор
+// их из Telegram или и то и другое (сохранение идет первым, при сбое они остаются в Telegram). Удаляющие действия
+// просят подтверждение с подсчетом сообщений и предупреждением о несохраненных в базе данных (они пропадут навсегда,
+// если не сохранять вместе с удалением); сервер разрешает их только в «Избранном». После каждого нажатия выбор
 // возвращается на «Save», каким бы ни был ответ: защита от повторного удаления
 /**
- * @param {Object} config
+ * @param {string} formName
  */
-function doTgAction(config) {
-    const modeInput = document.querySelector('input[name="tg_action_mode"]:checked');
+function doTgAction(formName) {
+    const modeInput = document.querySelector(`input[name="${UI.ids.tg_action_mode.group}"]:checked`);
     const mode = modeInput ? modeInput.value : 'save';
-    const saveRadio = document.getElementById('tg_action_mode_save');
+    const saveRadio = document.getElementById(UI.ids.tg_action_mode.save);
     if (saveRadio) saveRadio.checked = true;
     if (mode === 'save') {
-        pressFormButton(config, '/tg_save_selected_message_to_db');
+        pressFormButton(formName, '/tg_save_selected_message_to_db');
         return;
     }
-    const checked = document.querySelectorAll('.tg-message-checkbox:checked');
+    const checked = document.querySelectorAll(`.${UI.ids.tg_checkbox_list.tg_checkbox_list}:checked`);
     if (checked.length === 0) return;
     const saveFirst = mode === 'save_delete';
     const notSaved = Array.from(checked).filter(checkbox => !checkbox.dataset.saved).length;
     let text = saveFirst
         ? `Save ${notSaved} message(s) to the database and delete ${checked.length} message(s) from Telegram?`
-        : `Delete ${checked.length} message(s) from Telegram?`;
+        : `Delete
+            ${checked.length} message(s) from Telegram?`;
     text += '\nThis action cannot be undone!';
     if (!saveFirst && notSaved > 0) {
         text += `\n\nWARNING: ${notSaved} of them are NOT saved to the database and will be lost forever.`;
@@ -592,7 +631,7 @@ function doTgAction(config) {
         text += `\n\n${checked.length - notSaved} of them are saved: their copies stay in the database.`;
     }
     if (confirm(text)) {
-        pressFormButton(config, saveFirst ? '/tg_save_and_delete_selected_messages' : '/tg_delete_selected_messages', true);
+        pressFormButton(formName, saveFirst ? '/tg_save_and_delete_selected_messages' : '/tg_delete_selected_messages', true);
     }
 }
 
@@ -605,18 +644,18 @@ function doTgAction(config) {
 // Удаляющие действия просят подтверждение с подсчетом сообщений. После каждого нажатия выбор возвращается на «Export»,
 // каким бы ни был ответ: защита от повторного удаления
 /**
- * @param {Object} config
+ * @param {string} formName
  */
-function doDbAction(config) {
-    const modeInput = document.querySelector('input[name="db_action_mode"]:checked');
+function doDbAction(formName) {
+    const modeInput = document.querySelector(`input[name="${UI.ids.db_action_mode.group}"]:checked`);
     const mode = modeInput ? modeInput.value : 'export';
-    const exportRadio = document.getElementById('db_action_mode_export');
+    const exportRadio = document.getElementById(UI.ids.db_action_mode.export);
     if (exportRadio) exportRadio.checked = true;
     if (mode === 'export') {
-        pressFormButton(config, '/db_export_selected_messages');
+        pressFormButton(formName, '/db_export_selected_messages');
         return;
     }
-    const total = document.querySelectorAll('.db-message-checkbox:checked').length;
+    const total = document.querySelectorAll(`.${UI.ids.db_checkbox_list.db_checkbox_list}:checked`).length;
     if (total === 0) return;
     const exportFirst = mode === 'export_delete';
     const text = exportFirst
@@ -625,14 +664,14 @@ This action cannot be undone!`
         : `Are you sure you want to delete ${total} message(s) and their files from the database and the disk?
 This action cannot be undone!`;
     if (confirm(text)) {
-        pressFormButton(config, exportFirst ? '/db_export_and_delete_selected_messages' : '/db_delete_selected_from_database');
+        pressFormButton(formName, exportFirst ? '/db_export_and_delete_selected_messages' : '/db_delete_selected_from_database');
     }
 }
 
 // The browser may restore the chosen radio button after a reload: the safe action is chosen again
 // Браузер может восстановить выбранную радиокнопку после перезагрузки: снова выбирается безопасное действие
 window.addEventListener('pageshow', () => {
-    const exportRadio = document.getElementById('db_action_mode_export');
+    const exportRadio = document.getElementById(UI.ids.db_action_mode.export);
     if (exportRadio) exportRadio.checked = true;
 });
 
@@ -641,14 +680,15 @@ window.addEventListener('pageshow', () => {
 // Удаляющие действия доступны, только пока открыто «Избранное» (список сообщений несет маркер `data-favorites`);
 // иначе выбрано «Save»
 function syncTgActionModes() {
-    const inFavorites = !!document.querySelector('#tg_messages [data-favorites]');
-    ['tg_action_mode_delete', 'tg_action_mode_save_delete'].forEach(id => {
+    const inFavorites = !!document.querySelector(`#${UI.ids.tg_page.messages} [data-favorites]`);
+    [UI.ids.tg_action_mode.delete, UI.ids.tg_action_mode.save_delete].forEach(id => {
         const radio = document.getElementById(id);
         if (radio) radio.disabled = !inFavorites;
     });
-    const saveRadio = document.getElementById('tg_action_mode_save');
+    const saveRadio = document.getElementById(UI.ids.tg_action_mode.save);
     if (!inFavorites && saveRadio) saveRadio.checked = true;
 }
+
 document.addEventListener('DOMContentLoaded', syncTgActionModes);
 
 
@@ -658,11 +698,11 @@ document.addEventListener('DOMContentLoaded', syncTgActionModes);
 // `index + 1`). The sum of the shares of the group is constant, so the other columns of the tab do not move; the
 // minimum widths are also in the CSS (`--chat-min`, `--msg-min`, `--det-min`). The position (the shares of the group,
 // their sum is 1) is kept in `localStorage`
-// Разделители между колонками вкладки. Группа - набор колонок, границы которых можно двигать: ячейки, переменные CSS
-// с долями колонок (`fr`), доли по умолчанию и переменные CSS с минимальной шириной. Разделитель - `.col-splitter` с
-// `data-key` (группа) и `data-index` (стоит между ячейками `index` и `index + 1`). Сумма долей группы постоянна, поэтому
-// остальные колонки вкладки не двигаются; минимальные ширины есть и в CSS (`--chat-min`, `--msg-min`, `--det-min`).
-// Положение (доли группы, их сумма равна 1) хранится в `localStorage`
+// Разделители между колонками вкладки. Группа - набор колонок, границы которых можно двигать: ячейки, переменные CSS с
+// долями колонок (`fr`), доли по умолчанию и переменные CSS с минимальной шириной. Разделитель - `.col-splitter` с
+// `data-key` (группа) и `data-index` (стоит между ячейками `index` и `index + 1`). Сумма долей группы постоянна,
+// поэтому остальные колонки вкладки не двигаются; минимальные ширины есть и в CSS (`--chat-min`, `--msg-min`,
+// `--det-min`). Положение (доли группы, их сумма равна 1) хранится в `localStorage`
 const SPLIT_GROUPS = {
     tg: {
         container: '.tg-container-tab_1',
@@ -788,6 +828,7 @@ function initSplitters() {
     });
     document.querySelectorAll('.col-splitter').forEach(initSplitter);
 }
+
 document.addEventListener('DOMContentLoaded', initSplitters);
 
 
@@ -806,7 +847,9 @@ document.addEventListener('mouseover', event => {
         element.title = element.textContent.replace(/\s+/g, ' ').trim();
         element.dataset.autoTitle = '1';
     } else if (automatic) {
-        element.removeAttribute('title');  // the window became wider: the text fits now / окно стало шире: текст помещается
+        // the window became wider: the text fits now
+        // окно стало шире: текст помещается
+        element.removeAttribute('title');
         delete element.dataset.autoTitle;
     }
 });
@@ -815,22 +858,37 @@ document.addEventListener('mouseover', event => {
 // Functions for working with notifications
 // Функции для работы с уведомлениями
 
-// Simple notification / Простое уведомление
-function showMessage(message, type = 'info') {
-    const messageDiv = document.createElement('div');
-    messageDiv.className = `message message-${type}`;
-    messageDiv.textContent = message;
-    document.body.appendChild(messageDiv);
-    // Auto delete after 3 seconds / Автоудаление через 3 секунды
-    setTimeout(() => {
-        if (messageDiv.parentNode) {
-            messageDiv.parentNode.removeChild(messageDiv);
-        }
-    }, 3000);
-}
+// Not used now, kept for possible use / Сейчас не используется, оставлена на случай применения
+// // Simple notification / Простое уведомление
+// function showMessage(message, type = 'info') {
+//     const messageDiv = document.createElement('div');
+//     messageDiv.className = `message message-${type}`;
+//     messageDiv.textContent = message;
+//     document.body.appendChild(messageDiv);
+//     // Auto delete after 3 seconds / Автоудаление через 3 секунды
+//     setTimeout(() => {
+//         if (messageDiv.parentNode) {
+//             messageDiv.parentNode.removeChild(messageDiv);
+//         }
+//     }, 3000);
+// }
 
-// Function for displaying notifications (placeholder, can be replaced with a library)
-// Функция для показа уведомлений (заглушка, можно заменить на библиотеку)
-function showNotification(message, type = 'info') {
-    console.log(`[${type.toUpperCase()}] ${message}`);
-}
+// // Function for displaying notifications (placeholder, can be replaced with a library)
+// // Функция для показа уведомлений (заглушка, можно заменить на библиотеку)
+// function showNotification(message, type = 'info') {
+//     console.log(`[${type.toUpperCase()}] ${message}`);
+// }
+
+
+// Not used now, kept for possible use / Сейчас не используется, оставлена на случай применения
+// // Setting the radio button value by container ID / Установка значения радиокнопки по ID контейнера
+// function setRadioValue(containerId, value) {
+//     const container = document.getElementById(containerId);
+//     if (!container) return false;
+//     const radio = container.querySelector(`input[type="radio"][value="${value}"]`);
+//     if (radio) {
+//         radio.checked = true;
+//         return true;
+//     }
+//     return false;
+// }

@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from utils import OPERATION_DONE, OPERATION_ERROR, OPERATION_RUNNING, StatusMessages, status_messages
 import web.main as web_main
 from web.main import app
+from tests.helpers import ui
 
 
 @pytest.fixture
@@ -100,6 +101,9 @@ def test_startup_operation_is_finished(tg_handler, db_handler, monkeypatch: pyte
         status_messages.mess_update('Loading chat lists', '3 chats loaded', True)
         return db_handler
 
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(web_main, 'get_db_handler', loading_handler)
     with TestClient(app):
         assert status_messages.state == OPERATION_DONE
@@ -110,7 +114,7 @@ def test_startup_operation_is_finished(tg_handler, db_handler, monkeypatch: pyte
 def test_route_with_status_gets_check_mark(client: TestClient):
     """The middleware finishes the operation of a successful request / Успешный запрос завершает операцию"""
     assert client.get('/_test_ok').status_code == 200
-    html = client.get('/status_output').ui()['sb_operation']
+    html = ui(client.get('/status_output'))['sb_operation']
     assert '✅' in html and 'Test job' in html and 'sb-spinner' not in html
 
 
@@ -129,7 +133,7 @@ def test_route_without_status_leaves_it_alone(client: TestClient):
 def test_error_response_gets_cross(client: TestClient):
     """An error response (here 400) after an update gives a cross / Ответ с ошибкой дает крестик"""
     assert client.get('/_test_bad_request').status_code == 400
-    html = client.get('/status_output').ui()['sb_operation']
+    html = ui(client.get('/status_output'))['sb_operation']
     assert '❌' in html and 'Test job' in html
 
 
@@ -139,7 +143,7 @@ def test_exception_gets_cross_from_handler(error_client: TestClient):
     operation running again / После необработанного исключения крестик остается"""
     assert error_client.get('/_test_boom_status').status_code == 500
     assert status_messages.state == OPERATION_ERROR
-    html = error_client.get('/status_output').ui()['sb_operation']
+    html = ui(error_client.get('/status_output'))['sb_operation']
     assert '❌' in html and 'sb-spinner' not in html and '/_test_boom_status' in html
 
 

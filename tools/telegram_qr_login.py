@@ -1,6 +1,7 @@
 """
 One-off Telegram login via QR code. Use it when the login code does not arrive (SMS / in-app message).
-It creates the same session file of the profile (`profiles/<profile name>/telegram.session`) the application uses, so the app will not ask for a code afterwards.
+It creates the same session file of the profile (`profiles/<profile name>/telegram.session`) the application uses, so
+the app will not ask for a code afterwards.
 Разовый вход в Telegram по QR-коду. Используется, когда код входа не приходит (SMS / сообщение в приложении).
 Создает тот же файл .session, что использует приложение, поэтому код после этого запрашиваться не будет.
 
@@ -25,19 +26,26 @@ from pathlib import Path
 # Корень проекта должен быть доступен для импорта при запуске как `python tools/telegram_qr_login.py`
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+# The imports below must follow the `sys.path` change and the choice of the profile (see below)
+# Импорты ниже должны идти после изменения `sys.path` и выбора профиля (см. ниже)
+# pylint: disable=wrong-import-position
 from dotenv import dotenv_values  # noqa: E402
 from telethon import TelegramClient  # noqa: E402
 from telethon.errors import SessionPasswordNeededError, PasswordHashInvalidError  # noqa: E402
-from profiles import PROFILE_ENV_VAR, choose_profile  # noqa: E402
+from telethon.tl.types import User  # noqa: E402
+from profiles import PROFILE_ENV_VAR, choose_profile, read_api_id, read_setting  # noqa: E402
 
-# The profile is chosen like in the launcher (`--profile <profile name>`, the variable, the only profile or the menu) before
-# `config` is imported: it reads the profile when it is imported
+# The profile is chosen like in the launcher (`--profile <profile name>`, the variable, the only profile or the menu)
+# before `config` is imported: it reads the profile when it is imported
 # Профиль выбирается как в запускателе (`--profile <имя профиля>`, переменная, единственный профиль или меню) до импорта
 # `config`: он читает профиль при своем импорте
 os.environ[PROFILE_ENV_VAR] = choose_profile(sys.argv[1:], os.environ)
 from config import ProjectDirs  # noqa: E402
 
+# The optional library is imported in try/except to give a hint if it is missing
+# Необязательная библиотека импортируется в try/except, чтобы подсказать, если ее нет
 try:
+    # noinspection PyUnusedImports
     import qrcode
 except ImportError:
     sys.exit('Install the QR library first / Сначала установите библиотеку QR:  poetry run pip install qrcode')
@@ -82,10 +90,14 @@ async def main() -> None:
     # The same session file as the application uses: in the directory of the profile
     # Тот же файл сессии, что использует приложение: в каталоге профиля
     ProjectDirs.session_file.parent.mkdir(parents=True, exist_ok=True)
-    client = TelegramClient(str(ProjectDirs.session_file), int(cfg['API_ID']), cfg['API_HASH'])
+    client = TelegramClient(str(ProjectDirs.session_file), read_api_id(cfg, ProjectDirs.telegram_settings_file),
+                            read_setting(cfg, 'API_HASH', ProjectDirs.telegram_settings_file))
     await client.connect()
     if await client.is_user_authorized():
         print('Already authorized, nothing to do / Уже авторизован, делать нечего.')
+        # Telethon returns a coroutine here, its annotation says otherwise: a false warning of the IDE
+        # Telethon здесь возвращает корутину, в его описании типов иначе: ложное предупреждение IDE
+        # noinspection PyUnresolvedReferences
         await client.disconnect()
         return
     qr_login = await client.qr_login()
@@ -101,7 +113,11 @@ async def main() -> None:
             await ask_password(client)
             break
     me = await client.get_me()
-    print('Logged in as / Вход выполнен:', me.first_name, '| session saved / сессия сохранена')
+    print('Logged in as / Вход выполнен:', me.first_name if isinstance(me, User) else '',
+          '| session saved / сессия сохранена')
+    # Telethon returns a coroutine here, its annotation says otherwise: a false warning of the IDE
+    # Telethon здесь возвращает корутину, в его описании типов иначе: ложное предупреждение IDE
+    # noinspection PyUnresolvedReferences
     await client.disconnect()
 
 

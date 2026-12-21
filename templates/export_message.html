@@ -1,5 +1,7 @@
 {#
 Export one saved message from the database.
+Экспорт одного сохраненного сообщения из БД.
+
 Variables:
   - date: message date
   - dialog_id, dialog_title: dialog ID and title
@@ -131,6 +133,7 @@ Variables:
     <div class="media-files-area">
         {% for message_file in files %}
             {# Image, video, audio, or a link to a file of an unknown type, with the file name under it #}
+            {# Изображение, видео, аудио или ссылка на файл неизвестного типа, с именем файла под ним #}
             {{ media_file(message_file.alt_text, message_file.file_name, message_file.file_name,
                           message_file.size, files|length>1, True) }}
         {% endfor %}

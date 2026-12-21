@@ -16,6 +16,7 @@ from database_handler import DatabaseHandler, DbCurrentState, DbDialog, DbMessag
 from telegram_handler import TgFile, TgMessageGroup, TgMessageSortFilter
 from utils import parse_date_string, to_local, to_utc
 from web.deps import local_dt
+from tests.helpers import ui
 
 UTC = timezone.utc
 MINUS_5 = timezone(timedelta(hours=-5))
@@ -163,7 +164,8 @@ def test_filter_dates_are_aware():
     """The dates of the Telegram filter are aware: Telethon takes a naive datetime for UTC (the filter was shifted)"""
     message_filter = TgMessageSortFilter()
     message_filter.set_default_filters()
-    assert message_filter.date_from is not None and message_filter.date_from.tzinfo is not None
+    date_from = message_filter.date_from
+    assert date_from is not None and date_from.tzinfo is not None
     parsed = parse_date_string('2026-01-15')
     assert parsed is not None and parsed.tzinfo is not None
     assert parsed.replace(tzinfo=None) == datetime(2026, 1, 15)  # local midnight / локальная полночь
@@ -187,4 +189,4 @@ def test_database_details_show_the_local_time(client: TestClient, db_handler: Da
     add_group(db_handler, '1_1', EVENING)
     response = client.get('/db_details/1_1')
     assert response.status_code == 200
-    assert EVENING.astimezone().strftime(GlobalConst.message_datetime_format) in response.ui()['db_details']
+    assert EVENING.astimezone().strftime(GlobalConst.message_datetime_format) in ui(response)['db_details']

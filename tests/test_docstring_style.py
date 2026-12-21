@@ -26,24 +26,7 @@ MIGRATION_FUNCTIONS = ('upgrade', 'downgrade')
 # the style must be removed from the list, otherwise its test reports "unexpectedly passed". The list is emptied by F21.
 # Файлы, еще не приведенные к стилю: их тест ожидаемо падает (`xfail`, strict). Приведенный к стилю файл нужно убрать из
 # списка, иначе его тест сообщит «неожиданно прошел». Список опустошается пунктом F21.
-PENDING: set[str] = {
-    'config.py',
-    'database_handler.py',
-    'media_text.py',
-    'migrations/env.py',
-    'migrations/versions/0001_initial_schema.py',
-    'migrations/versions/0002_biginteger_ids_unavailable_reason.py',
-    'migrations/versions/0003_source_chat_of_the_forwarded_messages.py',
-    'schema_migrations.py',
-    'telegram_handler.py',
-    'utils.py',
-    'web/__init__.py',
-    'web/main.py',
-    'web/middleware.py',
-    'web/routers/__init__.py',
-    'web/routers/service.py',
-    'web/routers/telegram.py',
-}
+PENDING: set[str] = set()
 CYRILLIC = re.compile('[а-яА-ЯёЁ]')
 SECTION = re.compile(r'^\s*(Args|Returns|Yields|Raises|Attributes):\s*$')
 

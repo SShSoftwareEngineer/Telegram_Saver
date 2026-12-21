@@ -68,12 +68,12 @@ and messages, and saves the ones you choose to an SQLite database and to a local
    excluded from git. The easiest way is to start the application (step 6): with no profiles it offers to create one
    (the file `.env` is copied from the template `.env.example`). Fill in `profiles/<profile name>/.env`:
 
-   | Variable | Description |
-   |---|---|
-   | `PHONE` | Phone number of the Telegram account in international format, e.g. `+380991234567` |
+   | Variable   | Description                                                                             |
+   |------------|-----------------------------------------------------------------------------------------|
+   | `PHONE`    | Phone number of the Telegram account in international format, e.g. `+380991234567`      |
    | `PASSWORD` | Cloud (two-step verification) password of the account; leave empty if it is not enabled |
-   | `API_ID` | `App api_id` from my.telegram.org |
-   | `API_HASH` | `App api_hash` from my.telegram.org |
+   | `API_ID`   | `App api_id` from my.telegram.org                                                       |
+   | `API_HASH` | `App api_hash` from my.telegram.org                                                     |
 
    **A second profile** (another account) is created by hand: create the directory `profiles/<second name>/`, copy
    `.env` from the first profile into it and change the settings (at least `PHONE`). Do not copy `telegram.session`,
@@ -156,6 +156,19 @@ supported yet (see the roadmap).
 ```bash
 pytest
 ```
+
+### Development notes
+
+**PyCharm shows the Telethon classes as unresolved.** PyCharm does not analyze files larger than 2.5 MB, and
+`.venv/Lib/site-packages/telethon/tl/types/__init__.py` (all the Telegram types) is about 2.9 MB, so every
+`from telethon.tl.types import ...` is marked as an unresolved reference and the values taken from Telethon are shown
+as `Any | None`. Raise the limit: *Help -> Edit Custom Properties...*, add the line `idea.max.intellisense.filesize=5000`,
+save the file and restart PyCharm.
+
+**PyCharm spelling and "package is not listed" warnings.** Technical words (`testserver`, `noopener`, `caplog`...) are
+added to the project dictionary (*Alt+Enter -> Save to project dictionary*). If PyCharm says that `alembic` is not
+listed in the requirements, check *Settings -> Project -> Python Interpreter*: it must be `.venv\Scripts\python.exe`.
+
 Telethon is mocked: the tests do not connect to Telegram.
 
 ## Roadmap

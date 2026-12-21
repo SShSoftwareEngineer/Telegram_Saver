@@ -1,5 +1,7 @@
 {#
 Displays a list of Telegram dialogs as hyperlinks.
+Показывает список диалогов Telegram в виде гиперссылок.
+
 Variables:
   - tg_dialogs: list of Telegram dialogs
   - message_grouped_id: name of the hidden field for the grouped_id of the message group
@@ -17,7 +19,8 @@ Variables:
             <a href="/tg_messages/{{ tg_dialog.dialog_id }}"
                onclick="loadURL('{{ url_for('tg_get_messages', dialog_id=tg_dialog.dialog_id) }}'); return false;">
                 {{ avatar(tg_dialog.dialog_id, tg_dialog.title) }}
-                {# "Saved Messages" (the chat with yourself) is bold / «Избранное» (чат с самим собой) выделено жирным #}
+                {# "Saved Messages" (the chat with yourself) is bold #}
+                {# «Избранное» (чат с самим собой) выделено жирным #}
                 <span class="dialog-title{% if tg_me and tg_dialog.dialog_id == tg_me.id %} favorites-title{% endif %}">{{ tg_dialog.title }}</span>
             </a>
         </li>

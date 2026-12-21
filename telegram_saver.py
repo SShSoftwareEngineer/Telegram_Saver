@@ -30,7 +30,9 @@ def ensure_port_free(host: str, port: int) -> None:
     """
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        if sys.platform != 'win32':  # As uvicorn does; on Windows it would hide a port that is in use
+        # As uvicorn does; on Windows it would hide a port that is in use
+        # Как у uvicorn; в Windows он скрыл бы занятый порт
+        if sys.platform != 'win32':
             probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             probe.bind((host, port))
@@ -55,6 +57,9 @@ def main() -> None:
     """
 
     os.environ[PROFILE_ENV_VAR] = choose_profile(sys.argv[1:], os.environ)
+    # The imports below must follow the choice of the profile: `config` reads it when it is imported
+    # Импорты ниже должны идти после выбора профиля: `config` читает его при импорте
+    # pylint: disable=import-outside-toplevel
     import uvicorn
     from config import HOST, PORT
     ensure_port_free(HOST, PORT)

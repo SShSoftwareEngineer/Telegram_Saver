@@ -92,6 +92,47 @@ def read_profile_info(profile_dir: Path) -> dict:
     return info if isinstance(info, dict) else {}
 
 
+def read_setting(settings: Mapping[str, str | None], name: str, settings_file: Path) -> str:
+    """
+    Return a required value from the settings of the profile (`.env`); stop with a clear error if it is empty
+    Возвращает обязательное значение из настроек профиля (`.env`); останавливается с понятной ошибкой, если оно пусто
+
+    Args:
+        settings: The values of the `.env` file (`dotenv_values`)
+        name: The name of the setting
+        settings_file: The `.env` file (for the message)
+    Returns:
+        The value without the surrounding spaces
+    Raises:
+        RuntimeError: If the setting is missing or empty
+    """
+    value = (settings.get(name) or '').strip()
+    if not value:
+        raise RuntimeError(f'{name} is empty in {settings_file}: set it (see .env.example) / '
+                           f'{name} пуст в {settings_file}: задайте его (см. .env.example)')
+    return value
+
+
+def read_api_id(settings: Mapping[str, str | None], settings_file: Path) -> int:
+    """
+    Return `API_ID` from the settings of the profile (`.env`); stop with a clear error if it is empty or not a number
+    Возвращает `API_ID` из настроек профиля (`.env`); останавливается с понятной ошибкой, если он пуст или не число
+
+    Args:
+        settings: The values of the `.env` file (`dotenv_values`)
+        settings_file: The `.env` file (for the message)
+    Returns:
+        The API ID of the Telegram application
+    Raises:
+        RuntimeError: If `API_ID` is missing, empty or not a number
+    """
+    value = (settings.get('API_ID') or '').strip()
+    if not value.isdigit():
+        raise RuntimeError(f'API_ID is empty or not a number in {settings_file}: set it from https://my.telegram.org / '
+                           f'API_ID пуст или не число в {settings_file}: задайте его, взяв на https://my.telegram.org')
+    return int(value)
+
+
 def write_profile_info(profile_dir: Path, user_id: int, name: str) -> None:
     """
     Writes the ID and the name of the Telegram account to `profile.json` of the profile.

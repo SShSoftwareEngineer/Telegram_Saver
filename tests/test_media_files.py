@@ -104,6 +104,9 @@ def test_file_error_is_returned_and_the_work_goes_on(tmp_path: Path, monkeypatch
     def unlink(self: Path, *args, **kwargs):
         if self.name == 'busy.jpg':
             raise PermissionError('busy')
+        # `Path.unlink` is called as a plain function with `self`: a false warning of the IDE
+        # `Path.unlink` вызывается как обычная функция с `self`: ложное предупреждение IDE
+        # noinspection PyTypeChecker
         real_unlink(self, *args, **kwargs)
 
     monkeypatch.setattr(Path, 'unlink', unlink)

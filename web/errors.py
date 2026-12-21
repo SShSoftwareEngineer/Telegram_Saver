@@ -45,6 +45,9 @@ def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """
     logger.error('Unhandled error in %s %s', request.method, request.url.path, exc_info=exc)
     message = f'{type(exc).__name__}: {exc}'
+    # The error handler must never raise a new error itself: any failure of the rollback is only logged
+    # Обработчик ошибок сам не должен вызывать новую ошибку: любой сбой отката только пишется в журнал
+    # noinspection PyBroadException
     try:
         # The lock is free here: the route has already left its `with state_lock`
         # Замок здесь свободен: роут уже вышел из своего `with state_lock`
@@ -69,6 +72,6 @@ def register_error_handlers(app: FastAPI) -> None:
     Registers the JSON exception handlers in the application.
     Регистрирует JSON-обработчики исключений в приложении.
     """
-    app.add_exception_handler(StarletteHTTPException, http_exception_handler)  # type: ignore[arg-type]
-    app.add_exception_handler(RequestValidationError, validation_error_handler)  # type: ignore[arg-type]
-    app.add_exception_handler(Exception, unhandled_error_handler)
+    app.exception_handler(StarletteHTTPException)(http_exception_handler)
+    app.exception_handler(RequestValidationError)(validation_error_handler)
+    app.exception_handler(Exception)(unhandled_error_handler)

@@ -10,11 +10,13 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
-from config import FormCfg, GlobalConst, MessageFileTypes, ProjectDirs
+from config import GlobalConst, MessageFileTypes, ProjectDirs
 from utils import clean_file_path, delete_media_files, limit_list, status_messages
 from telegram_handler import get_tg_handler
 from database_handler import get_db_handler, DbMessageGroup
+from web import forms
 from web.deps import FormDep, form_list, form_str, render_fragment, state_lock
 from web.ui import ui_update
 
@@ -27,43 +29,44 @@ def db_message_apply_filters(request: Request, form: FormDep) -> JSONResponse:
     Getting a list of messages from the database using filters
     Получение списка сообщений из базы данных с применением фильтров
     """
-    form_cfg = FormCfg.db_message_filter
+    form_cfg = forms.db_message_filter
     with state_lock:
         db_handler = get_db_handler()
         # Setting filter values for the message list from the database based on values from the form
         # Установка значений фильтра списка сообщений из базы данных по значениям из формы
         mess_filter = db_handler.message_sort_filter
-        mess_filter.selected_dialog_list = form_list(form, form_cfg['dialog_select'])  # type: ignore[assignment]
+        mess_filter.selected_dialog_list = form_list(form, form_cfg.dialog_select)
         # The source chat exists only in "Saved Messages": the filter works only when it is the only chosen chat (the
         # page hides it otherwise), so a stale choice cannot hide the messages of the other chats
         # Чат-источник есть только у «Избранного»: фильтр работает, только если выбран один этот чат (иначе страница его
         # скрывает), поэтому устаревший выбор не скроет сообщения остальных чатов
         mess_filter.selected_source_list = (
-            form_list(form, form_cfg['source_select'])
+            form_list(form, form_cfg.source_select)
             if mess_filter.selected_dialog_list == [str(get_tg_handler().me.id)] else None)
-        mess_filter.sorting_field = form_str(form, form_cfg['sorting_field'])
-        mess_filter.sort_order = form_str(form, form_cfg['sorting_order'])
-        mess_filter.date_from = form_str(form, form_cfg['date_from'])
-        mess_filter.date_to = form_str(form, form_cfg['date_to'])
-        mess_filter.message_query = form_str(form, form_cfg['message_query'])
-        mess_filter.tag_query = form_str(form, form_cfg['tag_query'])
-        mess_filter.tag_match_all = form_str(form, form_cfg['tag_mode'])
+        mess_filter.sorting_field = form_str(form, form_cfg.sorting_field)
+        mess_filter.sort_order = form_str(form, form_cfg.sorting_order)
+        mess_filter.date_from = form_str(form, form_cfg.date_from)
+        mess_filter.date_to = form_str(form, form_cfg.date_to)
+        mess_filter.message_query = form_str(form, form_cfg.message_query)
+        mess_filter.tag_query = form_str(form, form_cfg.tag_query)
+        mess_filter.tag_match_all = form_str(form, form_cfg.tag_mode)
         # Getting list of messages based on filters and sorting
         # Получение списка сообщений с учетом фильтров и сортировки
         db_handler.current_state.message_group_list = db_handler.get_message_group_list()
         # The details are closed: the selected message is reset too, so the tag buttons do not act on a closed message
         # Детали закрыты: выбранное сообщение тоже сбрасывается, чтобы кнопки тегов не действовали на закрытое сообщение
-        db_handler.current_state.message_details = None  # type: ignore[assignment]
+        db_handler.current_state.message_details = None
         db_handler.current_state.selected_message_group_id = ''
         # Updating the message list, message counter, and clearing the message details and its tags
         # Обновление списка сообщений, счетчика сообщений и очистка деталей сообщения и его тегов
-        return ui_update({'db_messages': render_fragment(request, 'db_messages.html'),
-                          'db-messages-count': f'({len(db_handler.current_state.message_group_list)})',
-                          'db_details': '',
-                          FormCfg.db_detail_tags['curr_message_tags']: '',
+        return ui_update({forms.db_page.messages: render_fragment(request, 'db_messages.html'),
+                          forms.db_page.messages_count: f'({len(db_handler.current_state.message_group_list)})',
+                          forms.db_page.details: '',
+                          forms.db_detail_tags.curr_message_tags: '',
                           # The select shows the filter that the list really has (it is not reset by the page)
                           # Select показывает фильтр, который действительно у списка (страница его не сбрасывает)
-                          FormCfg.db_message_filter['source_filter']: render_fragment(request, 'db_source_filter.html')})
+                          forms.db_message_filter.source_filter: render_fragment(
+                              request, 'db_source_filter.html')})
 
 
 @router.get('/db_details/{message_group_id}')
@@ -81,8 +84,8 @@ def db_get_details(request: Request, message_group_id: str) -> JSONResponse:
         db_handler.current_state.selected_message_group_id = message_group_id
         # Creating a data structure for updating the tag list
         # Формирование структуры данных для обновления списка тегов
-        return ui_update({'db_details': render_fragment(request, 'db_details.html'),
-                          FormCfg.db_detail_tags['curr_message_tags']: db_handler.get_select_content_string(
+        return ui_update({forms.db_page.details: render_fragment(request, 'db_details.html'),
+                          forms.db_detail_tags.curr_message_tags: db_handler.get_select_content_string(
                               details.get('tags', []), 'id', 'name')})
 
 
@@ -170,7 +173,7 @@ def checked_group_ids(form: FormDep) -> list[str]:
     """
 
     return [x.replace(GlobalConst.select_in_database, '').strip()
-            for x in form_list(form, FormCfg.db_checkbox_list['db_checkbox_list'])]
+            for x in form_list(form, forms.db_checkbox_list.db_checkbox_list)]
 
 
 @router.post('/db_export_selected_messages')
@@ -181,7 +184,7 @@ def db_export_selected_messages(request: Request, form: FormDep) -> JSONResponse
     """
     # Getting a list of IDs of message groups marked for export from the form
     # Получение из формы списка ID групп сообщений, отмеченных для экспорта
-    selected_messages_id = form_list(form, FormCfg.db_checkbox_list['db_checkbox_list'])
+    selected_messages_id = form_list(form, forms.db_checkbox_list.db_checkbox_list)
     export_messages_id = [x.replace(GlobalConst.select_in_database, '').strip() for x in selected_messages_id]
     if not export_messages_id:
         return ui_update()
@@ -221,7 +224,7 @@ def delete_groups(request: Request, selected_messages_id: list[str]) -> dict[str
     # Updating the message list after deletion from the database
     # Обновление списка сообщений после удаления из базы данных
     db_handler.current_state.message_group_list = db_handler.get_message_group_list()
-    db_handler.current_state.message_details = None  # type: ignore[assignment]
+    db_handler.current_state.message_details = None
     db_handler.current_state.selected_message_group_id = ''
     # Updating the list of dialogs stored in the database
     # Обновление списка диалогов, сохраненных в базе данных
@@ -237,25 +240,26 @@ def delete_groups(request: Request, selected_messages_id: list[str]) -> dict[str
                                     f'Files deleted from local storage: {deleted_count}', True)
         for error in limit_list(file_errors, GlobalConst.status_list_max_items):
             status_messages.mess_update('', f'File was not deleted: {error}')
-    html = {'db_messages': render_fragment(request, 'db_messages.html'),
-            'db-messages-count': f'({len(db_handler.current_state.message_group_list)})',
-            'db_details': '',
-            FormCfg.db_detail_tags['curr_message_tags']: '',
-            FormCfg.db_detail_tags['all_detail_tags']: db_handler.get_all_tags_select(),
-            FormCfg.db_message_filter['dialog_select']: db_handler.get_select_content_string(
-                db_handler.current_state.dialog_list, 'dialog_id', 'title'),
-            # A source chat whose messages are all deleted leaves the filter / Чат-источник, все сообщения
-            # которого удалены, уходит из фильтра
-            FormCfg.db_message_filter['source_filter']: render_fragment(request, 'db_source_filter.html')}
+    html: dict[str, str] = {
+        forms.db_page.messages: render_fragment(request, 'db_messages.html'),
+        forms.db_page.messages_count: f'({len(db_handler.current_state.message_group_list)})',
+        forms.db_page.details: '',
+        forms.db_detail_tags.curr_message_tags: '',
+        forms.db_detail_tags.all_detail_tags: db_handler.get_all_tags_select(),
+        forms.db_message_filter.dialog_select: db_handler.get_select_content_string(
+            db_handler.current_state.dialog_list, 'dialog_id', 'title'),
+        # A source chat whose messages are all deleted leaves the filter / Чат-источник, все сообщения
+        # которого удалены, уходит из фильтра
+        forms.db_message_filter.source_filter: render_fragment(request, 'db_source_filter.html')}
     # Deleted messages are no longer saved: recalculate the save flags of the opened Telegram dialog and redraw
     # its list (nothing to redraw until a dialog is opened)
     # Удаленные сообщения больше не сохранены: пересчитываем признаки сохранения открытого диалога Telegram и
     # перерисовываем его список (пока диалог не открыт, перерисовывать нечего)
     tg_message_groups = get_tg_handler().current_state.message_group_list
-    if tg_message_groups is not None:
+    if tg_message_groups:
         for tg_message_group in tg_message_groups:
             tg_message_group.saved_to_db = db_handler.message_group_exists(tg_message_group.grouped_id)
-        html['tg_messages'] = render_fragment(request, 'tg_messages.html')
+        html[forms.tg_page.messages] = render_fragment(request, 'tg_messages.html')
     # Update the list of messages, message counter, message details, tags of the closed message, the dialog filter,
     # the list of all tags and the Telegram message list / Обновление списка сообщений, счетчика сообщений, деталей
     # сообщения, тегов закрытого сообщения, фильтра диалогов, списка всех тегов и списка сообщений Telegram

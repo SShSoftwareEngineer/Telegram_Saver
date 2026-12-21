@@ -6,14 +6,15 @@ that uses it and the database list that forms it at display time from the files 
 """
 
 from datetime import datetime
-from types import SimpleNamespace
+from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import event
 from config import DialogTypes, MessageFileTypes
 from database_handler import DatabaseHandler, DbCurrentState, DbDialog, DbFile, DbMessageGroup, DbMessageSortFilter
-from telegram_handler import TgMessageGroup
+from telegram_handler import TgFile, TgMessageGroup
 from utils import format_files_report
+from tests.helpers import ui
 
 IMAGE = MessageFileTypes.IMAGE
 PHOTO = MessageFileTypes.PHOTO
@@ -51,7 +52,9 @@ def fresh_state(db_handler: DatabaseHandler) -> None:
     ((IMAGE,) * 10, '10 Images'),
     ((VIDEO, AUDIO, IMAGE), 'Audio, Image, Video'),
     ((UNKNOWN, UNKNOWN), '2 Unknowns'),
-    ((PHOTO, IMAGE), '2 Images'),  # the photo and the image document have the same name
+    # the photo and the image document have the same name
+    # фото и документ-изображение имеют одно имя
+    ((PHOTO, IMAGE), '2 Images'),
 ])
 def test_format_files_report(file_types: tuple[MessageFileTypes, ...], expected: str):
     """The number and the plural form only for several files, the types in alphabetical order, none for no files"""
@@ -84,9 +87,9 @@ def test_format_files_report_takes_any_iterable():
 def test_telegram_group_report():
     """The Telegram group forms the line from its files (`2 Images, Video`)"""
     group = TgMessageGroup('42_1', 42)
-    group.files = [SimpleNamespace(file_type=file_type) for file_type in (VIDEO, THUMBNAIL, IMAGE, PHOTO)]
+    group.files = [MagicMock(spec=TgFile, file_type=file_type) for file_type in (VIDEO, THUMBNAIL, IMAGE, PHOTO)]
     group.set_files_report()
-    assert group.files_report == '2 Images, Video'  # the video thumbnail is not counted
+    assert group.files_report == '2 Images, Video'  # the video thumbnail is not counted / миниатюра видео не считается
     group.files = []
     group.set_files_report()
     assert group.files_report == ''
@@ -115,7 +118,7 @@ def add_group(handler: DatabaseHandler, number: int, file_types: tuple[MessageFi
 
 def list_html(client: TestClient) -> str:
     """The list of the database messages as the filter route returns it / Список сообщений БД, как его отдает роут"""
-    return client.post('/db_message_apply_filters', data={}).ui()['db_messages']
+    return ui(client.post('/db_message_apply_filters', data={}))['db_messages']
 
 
 def test_database_list_forms_the_line_from_the_files(client: TestClient, db_handler: DatabaseHandler):
@@ -125,10 +128,13 @@ def test_database_list_forms_the_line_from_the_files(client: TestClient, db_hand
     add_group(db_handler, 3, (CONTENT,))
     add_group(db_handler, 4, (AUDIO, UNKNOWN))
     html = list_html(client)
-    assert '<b>2 Images, Video</b>' in html  # the thumbnail of the video is not an Image
+    # the thumbnail of the video is not an Image
+    # миниатюра видео не считается изображением
+    assert '<b>2 Images, Video</b>' in html
     assert '<b>Video</b>' in html
     assert '<b>Audio, Unknown</b>' in html
     # A group with the service file only has no line at all (3 of the 4 groups have one)
+    # У группы только со служебным файлом строки нет совсем (у 3 из 4 групп она есть)
     assert html.count('<b>') == 3
 
 

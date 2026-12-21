@@ -14,17 +14,19 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from config import DialogTypes, FormCfg, GlobalConst, MessageFileTypes, ProjectDirs
+from config import DialogTypes, GlobalConst, MessageFileTypes, ProjectDirs
 from database_handler import (DatabaseHandler, DbCurrentState, DbDialog, DbFile, DbMessageGroup, DbMessageSortFilter,
                               DbTag, message_group_tag_links)
 from utils import status_messages
+from web import forms
 from web.routers import database as database_routes
+from tests.helpers import ui
 
-DIALOG_SELECT = FormCfg.db_message_filter['dialog_select']
-SOURCE_SELECT = FormCfg.db_message_filter['source_filter']
-CURR_TAGS = FormCfg.db_detail_tags['curr_message_tags']
-ALL_TAGS = FormCfg.db_detail_tags['all_detail_tags']
-CHECKBOX = FormCfg.db_checkbox_list['db_checkbox_list']
+DIALOG_SELECT = forms.db_message_filter.dialog_select
+SOURCE_SELECT = forms.db_message_filter.source_filter
+CURR_TAGS = forms.db_detail_tags.curr_message_tags
+ALL_TAGS = forms.db_detail_tags.all_detail_tags
+CHECKBOX = forms.db_checkbox_list.db_checkbox_list
 
 
 @pytest.fixture(autouse=True)
@@ -78,14 +80,14 @@ def test_apply_filters(client: TestClient, db_handler: DatabaseHandler):
     add_group(session, 3, 2, 'beta text')
     db_handler.current_state.message_details = {'html': 'old'}
     db_handler.current_state.selected_message_group_id = '1_1'
-    form = {DIALOG_SELECT: ['2'], FormCfg.db_message_filter['message_query']: 'alpha',
-            FormCfg.db_message_filter['sorting_field']: '0', FormCfg.db_message_filter['sorting_order']: '0'}
+    form = {DIALOG_SELECT: ['2'], forms.db_message_filter.message_query: 'alpha',
+            forms.db_message_filter.sorting_field: '0', forms.db_message_filter.sorting_order: '0'}
     response = client.post('/db_message_apply_filters', data=form)
 
     assert response.status_code == 200
-    data = response.ui()
+    data = ui(response)
     assert set(data) == {'db_messages', 'db-messages-count', 'db_details', CURR_TAGS,
-                         FormCfg.db_message_filter['source_filter']}
+                         forms.db_message_filter.source_filter}
     assert data['db-messages-count'] == '(1)'
     assert data['db_details'] == '' and data[CURR_TAGS] == ''
     assert 'alpha other' in data['db_messages'] and 'alpha text' not in data['db_messages']
@@ -100,11 +102,11 @@ def test_apply_filters_empty_form_shows_all(client: TestClient, db_handler: Data
     add_dialog(session, 1, 'First chat')
     add_group(session, 1, 1, 'alpha')
     add_group(session, 2, 1, 'beta')
-    client.post('/db_message_apply_filters', data={FormCfg.db_message_filter['message_query']: 'alpha'})
+    client.post('/db_message_apply_filters', data={forms.db_message_filter.message_query: 'alpha'})
     assert len(db_handler.current_state.message_group_list) == 1
     response = client.post('/db_message_apply_filters')
     assert response.status_code == 200
-    assert response.ui()['db-messages-count'] == '(2)'
+    assert ui(response)['db-messages-count'] == '(2)'
 
 
 def test_apply_filters_by_tag(client: TestClient, db_handler: DatabaseHandler):
@@ -113,9 +115,9 @@ def test_apply_filters_by_tag(client: TestClient, db_handler: DatabaseHandler):
     add_dialog(session, 1, 'First chat')
     add_group(session, 1, 1, 'tagged', tags=('travel',))
     add_group(session, 2, 1, 'plain')
-    response = client.post('/db_message_apply_filters', data={FormCfg.db_message_filter['tag_query']: 'trav'})
-    assert response.ui()['db-messages-count'] == '(1)'
-    assert 'tagged' in response.ui()['db_messages']
+    response = client.post('/db_message_apply_filters', data={forms.db_message_filter.tag_query: 'trav'})
+    assert ui(response)['db-messages-count'] == '(1)'
+    assert 'tagged' in ui(response)['db_messages']
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -130,12 +132,14 @@ def test_details_with_tags(client: TestClient, db_handler: DatabaseHandler):
     response = client.get(f'/db_details/{grouped_id}')
 
     assert response.status_code == 200
-    data = response.ui()
+    data = ui(response)
     assert set(data) == {'db_details', CURR_TAGS}
     assert 'Detailed text' in data['db_details']
     assert '>travel</option>' in data[CURR_TAGS] and '>food</option>' in data[CURR_TAGS]
     assert db_handler.current_state.selected_message_group_id == grouped_id
-    assert db_handler.current_state.message_details['message_group_id'] == grouped_id
+    details = db_handler.current_state.message_details
+    assert details is not None
+    assert details['message_group_id'] == grouped_id
 
 
 def test_details_without_tags(client: TestClient, db_handler: DatabaseHandler):
@@ -145,8 +149,10 @@ def test_details_without_tags(client: TestClient, db_handler: DatabaseHandler):
     grouped_id = add_group(session, 1, 1, 'No tags here')
     response = client.get(f'/db_details/{grouped_id}')
     assert response.status_code == 200
-    assert response.ui()[CURR_TAGS] == ''
-    assert db_handler.current_state.message_details['tags'] == []
+    assert ui(response)[CURR_TAGS] == ''
+    details = db_handler.current_state.message_details
+    assert details is not None
+    assert details['tags'] == []
 
 
 def test_details_of_missing_group_gives_500(error_client: TestClient):
@@ -175,7 +181,7 @@ def test_export_selected_messages(client: TestClient, db_handler: DatabaseHandle
     response = client.post('/db_export_selected_messages', data=checkbox(first, second))
 
     assert response.status_code == 200
-    assert response.ui() == {f'{GlobalConst.select_in_database} {first}': False,
+    assert ui(response) == {f'{GlobalConst.select_in_database} {first}': False,
                                f'{GlobalConst.select_in_database} {second}': False}
     export_dir = work_dir / ProjectDirs.export_dir
     html_files = list(export_dir.glob('* - 2 messages.html'))
@@ -203,7 +209,7 @@ def test_export_nothing_selected(client: TestClient, work_dir: Path):
     """Without marked messages: an empty JSON and no files"""
     response = client.post('/db_export_selected_messages')
     assert response.status_code == 200
-    assert response.ui() == {}
+    assert ui(response) == {}
     assert not (work_dir / ProjectDirs.export_dir).exists()
 
 
@@ -228,7 +234,7 @@ def test_export_writes_json_next_to_html(client: TestClient, db_handler: Databas
     json_path = next(export_dir.glob('* - 1 messages.json'))
     assert json_path.with_suffix('.html').exists()
     text = json_path.read_text(encoding='utf-8')
-    assert 'Привет' in text  # not escaped as \uXXXX
+    assert 'Привет' in text  # not escaped as \uXXXX / не экранировано как \uXXXX
     data = json.loads(text)
     assert data['total_messages'] == 1
     assert datetime.fromisoformat(data['exported_at']).tzinfo is not None
@@ -276,6 +282,9 @@ def test_export_and_delete_keeps_messages_when_the_export_fails(
     def broken(*_args, **_kwargs):
         raise OSError('disk is full')
 
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(database_routes, 'render_fragment', broken)
     with pytest.raises(OSError):
         client.post('/db_export_and_delete_selected_messages', data=checkbox(first))
@@ -285,7 +294,7 @@ def test_export_and_delete_keeps_messages_when_the_export_fails(
 def test_export_and_delete_nothing_selected(client: TestClient, work_dir: Path):
     """Without marked messages: nothing is exported, nothing is deleted"""
     response = client.post('/db_export_and_delete_selected_messages')
-    assert response.status_code == 200 and response.ui() == {}
+    assert response.status_code == 200 and ui(response) == {}
     assert not (work_dir / ProjectDirs.export_dir).exists()
 
 
@@ -316,7 +325,7 @@ def test_delete_selected_group_with_tags(client: TestClient, db_handler: Databas
     response = client.post('/db_delete_selected_from_database', data=checkbox(first))
 
     assert response.status_code == 200
-    data = response.ui()
+    data = ui(response)
     assert set(data) == {'db_messages', 'db-messages-count', 'db_details', CURR_TAGS, ALL_TAGS, DIALOG_SELECT,
                        SOURCE_SELECT}
     assert data['db-messages-count'] == '(1)'
@@ -341,7 +350,7 @@ def test_delete_nothing_selected(client: TestClient, db_handler: DatabaseHandler
     """Without marked messages nothing is deleted"""
     response = client.post('/db_delete_selected_from_database')
     assert response.status_code == 200
-    assert response.ui()['db-messages-count'] == '(2)'
+    assert ui(response)['db-messages-count'] == '(2)'
     assert db_handler.session.query(DbMessageGroup).count() == 2
     assert db_handler.session.query(DbTag).count() == 2
 
@@ -350,7 +359,7 @@ def test_delete_error_rolls_back_everything(error_client: TestClient, db_handler
                                             two_groups: tuple[str, str], monkeypatch: pytest.MonkeyPatch,
                                             work_dir: Path):
     """An error on the second group: 500 in JSON, the first deletion is rolled back (one transaction) and its file
-    stays on the disk, the session is usable afterwards (the lock is free)"""
+    stays on the disk, the session is usable afterward (the lock is free)"""
     session = db_handler.session
     media_file = make_media_file(work_dir, 'chat/photo1.jpg')
     real_delete = session.delete
@@ -360,6 +369,9 @@ def test_delete_error_rolls_back_everything(error_client: TestClient, db_handler
         calls()  # the first call passes, the second raises / первый вызов проходит, второй падает
         real_delete(instance)
 
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(session, 'delete', failing_delete)
     response = error_client.post('/db_delete_selected_from_database', data=checkbox(*two_groups))
 
@@ -369,6 +381,9 @@ def test_delete_error_rolls_back_everything(error_client: TestClient, db_handler
     assert session.query(DbFile).count() == 1
     assert media_file.is_file()
     # The next request works / Следующий запрос работает
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(session, 'delete', real_delete)
     assert error_client.post('/db_delete_selected_from_database', data=checkbox(*two_groups)).status_code == 200
     assert session.query(DbMessageGroup).count() == 0
@@ -408,6 +423,7 @@ def test_delete_removes_files_and_empty_directories(client: TestClient, three_gr
     media = work_dir / ProjectDirs.media_dir
     assert client.post('/db_delete_selected_from_database', data=checkbox(first, third)).status_code == 200
     # The date directory of the second message still has its file, so it and the dialog directory stay
+    # В каталоге даты второго сообщения остался его файл, поэтому он и каталог диалога остаются
     assert not (media / 'chat' / '2026-01-01' / 'a.jpg').exists()
     assert (media / 'chat' / '2026-01-01' / 'b.jpg').is_file()
     assert not (media / 'chat' / '2026-01-02').exists()
@@ -433,6 +449,9 @@ def test_delete_file_error_does_not_fail_the_request(client: TestClient, db_hand
     def unlink(self: Path, *args, **kwargs):
         if self.name == 'a.jpg':
             raise PermissionError('busy')
+        # `Path.unlink` is called as a plain function with `self`: a false warning of the IDE
+        # `Path.unlink` вызывается как обычная функция с `self`: ложное предупреждение IDE
+        # noinspection PyTypeChecker
         real_unlink(self, *args, **kwargs)
 
     monkeypatch.setattr(Path, 'unlink', unlink)
@@ -460,13 +479,16 @@ def test_delete_updates_saved_flags_of_the_telegram_list(client: TestClient, tg_
     tg_groups = [SimpleNamespace(grouped_id=grouped_id, saved_to_db=True) for grouped_id in (first, second, third)]
     tg_handler.current_state.message_group_list = tg_groups
     real_render = database_routes.render_fragment
+    # The IDE does not resolve the attribute name given as a string: a false warning
+    # IDE не разрешает имя атрибута, заданное строкой: ложное предупреждение
+    # noinspection PyUnresolvedReferences
     monkeypatch.setattr(database_routes, 'render_fragment',
                         lambda request, name, **context: 'TG LIST' if name == 'tg_messages.html'
                         else real_render(request, name, **context))
 
     response = client.post('/db_delete_selected_from_database', data=checkbox(first, third))
 
-    assert response.ui()['tg_messages'] == 'TG LIST'
+    assert ui(response)['tg_messages'] == 'TG LIST'
     assert [group.saved_to_db for group in tg_groups] == [False, True, False]
 
 
@@ -475,4 +497,4 @@ def test_delete_without_opened_telegram_dialog_has_no_telegram_list(client: Test
     """No Telegram dialog was opened (the list is None): the response has no Telegram list key, no error"""
     response = client.post('/db_delete_selected_from_database', data=checkbox(three_groups_with_files[0]))
     assert response.status_code == 200
-    assert 'tg_messages' not in response.ui()
+    assert 'tg_messages' not in ui(response)
