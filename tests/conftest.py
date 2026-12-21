@@ -23,7 +23,7 @@ import telegram_handler
 import config
 from config import HOST, PORT, ProjectDirs
 from database_handler import DatabaseHandler
-from telegram_handler import TgCurrentState, TgMessageSortFilter
+from tg_state import TgCurrentState, TgMessageSortFilter
 from web.main import app
 
 # The clients talk to the server address, otherwise the request guard rejects the default `testserver` host

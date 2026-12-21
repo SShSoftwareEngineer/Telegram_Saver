@@ -13,8 +13,12 @@ from fastapi.testclient import TestClient
 from telethon.tl.types import Chat, ChatPhotoEmpty, MessageFwdHeader, PeerChannel, PeerChat, PeerUser
 from config import DialogTypes, GlobalConst
 from web import forms
-from database_handler import DatabaseHandler, DbDialog, DbMessageGroup, DbMessageSortFilter, DbCurrentState
-from telegram_handler import TelegramHandler, TgCurrentState, TgMessageGroup, TgMessageSortFilter, get_message_source
+from database_handler import DatabaseHandler
+from db_models import DbDialog, DbMessageGroup
+from db_state import DbMessageSortFilter, DbCurrentState
+from telegram_handler import TelegramHandler
+from tg_models import TgMessageGroup, get_message_source
+from tg_state import TgCurrentState, TgMessageSortFilter
 from utils import ChatSource, split_source_keys
 from tests.helpers import ui
 

@@ -8,7 +8,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from db_backup import create_database_backup, rotate_database_backups
 from config import GlobalConst, MessageFileTypes, ProjectDirs
-from database_handler import DatabaseHandler, DbFile, get_db_handler
+from database_handler import DatabaseHandler, get_db_handler
+from db_models import DbFile
 from telegram_handler import TelegramHandler, get_tg_handler
 from utils import format_file_size, limit_list, status_messages
 from web import forms

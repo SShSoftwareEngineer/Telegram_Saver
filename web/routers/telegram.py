@@ -10,10 +10,10 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from config import GlobalConst, MessageFileTypes, ProjectDirs
 from utils import format_file_size, status_messages
-from telegram_handler import (DOWNLOAD_CONFIRM, get_tg_handler, make_progress_reporter, TelegramHandler, TgDialog,
-                              TgFile, TgMessageGroup)
-from database_handler import (get_db_handler, DatabaseHandler, DbDialog, DbMessageGroup, DbFile, DbDialogType,
-                              DbFileType)
+from telegram_handler import get_tg_handler, make_progress_reporter, TelegramHandler
+from tg_models import DOWNLOAD_CONFIRM, TgDialog, TgFile, TgMessageGroup
+from database_handler import get_db_handler, DatabaseHandler
+from db_models import DbDialog, DbMessageGroup, DbFile, DbDialogType, DbFileType
 from web import forms
 from web.deps import FormDep, form_list, form_str, render_fragment, state_lock
 from web.message_html import write_message_html

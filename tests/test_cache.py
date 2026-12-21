@@ -12,7 +12,8 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 from fastapi.testclient import TestClient
 from config import GlobalConst, MessageFileTypes, ProjectDirs
-from telegram_handler import TelegramHandler, TgDialog, TgFile
+from telegram_handler import TelegramHandler
+from tg_models import TgDialog, TgFile
 from utils import clean_cache, remove_empty_dirs
 from tests.helpers import ui
 
@@ -213,7 +214,7 @@ def test_telegram_details_show_the_avatar_before_the_chat_title(client: TestClie
 def test_saved_html_has_the_avatar_inside_the_file(client: TestClient, db_handler):
     """The HTML file of a saved message is standalone: the avatar is a `data:` address, or the initials circle"""
     from starlette.requests import Request
-    from database_handler import DbDialog, DbMessageGroup
+    from db_models import DbDialog, DbMessageGroup
     from web.main import app
     from web.message_html import write_message_html
     db_handler.session.add(DbDialog(dialog_id=7, title='Ivan Petrov', dialog_type_id=1))

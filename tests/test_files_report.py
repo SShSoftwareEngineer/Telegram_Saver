@@ -11,8 +11,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import event
 from config import DialogTypes, MessageFileTypes
-from database_handler import DatabaseHandler, DbCurrentState, DbDialog, DbFile, DbMessageGroup, DbMessageSortFilter
-from telegram_handler import TgFile, TgMessageGroup
+from database_handler import DatabaseHandler
+from db_models import DbDialog, DbFile, DbMessageGroup
+from db_state import DbCurrentState, DbMessageSortFilter
+from tg_models import TgFile, TgMessageGroup
 from utils import format_files_report
 from tests.helpers import ui
 

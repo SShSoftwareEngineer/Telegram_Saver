@@ -895,7 +895,7 @@ _Перенесено из этапа 10 механически, номера и
   Обсуждение (решения пользователя): `db_database_maintenance` - четыре подфункции, этапы 1 и 1а вместе (отчет о лишних
   файлах и пересоздание HTML), 2 (докачка), 3 (копия БД), 4 (обновление списков); роут вызывает их по очереди, замок и
   `_failed_downloads` остаются как есть. `export_groups` - `_export_files` и `_json_message`, роут вызывает по очереди.
-  `run_tag_action` - `_tag_names`. `get_message_file_info` (`telegram_handler.py:1467`, тоже превышает пороги, а
+  `run_tag_action` - `_tag_names`. `get_message_file_info` (`telegram_handler.py`, метод класса `TelegramHandler`, тоже превышает пороги, а
   `# pylint: disable` в списке параметров не действует) оставлен до F25, который его перепишет; там же убрать этот
   `disable`. `save_groups` - три части (решение пользователя: разделить на БД и диск; пользователь согласился на три, так как
   HTML файл группы строится по записям БД, а его размер попадает в запись): `_upsert_group_records` (записи диалога,
@@ -905,8 +905,19 @@ _Перенесено из этапа 10 механически, номера и
   ВЫПОЛНЕНО, кроме `get_message_file_info` (ждет F25): `db_database_maintenance` (`_sync_local_files` для шагов 1 и 1а,
   `_download_missing_files`, `_backup_database`, `_refresh_database_lists`), `export_groups` (`_export_files`,
   `_json_message`), `run_tag_action` (`_tag_names`), `save_groups`. Тесты зеленые (627), pylint по `web/` без замечаний.
-  (4) `too-many-lines`: `database_handler.py` (около 1200 строк) и `telegram_handler.py` (около 1500) - разбить на
-  модули (модели и фильтры отдельно от обработчика); публичные импорты не должны ломаться.
+  (4) ВЫПОЛНЕНО. `too-many-lines`: `database_handler.py` (около 1200 строк) и `telegram_handler.py` (около 1700) -
+  разбить на модули (модели и фильтры отдельно от обработчика). Решение пользователя: три части на каждой стороне и
+  переписанные импорты (не реэкспорт через `__all__`: у проекта нет внешних потребителей, а реэкспорт оставил бы
+  в обработчиках чужие имена и список для поддержки). Сделано (код перенесен дословно, логика не менялась):
+  `db_models.py` (`Base`, `UtcDateTime`, `utc_now`, `ModelType`, таблица связи тегов, `is_no_tags_name`, шесть моделей),
+  `db_state.py` (`DbMessageSortFilter`, `TagChange`, `DbCurrentState`), `database_handler.py` (`DatabaseHandler`,
+  держатель, `escape_like`, `LIKE_ESCAPE_CHAR` и `_unicode_lower`, которые нужны только обработчику);
+  `tg_models.py` (константы `DOWNLOAD_*`, `PICTURE_TYPES`, `FOLDER_KIND_*`, `TgDialog`, `TgFolder`, `TgFile`,
+  `TgMessageGroup`, `get_message_source`), `tg_state.py` (`TgDialogSortFilter`, `TgMessageSortFilter`,
+  `TgCurrentState`), `telegram_handler.py` (`TelegramHandler`, держатель, `make_progress_reporter`,
+  `ProfileAccountError`; подмены в тестах `TelegramClient`, `dotenv_values`, `get_tg_handler` остались как были).
+  Импорты переписаны во всех файлах проекта (роуты, `migrations/env.py`, `telegram_saver.py`, тесты). Размеры:
+  `database_handler.py` около 690 строк, `telegram_handler.py` около 920. Обновлены `CLAUDE.md` и комментарии.
   (5) `broad-exception-caught` в `close()`, `too-few-public-methods` у ASGI-класса в `web/middleware.py`.
   (6) Отложенные импорты (`import-outside-toplevel` в `telegram_saver.py`, `wrong-import-position` в
   `tools/telegram_qr_login.py`): `config` читает профиль при импорте, поэтому профиль выбирается до него. Решение
@@ -914,7 +925,7 @@ _Перенесено из этапа 10 механически, номера и
   файлах); переделка `config` не нужна.
   (7) Существующие `# pylint: disable` в коде (19 штук) пересмотреть: убрать, где причина устранена.
   (8) Аннотации столбцов моделей SQLAlchemy не совпадают с `nullable=True`: например, `DbMessageGroup.source_chat_id:
-  Mapped[int]` и `source_chat_title: Mapped[str]` (`database_handler.py`), хотя в базе допустим `NULL` и код передает
+  Mapped[int]` и `source_chat_title: Mapped[str]` (`db_models.py`), хотя в базе допустим `NULL` и код передает
   `None` (`tests/test_source_chat.py`, `add_forwarded`, пока закрыто `# noinspection PyTypeChecker`). Правильно
   `Mapped[int | None]`; это правка аннотаций без изменения схемы БД (миграция не нужна), но модели трогать только по
   отдельному согласованию; пройти все столбцы с `nullable=True` и после правки убрать `noinspection` в тесте.

@@ -15,7 +15,9 @@ from fastapi.responses import JSONResponse
 from starlette.datastructures import FormData
 from config import GlobalConst, TagsSorting
 from utils import status_messages
-from database_handler import DatabaseHandler, TagChange, get_db_handler, is_no_tags_name
+from database_handler import DatabaseHandler, get_db_handler
+from db_models import is_no_tags_name
+from db_state import TagChange
 from web import forms
 from web.deps import FormDep, form_list, form_str, state_lock
 from web.ui import ui_update

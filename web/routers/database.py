@@ -16,7 +16,8 @@ from sqlalchemy import select
 from config import GlobalConst, MessageFileTypes, ProjectDirs
 from utils import clean_file_path, delete_media_files, limit_list, status_messages
 from telegram_handler import get_tg_handler
-from database_handler import get_db_handler, DbMessageGroup
+from database_handler import get_db_handler
+from db_models import DbMessageGroup
 from web import forms
 from web.deps import FormDep, form_list, form_str, render_fragment, state_lock
 from web.ui import ui_update

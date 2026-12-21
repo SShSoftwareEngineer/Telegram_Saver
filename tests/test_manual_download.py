@@ -14,8 +14,8 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
 from config import DialogTypes, GlobalConst, MessageFileTypes, ProjectDirs
-from telegram_handler import (DOWNLOAD_AUTO, DOWNLOAD_BUTTON, DOWNLOAD_CONFIRM, DOWNLOAD_NONE, TelegramHandler,
-                              TgFile)
+from telegram_handler import TelegramHandler
+from tg_models import DOWNLOAD_AUTO, DOWNLOAD_BUTTON, DOWNLOAD_CONFIRM, DOWNLOAD_NONE, TgFile
 from tests.test_telegram_routes import CHANNEL_ID, make_details
 from utils import status_messages
 from tests.helpers import ui

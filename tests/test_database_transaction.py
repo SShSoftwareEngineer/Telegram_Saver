@@ -8,7 +8,8 @@ error) and the creation of the database folder.
 from pathlib import Path
 import pytest
 from config import ProjectDirs
-from database_handler import DatabaseHandler, DbDialog
+from database_handler import DatabaseHandler
+from db_models import DbDialog
 
 
 def dialog_titles(db_handler: DatabaseHandler) -> list[str]:

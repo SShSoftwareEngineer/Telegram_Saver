@@ -17,8 +17,10 @@ import telegram_handler
 from tests.helpers import ui
 from web import forms
 from config import GlobalConst
-from telegram_handler import (FOLDER_KIND_BOT, FOLDER_KIND_BROADCAST, FOLDER_KIND_CONTACT, FOLDER_KIND_GROUP,
-                              FOLDER_KIND_NON_CONTACT, TgDialog, TgDialogSortFilter, TgFolder, TelegramHandler)
+from telegram_handler import TelegramHandler
+from tg_models import (FOLDER_KIND_BOT, FOLDER_KIND_BROADCAST, FOLDER_KIND_CONTACT, FOLDER_KIND_GROUP,
+                       FOLDER_KIND_NON_CONTACT, TgDialog, TgFolder)
+from tg_state import TgDialogSortFilter
 
 
 def make_tg_dialog(dialog_id: int = 10, title: str = 'Chat', **options: Any) -> TgDialog:

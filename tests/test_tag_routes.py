@@ -13,7 +13,8 @@ import pytest
 from fastapi.testclient import TestClient
 from config import GlobalConst
 from web import forms
-from database_handler import DatabaseHandler, DbCurrentState
+from database_handler import DatabaseHandler
+from db_state import DbCurrentState
 from utils import status_messages
 from test_tag_methods import add_group, all_tags, group_tags, option
 from tests.helpers import ui

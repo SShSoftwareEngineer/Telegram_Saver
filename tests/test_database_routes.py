@@ -15,8 +15,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from config import DialogTypes, GlobalConst, MessageFileTypes, ProjectDirs
-from database_handler import (DatabaseHandler, DbCurrentState, DbDialog, DbFile, DbMessageGroup, DbMessageSortFilter,
-                              DbTag, message_group_tag_links)
+from database_handler import DatabaseHandler
+from db_models import DbDialog, DbFile, DbMessageGroup, DbTag, message_group_tag_links
+from db_state import DbCurrentState, DbMessageSortFilter
 from utils import status_messages
 from web import forms
 from web.routers import database as database_routes

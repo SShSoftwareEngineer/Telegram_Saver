@@ -12,8 +12,10 @@ import pytest
 from fastapi.testclient import TestClient
 from config import DialogTypes, GlobalConst
 from web import forms
-from database_handler import DatabaseHandler, DbCurrentState, DbDialog, DbMessageGroup, DbMessageSortFilter
-from telegram_handler import TgMessageSortFilter
+from database_handler import DatabaseHandler
+from db_models import DbDialog, DbMessageGroup
+from db_state import DbCurrentState, DbMessageSortFilter
+from tg_state import TgMessageSortFilter
 from utils import local_day_start, parse_date_string
 from tests.helpers import ui
 

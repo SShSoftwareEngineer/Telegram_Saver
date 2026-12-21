@@ -18,7 +18,7 @@ Alembic config (`alembic.ini`): the database is not set there, a new migration i
 from alembic import context
 from sqlalchemy import Connection, create_engine
 from config import ProjectDirs, ensure_profile_selected
-from database_handler import Base
+from db_models import Base
 
 config = context.config
 target_metadata = Base.metadata

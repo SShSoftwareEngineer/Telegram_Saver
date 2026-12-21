@@ -13,7 +13,7 @@ from telethon.tl.types import (GeoPoint, MessageMediaContact, MessageMediaGeo, M
                                PollAnswerVoters, PollResults, TextWithEntities, WebPage)
 from config import GlobalConst, MessageFileTypes
 from media_text import describe_media
-from telegram_handler import TgMessageGroup
+from tg_models import TgMessageGroup
 from web.deps import templates
 
 GEO = GeoPoint(lat=50.45, long=30.52, access_hash=0)

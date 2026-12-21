@@ -11,7 +11,9 @@ import pytest
 from fastapi.testclient import TestClient
 from config import DialogTypes
 from web import forms
-from database_handler import DatabaseHandler, DbCurrentState, DbDialog, DbMessageGroup, DbMessageSortFilter, DbTag
+from database_handler import DatabaseHandler
+from db_models import DbDialog, DbMessageGroup, DbTag
+from db_state import DbCurrentState, DbMessageSortFilter
 from tests.helpers import ui
 
 FILTER_CFG = forms.db_message_filter

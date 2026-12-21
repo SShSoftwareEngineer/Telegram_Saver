@@ -15,7 +15,8 @@ from config import GlobalConst
 from web import forms
 from database_handler import DatabaseHandler
 import web.routers.telegram as telegram_routes
-from telegram_handler import TelegramHandler, TgMessageGroup
+from telegram_handler import TelegramHandler
+from tg_models import TgMessageGroup
 from utils import ChatSource
 from tests.helpers import ui
 
@@ -101,7 +102,7 @@ def test_route_deletes_all_messages_of_the_marked_groups(client: TestClient, tg_
 def test_route_keeps_the_copies_in_the_database(client: TestClient, db_handler: DatabaseHandler,
                                                 tg_handler: SimpleNamespace, favorites: list[TgMessageGroup]):
     """The deleted saved group is not saved again and the database is not touched by the deletion"""
-    from database_handler import DbDialog, DbMessageGroup
+    from db_models import DbDialog, DbMessageGroup
     saved = favorites[2]
     assert saved.date is not None
     db_handler.session.add(DbDialog(dialog_id=ME, title='Saved Messages', dialog_type_id=1))

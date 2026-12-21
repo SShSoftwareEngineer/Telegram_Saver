@@ -16,7 +16,8 @@ from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, text
 from config import ProjectDirs
-from database_handler import Base, DatabaseHandler, DbDialog, DbDialogType, DbFile, DbFileType, DbMessageGroup
+from database_handler import DatabaseHandler
+from db_models import Base, DbDialog, DbDialogType, DbFile, DbFileType, DbMessageGroup
 import schema_migrations
 from schema_migrations import BASELINE_REVISION, VERSION_TABLE
 

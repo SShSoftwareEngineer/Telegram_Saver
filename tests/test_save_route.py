@@ -13,8 +13,9 @@ import pytest
 from fastapi.testclient import TestClient
 from config import DialogTypes, GlobalConst, MessageFileTypes, ProjectDirs
 from web import forms
-from database_handler import DatabaseHandler, DbDialog, DbFile, DbMessageGroup
-from telegram_handler import TgFile, TgMessageGroup
+from database_handler import DatabaseHandler
+from db_models import DbDialog, DbFile, DbMessageGroup
+from tg_models import TgFile, TgMessageGroup
 from tests.helpers import ui
 
 DIALOG_ID = -1001234567891

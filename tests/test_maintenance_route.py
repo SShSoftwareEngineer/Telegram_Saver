@@ -13,7 +13,8 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
 from config import DialogTypes, GlobalConst, MessageFileTypes, ProjectDirs
-from database_handler import DatabaseHandler, DbDialog, DbFile, DbMessageGroup, DbTag
+from database_handler import DatabaseHandler
+from db_models import DbDialog, DbFile, DbMessageGroup, DbTag
 from utils import OPERATION_DONE, status_messages
 from web import forms
 from web.routers import service

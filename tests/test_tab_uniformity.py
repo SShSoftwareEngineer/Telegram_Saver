@@ -15,9 +15,9 @@ import pytest
 from fastapi.testclient import TestClient
 from config import GlobalConst
 from web import forms
-from database_handler import DbMessageSortFilter
+from db_state import DbMessageSortFilter
 import telegram_handler
-from telegram_handler import TgMessageSortFilter
+from tg_state import TgMessageSortFilter
 from utils import local_day_start
 
 TG_CFG = forms.tg_message_filter

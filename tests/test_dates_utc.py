@@ -12,8 +12,11 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from config import DialogTypes, GlobalConst, MessageFileTypes
-from database_handler import DatabaseHandler, DbCurrentState, DbDialog, DbMessageGroup, DbMessageSortFilter, DbTag
-from telegram_handler import TgFile, TgMessageGroup, TgMessageSortFilter
+from database_handler import DatabaseHandler
+from db_models import DbDialog, DbMessageGroup, DbTag
+from db_state import DbCurrentState, DbMessageSortFilter
+from tg_models import TgFile, TgMessageGroup
+from tg_state import TgMessageSortFilter
 from utils import parse_date_string, to_local, to_utc
 from web.deps import local_dt
 from tests.helpers import ui

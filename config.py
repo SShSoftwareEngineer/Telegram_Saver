@@ -96,10 +96,10 @@ class GlobalConst:
     Константы проекта (лимиты, форматы, подписи, имена ключей)
     """
 
-    # Download of the message files by size (see `telegram_handler.download_level`): up to `auto_preview_size` the file
+    # Download of the message files by size (see `tg_models.TgFile.download_level`): up to `auto_preview_size` the file
     # is downloaded to the cache when the details are opened; up to `button_download_size` - by the button, and
     # automatically when the message is saved; a bigger one - only by the button "Download anyway"
-    # Скачивание файлов сообщений по размеру (см. `telegram_handler.download_level`): файл до `auto_preview_size`
+    # Скачивание файлов сообщений по размеру (см. `tg_models.TgFile.download_level`): файл до `auto_preview_size`
     # скачивается в кэш при открытии деталей; до `button_download_size` - по кнопке и автоматически при сохранении
     # сообщения; больший - только по кнопке «Download anyway»
     auto_preview_size = 2 * 2 ** 20  # 2 MB (about 2 s at 1 MB/s) / около 2 с при 1 МБ/с

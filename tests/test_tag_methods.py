@@ -11,7 +11,9 @@ from datetime import datetime
 import pytest
 from sqlalchemy import func, select
 from config import DialogTypes
-from database_handler import DatabaseHandler, DbCurrentState, DbDialog, DbMessageGroup, DbTag, message_group_tag_links
+from database_handler import DatabaseHandler
+from db_models import DbDialog, DbMessageGroup, DbTag, message_group_tag_links
+from db_state import DbCurrentState
 
 
 @pytest.fixture(autouse=True)
