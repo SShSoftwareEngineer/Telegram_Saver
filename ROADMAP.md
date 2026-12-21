@@ -875,6 +875,20 @@ _Перенесено из этапа 10 механически, номера и
   pylint `global-statement` и `invalid-name` по одиночкам не осталось.
   (2) `duplicate-code`: одинаковые свойства фильтров `Db*` и `Tg*` (около 64 строк, `date_from` и соседние) - общий
   базовый класс или миксин; `too-many-instance-attributes` у `TelegramHandler`/фильтров (сейчас закрыты `disable`).
+  Обсуждение: дублируются только четыре свойства фильтров сообщений (`date_from`, `date_to`, `message_query`,
+  `selected_source_list`: хранение и разбор значения формы); `sort_order` у `DbMessageSortFilter` и
+  `TgMessageSortFilter` ведет себя наоборот, в общую часть не идет; `TgDialogSortFilter` не дублирует остальные. Варианты:
+  A - базовый dataclass (рекомендация), B - миксины, C - дескрипторы, D - оставить. Решение пользователя по
+  `too-many-instance-attributes`: подавить `# pylint: disable=too-many-instance-attributes` с пояснением причины на двух
+  языках у `TgDialog` и `TgFolder` (контейнеры данных), а у `DbMessageSortFilter` и `TelegramHandler` добавить
+  пояснения, если их нет. Решение пользователя по тестам: приводить замечания pylint в тестах к нулю (CI без этого не
+  пройдет), отдельным шагом после кода; намеренные «ошибки» разбирать по одной. Выбор варианта для дублирования - ждет.
+  ВЫПОЛНЕНО (решение пользователя: вариант A). `utils.MessageFilterBase` (dataclass) хранит и разбирает период, текст и
+  чаты-источники (`date_from`, `date_to`, `message_query`, `selected_source_list`); `DbMessageSortFilter` и
+  `TgMessageSortFilter` наследуют его и оставляют свое (сортировка, теги, умолчания, `sort_order` с разной логикой).
+  `# pylint: disable=too-many-instance-attributes` с пояснением на двух языках у `TgDialog`, `TgFolder`, `TgFile`,
+  `TgMessageGroup`, `TelegramHandler`, `DbMessageSortFilter` (pylint считает унаследованные атрибуты, у БД их 14).
+  `duplicate-code` по фильтрам исчез; остальные шаги F24 и замечания по тестам - ниже.
   (3) Роуты: `too-many-locals/branches/statements` в `db_database_maintenance` (`web/routers/service.py:75`, 26 локальных,
   66 операторов), `web/routers/telegram.py:182`, `web/routers/database.py:90`, `web/routers/tags.py:40` - выделить
   вспомогательные функции.

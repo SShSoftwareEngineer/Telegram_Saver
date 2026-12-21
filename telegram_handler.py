@@ -27,8 +27,8 @@ from telethon.utils import get_display_name, get_peer_id
 from dotenv import dotenv_values
 from config import ProjectDirs, GlobalConst, MessageFileTypes, DialogTypes, ensure_profile_selected
 from profiles import read_api_id, read_profile_info, read_setting, write_profile_info
-from utils import (ChatSource, LazyInstance, parse_date_string, clean_file_path, format_file_size, format_files_report,
-                   local_day_start, remove_empty_dirs, status_messages, to_local)
+from utils import (ChatSource, LazyInstance, MessageFilterBase, clean_file_path, format_file_size,
+                   format_files_report, local_day_start, remove_empty_dirs, status_messages, to_local)
 from message_renderer import render_message_html
 from media_text import describe_media
 
@@ -87,8 +87,12 @@ class ProfileAccountError(RuntimeError):
     """
 
 
+# A data container: the attributes are the properties of a chat that the lists and the filters read; splitting them into
+# sub-objects would only hide the structure and change the templates.
+# Контейнер данных: атрибуты - свойства чата, которые читают списки и фильтры; разбиение на подобъекты лишь скроет
+# структуру и потребует правки шаблонов.
 @dataclass
-class TgDialog:
+class TgDialog:  # pylint: disable=too-many-instance-attributes
     """
     A class to represent a Telegram dialog
     Класс диалога (чата) Telegram
@@ -219,8 +223,10 @@ class TgDialog:
         return clean_file_path(f'{self.title}_{self.dialog_id}') or f'{self.title}_{self.dialog_id}'
 
 
+# A data container: the attributes are the rules of a Telegram folder, one per field of the server answer.
+# Контейнер данных: атрибуты - правила папки Telegram, по одному на поле ответа сервера.
 @dataclass
-class TgFolder:
+class TgFolder:  # pylint: disable=too-many-instance-attributes
     """
     A Telegram folder (chat filter) of the account: its name and the rules of what it contains. The server sends the
     rules, not the list of chats: a chat is in the folder if `contains` says so.
@@ -464,6 +470,8 @@ class TgDialogSortFilter:
         return result
 
 
+# A data container: the attributes are the properties of a message file (name, type, size, paths).
+# Контейнер данных: атрибуты - свойства файла сообщения (имя, тип, размер, пути).
 @dataclass
 class TgFile:  # pylint: disable=too-many-instance-attributes
     """
@@ -597,6 +605,8 @@ def get_message_source(message: Message) -> tuple[int | None, str]:
     return None, (getattr(fwd_from, 'from_name', None) or '').strip()
 
 
+# A data container: the attributes are the properties of a message group that the pages and the saving read.
+# Контейнер данных: атрибуты - свойства группы сообщений, которые читают страницы и сохранение.
 @dataclass
 class TgMessageGroup:  # pylint: disable=too-many-instance-attributes
     """
@@ -745,7 +755,7 @@ class TgMessageGroup:  # pylint: disable=too-many-instance-attributes
 
 
 @dataclass
-class TgMessageSortFilter:
+class TgMessageSortFilter(MessageFilterBase):
     """
     A class to represent sorting and filtering of Telegram message groups
     Класс представляющий параметры сортировки и фильтрации группы сообщений
@@ -757,10 +767,6 @@ class TgMessageSortFilter:
     # Новый фильтр нейтральный (без периода); умолчания задает обработчик через `set_default_filters()`, как и
     # обработчик БД. Даты фильтра aware (локальное время системы): наивную дату Telethon считает UTC.
     _sort_order: bool = True
-    _date_from: datetime | None = None
-    _date_to: datetime | None = None
-    _message_query: str | None = None
-    _selected_source_list: list[str] | None = None
 
     def set_default_filters(self) -> None:
         """
@@ -774,25 +780,6 @@ class TgMessageSortFilter:
         self._date_to = None
         self._message_query = None
         self._selected_source_list = None
-
-    @property
-    def selected_source_list(self) -> list[str] | None:
-        """
-        Returns the keys (`ChatSource.key`) of the source chats selected for filtering the messages of "Saved Messages"
-        Возвращает ключи (`ChatSource.key`) чатов-источников, выбранных для фильтрации сообщений «Избранного»
-        """
-        return self._selected_source_list
-
-    @selected_source_list.setter
-    def selected_source_list(self, value: list[str] | None) -> None:
-        """
-        Sets the keys of the selected source chats (an empty list or None: no filter)
-        Задает ключи выбранных чатов-источников (пустой список или None: фильтра нет)
-
-        Args:
-            value: keys of the selected sources
-        """
-        self._selected_source_list = list(value) if value else None
 
     @property
     def sort_order(self) -> bool:
@@ -811,64 +798,13 @@ class TgMessageSortFilter:
         Args:
             value: form data
         """
+        # The tab sorts by date only, so the options are "Newest first" (0) and "Oldest first" (1): 0 is descending, the
+        # condition is the reverse of the database filter, whose options are "Ascending" (0) and "Descending" (1)
+        # because it also sorts by the chat title.
+        # Вкладка сортирует только по дате, поэтому варианты - «Newest first» (0) и «Oldest first» (1): 0 - по убыванию,
+        # условие обратное фильтру БД, где варианты «Ascending» (0) и «Descending» (1), так как там есть и сортировка по
+        # названию чата.
         self._sort_order = value == '0'
-
-    @property
-    def date_from(self) -> datetime | None:
-        """
-        Returns the date from which to receive messages
-        Возвращает дату, с которой получать сообщения
-        """
-        return self._date_from
-
-    @date_from.setter
-    def date_from(self, value: str) -> None:
-        """
-        Sets the date from which to receive messages
-        Устанавливает дату, с которой получать сообщения
-
-        Args:
-            value: form data
-        """
-        self._date_from = parse_date_string(value)
-
-    @property
-    def date_to(self) -> datetime | None:
-        """
-        Returns the date until which messages should be received
-        Возвращает дату, до которой получать сообщения
-        """
-        return self._date_to
-
-    @date_to.setter
-    def date_to(self, value: str) -> None:
-        """
-        Sets the date until which messages should be received
-        Устанавливает дату, до которой получать сообщения
-
-        Args:
-            value: form data
-        """
-        self._date_to = parse_date_string(value, end_of_day=True)  # the last day is included / последний день включен
-
-    @property
-    def message_query(self) -> str | None:
-        """
-        Returns a filter by message text
-        Возвращает фильтр по тексту сообщений
-        """
-        return self._message_query
-
-    @message_query.setter
-    def message_query(self, value: str) -> None:
-        """
-        Sets a filter by message text
-        Устанавливает фильтр по тексту сообщений
-
-        Args:
-            value: form data
-        """
-        self._message_query = value if value else None
 
     def sort_message_group_list(self, message_group_list: list[TgMessageGroup]) -> list[TgMessageGroup]:
         """
@@ -907,6 +843,10 @@ class TgCurrentState:
     source_chat_list: list[ChatSource] = field(default_factory=list)
 
 
+# The handler keeps the whole state of the Telegram tab (client, filters, lists, current state) in one place: the
+# application is single-user and the state is global by design.
+# Обработчик хранит все состояние вкладки Telegram (клиент, фильтры, списки, текущее состояние) в одном месте:
+# приложение однопользовательское, состояние глобальное по замыслу.
 class TelegramHandler:  # pylint: disable=too-many-instance-attributes
     """
     Operations with the Telegram client

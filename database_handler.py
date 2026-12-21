@@ -19,7 +19,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship,
 from sqlalchemy.types import TypeDecorator
 from config import ProjectDirs, GlobalConst, TableNames, DialogTypes, MessageFileTypes, TagsSorting
 from schema_migrations import migrate_database
-from utils import (ChatSource, LazyInstance, format_files_report, local_day_start, parse_date_string,
+from utils import (ChatSource, LazyInstance, MessageFilterBase, format_files_report, local_day_start,
                    split_source_keys, status_messages, to_local, to_utc)
 
 
@@ -287,31 +287,29 @@ class DbFileType(Base):  # pylint: disable=too-few-public-methods
 
 
 # noinspection PyUnresolvedReferences
+# The filter keeps every field of the form of the Database tab (its own and the inherited ones, 14 in all): one
+# attribute per control, so they are not grouped.
+# Фильтр хранит все поля формы вкладки БД (свои и унаследованные, всего 14): по атрибуту на элемент формы, поэтому
+# они не группируются.
 @dataclass
-class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
+class DbMessageSortFilter(MessageFilterBase):  # pylint: disable=too-many-instance-attributes
     """
     Sorting and filtering of message groups in the database
     Параметры сортировки и фильтра для групп сообщений в базе данных
 
     Attributes:
         selected_dialog_list: selected dialog IDs for filtering messages (as strings, as the form sends them)
-        selected_source_list: keys of the selected chats the messages were forwarded from
         sorting_field: field to sort messages by (date or dialog)
         sort_order: sort order: descending (True) or ascending (False)
-        date_from: date from which to get messages
-        date_to: date to which to get messages
-        message_query: filter by message text
         tag_query: filter by message tags
         tag_match_all: the tag filter mode: every keyword must match (True, AND) or any (False, OR)
+    The period, the text and the source chats are in `MessageFilterBase`.
+    Период, текст и чаты-источники - в `MessageFilterBase`.
     """
 
     _selected_dialog_list: list[str] | None = None
-    _selected_source_list: list[str] | None = None
     _sorting_field = None
     _sort_order: bool = False
-    _date_from: datetime | None = None
-    _date_to: datetime | None = None
-    _message_query: str | None = None
     _tag_query: list[str] | None = None
     _tag_match_all: bool = False
     sort_by_date: str = 'by date'
@@ -338,25 +336,6 @@ class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
             self._selected_dialog_list = value
         else:
             self._selected_dialog_list = None
-
-    @property
-    def selected_source_list(self) -> list[str] | None:
-        """
-        Returns the keys (`ChatSource.key`) of the selected source chats for filtering the forwarded messages
-        Возвращает ключи (`ChatSource.key`) выбранных чатов-источников для фильтрации пересланных сообщений
-        """
-        return self._selected_source_list
-
-    @selected_source_list.setter
-    def selected_source_list(self, value: list[str] | None) -> None:
-        """
-        Sets the keys of the selected source chats (an empty list or None: no filter)
-        Задает ключи выбранных чатов-источников (пустой список или None: фильтра нет)
-
-        Args:
-            value: keys of the selected sources
-        """
-        self._selected_source_list = list(value) if value else None
 
     @property
     def sorting_field(self) -> str | None:
@@ -394,69 +373,6 @@ class DbMessageSortFilter:  # pylint: disable=too-many-instance-attributes
             value: form data
         """
         self._sort_order = value != '0'
-
-    @property
-    def date_from(self) -> datetime | None:
-        """
-        Returns the date from which to receive messages
-        Возвращает дату, с которой получать сообщения
-        Returns:
-            date from which to receive messages
-        """
-        return self._date_from
-
-    @date_from.setter
-    def date_from(self, value: str) -> None:
-        """
-        Sets the date from which to receive messages
-        Устанавливает дату, с которой получать сообщения
-
-        Args:
-            value: form data
-        """
-        self._date_from = parse_date_string(value)
-
-    @property
-    def date_to(self) -> datetime | None:
-        """
-        Returns the date until which messages should be received
-        Возвращает дату, до которой получать сообщения
-        Returns:
-            date until which messages should be received
-        """
-        return self._date_to
-
-    @date_to.setter
-    def date_to(self, value: str) -> None:
-        """
-        Sets the date until which to receive messages
-        Устанавливает дату, до которой получать сообщения
-
-        Args:
-            value: form data
-        """
-        self._date_to = parse_date_string(value, end_of_day=True)  # the last day is included / последний день включен
-
-    @property
-    def message_query(self) -> str | None:
-        """
-        Returns a filter by message text
-        Возвращает фильтр по тексту сообщений
-        Returns:
-            message text fragment
-        """
-        return self._message_query
-
-    @message_query.setter
-    def message_query(self, value: str) -> None:
-        """
-        Sets a filter by message text
-        Устанавливает фильтр по тексту сообщений
-
-        Args:
-            value: form data
-        """
-        self._message_query = value if value else None
 
     @property
     def tag_query(self) -> list[str] | None:

@@ -281,6 +281,103 @@ def format_files_report(file_type_ids: Iterable[int]) -> str:
     return ', '.join(f'{count} {alt_text}s' if count > 1 else alt_text for alt_text, count in sorted(counts.items()))
 
 
+@dataclass
+class MessageFilterBase:
+    """
+    The state and the form parsing that the message filters of the database and of Telegram share: the period, the
+    text and the source chats. What differs (sorting, tags, defaults) stays in the subclasses.
+    Состояние и разбор формы, общие для фильтров сообщений БД и Telegram: период, текст и чаты-источники. Что
+    различается (сортировка, теги, умолчания), остается в наследниках.
+
+    Attributes:
+        date_from: date from which to get messages
+        date_to: date to which to get messages
+        message_query: filter by message text
+        selected_source_list: keys of the selected chats the messages were forwarded from
+    """
+
+    _date_from: datetime | None = None
+    _date_to: datetime | None = None
+    _message_query: str | None = None
+    _selected_source_list: list[str] | None = None
+
+    @property
+    def selected_source_list(self) -> list[str] | None:
+        """
+        Returns the keys (`ChatSource.key`) of the selected source chats for filtering the forwarded messages
+        Возвращает ключи (`ChatSource.key`) выбранных чатов-источников для фильтрации пересланных сообщений
+        """
+        return self._selected_source_list
+
+    @selected_source_list.setter
+    def selected_source_list(self, value: list[str] | None) -> None:
+        """
+        Sets the keys of the selected source chats (an empty list or None: no filter)
+        Задает ключи выбранных чатов-источников (пустой список или None: фильтра нет)
+
+        Args:
+            value: keys of the selected sources
+        """
+        self._selected_source_list = list(value) if value else None
+
+    @property
+    def date_from(self) -> datetime | None:
+        """
+        Returns the date from which to receive messages
+        Возвращает дату, с которой получать сообщения
+        """
+        return self._date_from
+
+    @date_from.setter
+    def date_from(self, value: str) -> None:
+        """
+        Sets the date from which to receive messages
+        Устанавливает дату, с которой получать сообщения
+
+        Args:
+            value: form data
+        """
+        self._date_from = parse_date_string(value)
+
+    @property
+    def date_to(self) -> datetime | None:
+        """
+        Returns the date until which messages should be received
+        Возвращает дату, до которой получать сообщения
+        """
+        return self._date_to
+
+    @date_to.setter
+    def date_to(self, value: str) -> None:
+        """
+        Sets the date until which to receive messages
+        Устанавливает дату, до которой получать сообщения
+
+        Args:
+            value: form data
+        """
+        self._date_to = parse_date_string(value, end_of_day=True)  # the last day is included / последний день включен
+
+    @property
+    def message_query(self) -> str | None:
+        """
+        Returns a filter by message text
+        Возвращает фильтр по тексту сообщений
+        """
+        return self._message_query
+
+    @message_query.setter
+    def message_query(self, value: str) -> None:
+        """
+        Sets a filter by message text
+        Устанавливает фильтр по тексту сообщений
+
+        Args:
+            value: form data
+        """
+        self._message_query = value if value else None
+
+
 class LazyInstance[T]:
     """
     A shared instance created on the first `get()` call, not on import: the factory may connect to Telegram or open the
