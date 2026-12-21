@@ -22,19 +22,21 @@ router = APIRouter()
 DELETE_ONLY_SAVED_MESSAGES = 'Messages can be deleted from Telegram only in "Saved Messages"'
 
 
-@router.get('/tg_dialogs')
+@router.post('/tg_dialogs')
 def tg_get_dialogs(request: Request) -> JSONResponse:
     """
-    Getting a list of Telegram dialogs
-    Получение списка диалогов Telegram
+    Reloading the chats and the folders from Telegram (the refresh button) and showing the list with the current filters
+    Повторная загрузка чатов и папок из Telegram (кнопка обновления) и показ списка с текущими фильтрами
     """
     with state_lock:
         tg_handler = get_tg_handler()
+        tg_handler.load_dialogs()
         tg_handler.current_state.dialog_list = tg_handler.get_dialog_list()
-        # Updating the list of dialogs and the dialog count counter
-        # Обновление списка диалогов и счетчика количества диалогов
+        # Updating the list of dialogs, the dialog count counter and the folder choice (the folders may have changed)
+        # Обновление списка диалогов, счетчика количества диалогов и выбора папки (папки могли измениться)
         return ui_update({forms.tg_page.dialogs: render_fragment(request, 'tg_dialogs.html'),
-                          forms.tg_page.chats_count: f'({len(tg_handler.current_state.dialog_list)})', })
+                          forms.tg_page.chats_count: f'({len(tg_handler.current_state.dialog_list)})',
+                          forms.tg_dialog_filter.folder_filter: render_fragment(request, 'tg_folder_filter.html'), })
 
 
 @router.get('/tg_messages/{dialog_id}')
@@ -129,7 +131,9 @@ def tg_dialog_apply_filters(request: Request, form: FormDep) -> JSONResponse:
         dial_filter.sort_order(form_str(form, form_cfg.sorting_order))
         dial_filter.dialog_type(form_str(form, form_cfg.dialog_type))
         dial_filter.title_query(form_str(form, form_cfg.dialog_title_query))
-        # Getting a list of dialogs using filters / Получение списка диалогов с применением фильтров
+        dial_filter.folder(form_str(form, form_cfg.folder))
+        # Getting a list of dialogs using filters (from the loaded chats, no request to Telegram)
+        # Получение списка диалогов с применением фильтров (из загруженных чатов, без запроса к Telegram)
         tg_handler.current_state.dialog_list = tg_handler.get_dialog_list()
         # Clearing the message list and message details in the current state of the client
         # Очистка списка сообщений и деталей сообщений в текущем состоянии клиента

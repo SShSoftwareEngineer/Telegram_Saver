@@ -95,6 +95,8 @@ def tg_handler(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
         me=SimpleNamespace(id=1),
         message_sort_filter=message_filter,
         dialog_sort_filter=MagicMock(),
+        folder_list=[],
+        load_dialogs=MagicMock(),
         current_state=TgCurrentState(),
         # Reading methods: the tests set the return values they need
         # Методы чтения: тесты задают нужные им возвращаемые значения

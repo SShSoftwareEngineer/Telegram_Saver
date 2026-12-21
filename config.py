@@ -116,6 +116,9 @@ class GlobalConst:
     # Default number of last days for the messages filter of the Telegram tab
     # Число последних дней по умолчанию для фильтра сообщений вкладки Telegram
     tg_last_days_by_default = 30
+    # Value of the folder filter of the Telegram chats for "Not in any folder" ('' is all chats, a number is a folder)
+    # Значение фильтра чатов Telegram по папке для «Not in any folder» ('' - все чаты, число - папка)
+    tg_folder_none = 'none'
     # Default number of last days for the messages filter of the database tab
     # Число последних дней по умолчанию для фильтра сообщений вкладки БД
     db_last_days_by_default = 30

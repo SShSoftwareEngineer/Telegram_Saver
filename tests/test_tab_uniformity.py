@@ -145,6 +145,11 @@ def test_telegram_handler_creates_its_own_default_filter(monkeypatch: pytest.Mon
             """No dialogs / Нет диалогов"""
             return []
 
+        @staticmethod
+        async def __call__(_request):
+            """A request to Telegram (the folders): none / Запрос к Telegram (папки): нет"""
+            return []
+
         async def disconnect(self):
             """Logout / Отключение"""
 

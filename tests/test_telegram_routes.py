@@ -40,12 +40,14 @@ def make_details(message_group_id: str = f'{CHANNEL_ID}_1') -> dict:
 
 
 def test_get_dialogs(client: TestClient, tg_handler: SimpleNamespace):
-    """The dialog list goes to the state and to the response with the counter / Список диалогов и счетчик"""
+    """The refresh button reloads the chats from Telegram; the list goes to the state and to the response with the
+    counter and the folder choice / Кнопка обновления перезагружает чаты из Telegram; список, счетчик и выбор папки"""
     tg_handler.get_dialog_list.return_value = [make_dialog(), make_dialog(42, 'Friend')]
-    response = client.get('/tg_dialogs')
+    response = client.post('/tg_dialogs')
     assert response.status_code == 200
+    tg_handler.load_dialogs.assert_called_once_with()
     data = ui(response)
-    assert set(data) == {'tg_dialogs', 'tg-chats-count'}
+    assert set(data) == {'tg_dialogs', 'tg-chats-count', 'tg_folder_filter'}
     assert data['tg-chats-count'] == '(2)'
     assert 'Test chat' in data['tg_dialogs'] and 'Friend' in data['tg_dialogs']
     assert f'/tg_messages/{CHANNEL_ID}' in data['tg_dialogs']
@@ -56,7 +58,7 @@ def test_saved_messages_chat_is_bold_in_the_dialog_list(client: TestClient, tg_h
     """Only the chat with yourself ("Saved Messages", `tg_me.id`) gets the bold class in the list of chats
     Только чат с самим собой («Избранное», `tg_me.id`) получает класс выделения в списке чатов"""
     tg_handler.get_dialog_list.return_value = [make_dialog(tg_handler.me.id, 'Saved Messages'), make_dialog(42, 'Friend')]
-    page = ui(client.get('/tg_dialogs'))['tg_dialogs']
+    page = ui(client.post('/tg_dialogs'))['tg_dialogs']
     assert page.count('favorites-title') == 1
     assert 'favorites-title">Saved Messages' in page
 
@@ -167,7 +169,7 @@ def test_dialog_apply_filters(client: TestClient, tg_handler: SimpleNamespace):
     tg_handler.get_dialog_list.return_value = [make_dialog()]
     response = client.post('/tg_dialog_apply_filters', data={
         cfg.sorting_field: '0', cfg.sorting_order: '1', cfg.dialog_type: '2',
-        cfg.dialog_title_query: 'chat'})
+        cfg.dialog_title_query: 'chat', cfg.folder: '7'})
     assert response.status_code == 200
     data = ui(response)
     assert set(data) == {'tg_dialogs', 'tg-chats-count', 'tg-messages-count', 'tg_messages', 'tg_details', 'tg_source_filter'}
@@ -178,6 +180,8 @@ def test_dialog_apply_filters(client: TestClient, tg_handler: SimpleNamespace):
     dial_filter.sort_order.assert_called_once_with('1')
     dial_filter.dialog_type.assert_called_once_with('2')
     dial_filter.title_query.assert_called_once_with('chat')
+    dial_filter.folder.assert_called_once_with('7')
+    tg_handler.load_dialogs.assert_not_called()  # the filter works on the loaded chats / фильтр работает по загруженным
     assert tg_handler.current_state.message_group_list == []
     assert tg_handler.current_state.message_details is None
 
@@ -219,10 +223,10 @@ def test_message_apply_filters(client: TestClient, tg_handler: SimpleNamespace):
 
 def test_telegram_error_gives_json_500(error_client: TestClient, tg_handler: SimpleNamespace):
     """An error of the Telegram handler gives 500 in JSON and releases the lock / Ошибка Telegram - 500 в JSON"""
-    tg_handler.get_dialog_list.side_effect = RuntimeError('boom')
-    response = error_client.get('/tg_dialogs')
+    tg_handler.load_dialogs.side_effect = RuntimeError('boom')
+    response = error_client.post('/tg_dialogs')
     assert response.status_code == 500
     assert response.json() == {'error': 'RuntimeError: boom'}
     # The lock is free: the next request does not hang / Замок свободен: следующий запрос не зависает
-    tg_handler.get_dialog_list.side_effect = None
-    assert error_client.get('/tg_dialogs').status_code == 200
+    tg_handler.load_dialogs.side_effect = None
+    assert error_client.post('/tg_dialogs').status_code == 200

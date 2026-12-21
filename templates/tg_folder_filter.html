@@ -1,0 +1,34 @@
+{#
+The folder choice of the Telegram chats filter: "All chats", the Telegram folders of the account and "Not in any folder"
+(the chats that are in no folder). The block is empty when the account has no folders. The server redraws it with the
+refreshed chat list, because the folders can change in Telegram; the chosen folder stays chosen.
+Выбор папки в фильтре чатов Telegram: «All chats», папки Telegram аккаунта и «Not in any folder» (чаты, которых нет ни в
+одной папке). Если у аккаунта нет папок, блок пуст. Сервер перерисовывает его вместе с обновленным списком чатов,
+потому что папки в Telegram могут меняться; выбранная папка остается выбранной.
+
+Variables:
+  - tg_folders: the Telegram folders of the account (TgFolder)
+  - tg_folder_selected: the value of the chosen item ('' - all chats, `constants.tg_folder_none`, or a folder ID)
+  - constants: global constants
+#}
+{% set form_cfg = form_ctrl_cfg.tg_dialog_filter %}
+{% if tg_folders %}
+    <div class="field-with-clear no-margin-top">
+        <label for="{{ form_cfg.folder }}" class="group-label">Telegram folder</label>
+        <select class="select-element"
+                id="{{ form_cfg.folder }}"
+                name="{{ form_cfg.folder }}"
+                title="Show only the chats of this Telegram folder (applied with the button below)">
+            <option value="">All chats</option>
+            {% for folder in tg_folders %}
+                <option value="{{ folder.folder_id }}"{% if tg_folder_selected == folder.folder_id|string %} selected{% endif %}>{{ folder.title }}</option>
+            {% endfor %}
+            <option value="{{ constants.tg_folder_none }}" class="special-option"{% if tg_folder_selected == constants.tg_folder_none %} selected{% endif %}>Not in any folder</option>
+        </select>
+        <button type="button"
+                title="Sets the folder filter back to All chats (applied with the button below)"
+                onclick="clearFormFields(['{{ form_cfg.folder }}'])"
+                class="clear-button X-button"> ✖
+        </button>
+    </div>
+{% endif %}

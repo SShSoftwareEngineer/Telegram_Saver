@@ -114,8 +114,8 @@ your account and data: never commit or share it.
 
 The page has two tabs:
 
-- **Telegram**: the list of your chats (with filters by type and title) and the messages of the selected chat
-  (filters by date and text). Check the messages you want and press **Save selection to database**: texts, media
+- **Telegram**: the list of your chats (with filters by type, Telegram folder and title; the list is loaded at the
+  start and by **Refresh chats**) and the messages of the selected chat (filters by date and text). Check the messages you want and press **Save selection to database**: texts, media
   files and an HTML copy of the message are saved to the database and to `media_storage/`. Already saved messages are
   marked. Under each message a line summarizes its files, e.g. `2 Images, Video`.
 - **Database**: the archive. Filter by chat, date, text and tags; open a message to see its details. Check messages
@@ -184,7 +184,8 @@ The detailed plan (in Russian, with the order of work) is in [`ROADMAP.md`](ROAD
 - [x] Export to HTML and JSON; Export / Delete / Export & Delete actions of the database tab
 - [x] Database backup at the start if the newest one is older than 14 days; CI (pytest, disabled for now)
 - [ ] Interface: the window fits the browser window, a draggable divider between the list and the details, cross-browser check
-- [ ] Telegram: a filter of the chat list by a Telegram folder, a cache of the chat list, CI and releases
+- [x] Telegram: a filter of the chat list by a Telegram folder, a cache of the chat list
+- [ ] CI and releases
 - [ ] Fully asynchronous `TelegramHandler` and async SQLAlchemy sessions instead of the global lock
 - [ ] Optional: pagination of the archive list, PostgreSQL, multi-user mode (state per session instead of global)
 

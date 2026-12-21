@@ -35,7 +35,7 @@ def test_update_is_a_json_response_with_headers():
 def test_routes_answer_by_the_contract(client: TestClient, db_handler, tg_handler):
     """A route of every kind (a page list, a filter, the status bar, the maintenance) answers with the known sections"""
     tg_handler.get_dialog_list.return_value = []
-    responses = [client.get('/tg_dialogs'),
+    responses = [client.post('/tg_dialogs'),
                  client.post('/db_message_apply_filters', data={}),
                  client.post('/db_tag_all_sorting', data={}),
                  client.get('/status_output')]

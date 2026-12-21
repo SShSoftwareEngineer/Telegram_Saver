@@ -645,8 +645,15 @@ button[data-needs-checked]:disabled {
     width: 100%;
 }
 
-/* The special "(No tags)" item of the list of all tags (messages without tags) / Особый пункт списка всех тегов */
-.no-tags-option {
+/* A select of the filter column as wide as the other fields / Список колонки фильтров во всю ширину, как другие поля */
+.filter-select {
+    width: 100%;
+}
+
+/* The special items of a list: "(No tags)" of the list of all tags (messages without tags), "Not in any folder" of the
+   folder filter / Особые пункты списка: «(No tags)» списка всех тегов (сообщения без тегов), «Not in any folder» фильтра
+   папок */
+.no-tags-option, .special-option {
     font-weight: bold;
 }
 

@@ -16,8 +16,12 @@ Variables:
 {% set form_cfg = form_ctrl_cfg.tg_dialog_filter %}
 
 
+{# Telegram folder choice (redrawn by the server) / Выбор папки Telegram (перерисовывается сервером) #}
+<div id="{{ form_cfg.folder_filter }}">{% include "tg_folder_filter.html" %}</div>
+
+
 {# Telegram dialogs sort field radiobuttons / Выбор поля сортировки списка чатов Telegram #}
-<p class="group-label no-margin-top">Sort chats by</p>
+<p class="group-label">Sort chats by</p>
 <div id="{{ form_cfg.sorting_field }}">
     <input type="radio" id="tg_sort_field_0" name="{{ form_cfg.sorting_field }}" value="0" checked>
     <label for="tg_sort_field_0">Sort by name</label><br>
@@ -36,20 +40,6 @@ Variables:
 </div>
 
 
-{# Dialog types selection radiobuttons / Выбор типа чатов Telegram #}
-<p class="group-label">Chat types filter</p>
-<div id="{{ form_cfg.dialog_type }}">
-    <input type="radio" id="tg_type_filter_0" name="{{ form_cfg.dialog_type }}" value="0" checked>
-    <label for="tg_type_filter_0">All chats</label><br>
-    <input type="radio" id="tg_type_filter_1" name="{{ form_cfg.dialog_type }}" value="1">
-    <label for="tg_type_filter_1">Channels</label><br>
-    <input type="radio" id="tg_type_filter_2" name="{{ form_cfg.dialog_type }}" value="2">
-    <label for="tg_type_filter_2">Groups</label><br>
-    <input type="radio" id="tg_type_filter_3" name="{{ form_cfg.dialog_type }}" value="3">
-    <label for="tg_type_filter_3">Users</label>
-</div>
-
-
 {# Filtering by dialog title / Фильтр по фрагменту названия чата #}
 <div class="field-with-clear">
     <label for="{{ form_cfg.dialog_title_query }}" class="group-label">By chat name</label>
@@ -65,9 +55,30 @@ Variables:
 </div>
 
 
+{# Dialog types selection (a list of four fixed values, "All chats" by default) / Выбор типа чатов Telegram (список из четырех значений, по умолчанию «All chats») #}
+<p class="group-label">Chat types filter</p>
+<select class="select-element filter-select"
+        id="{{ form_cfg.dialog_type }}"
+        name="{{ form_cfg.dialog_type }}"
+        title="Show only the chats of this type (applied with the button below)">
+    <option value="0" selected>All chats</option>
+    <option value="1">Channels</option>
+    <option value="2">Groups</option>
+    <option value="3">Users</option>
+</select>
+
+
 {# Apply dialog filters button / Кнопка применения фильтра #}
 <button class="apply-filters-buttons"
-        title="Reloads the list of chats with the sorting, the type and the name filter above"
+        title="Rebuilds the list of chats with the folder, the sorting, the name and the type filter above (no request to Telegram)"
         onclick="pressFormButton('{{ form_cfg.name }}', '/tg_dialog_apply_filters', true)">
     Apply chat filters
+</button>
+
+
+{# Refresh button: the only way to ask Telegram for the chats again / Кнопка обновления: единственный способ снова запросить чаты у Telegram #}
+<button class="apply-filters-buttons"
+        title="Loads the chats and the folders from Telegram again (unread counters, dates, new chats) and applies the filters above"
+        onclick="callHandler('/tg_dialogs')">
+    Refresh chats
 </button>

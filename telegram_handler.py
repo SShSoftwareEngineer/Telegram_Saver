@@ -16,9 +16,12 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Coroutine, cast
 from datetime import datetime, timezone
 from pathlib import Path
+from telethon.errors import RPCError
 from telethon.tl.custom import Dialog, Message
+from telethon.tl.functions.messages import GetDialogFiltersRequest
 from telethon.tl.types import MessageMediaPhoto, MessageMediaDocument, PhotoSize, PhotoCachedSize, PhotoStrippedSize, \
-    PhotoSizeProgressive, MessageMediaWebPage, Document, Photo
+    PhotoSizeProgressive, MessageMediaWebPage, Document, Photo, DialogFilter, DialogFilterChatlist, \
+    InputPeerSelf
 from telethon import TelegramClient
 from telethon.utils import get_display_name, get_peer_id
 from dotenv import dotenv_values
@@ -41,6 +44,12 @@ DOWNLOAD_NONE = 'none'  # the size is unknown: not downloaded / размер н�
 # Pictures are small and are the preview itself: they are downloaded automatically up to the size of the button
 # Картинки небольшие и сами являются превью: загружаются автоматически до размера кнопки
 PICTURE_TYPES = (MessageFileTypes.PHOTO, MessageFileTypes.IMAGE, MessageFileTypes.THUMBNAIL, MessageFileTypes.WEBPAGE)
+# The kinds of chats the rules of the Telegram folders tell apart / Виды чатов, которые различают правила папок Telegram
+FOLDER_KIND_CONTACT = 'contact'
+FOLDER_KIND_NON_CONTACT = 'non_contact'
+FOLDER_KIND_BOT = 'bot'
+FOLDER_KIND_GROUP = 'group'
+FOLDER_KIND_BROADCAST = 'broadcast'
 
 
 def make_progress_reporter(operation: str) -> Callable[[int, int], None]:
@@ -91,6 +100,11 @@ class TgDialog:
         type (DialogTypes): dialog type
         photo_id (int | None): ID of the current photo (avatar) of the chat, None if it has no photo
         entity (Any): Telethon entity of the chat (to download the avatar)
+        folder_kind (str): the kind of the chat for the rules of the folders (`FOLDER_KIND_*`)
+        archived (bool): the chat is in the archive
+        muted (bool): the notifications of the chat are turned off
+        has_unread (bool): the chat has unread messages (or is marked as unread)
+        folder_ids (set[int]): IDs of the Telegram folders the chat belongs to (set by `TelegramHandler.load_dialogs`)
     """
 
     dialog_id: int
@@ -125,6 +139,61 @@ class TgDialog:
         self.entity = getattr(dialog, 'entity', None)
         photo_id = getattr(getattr(self.entity, 'photo', None), 'photo_id', None)
         self.photo_id = photo_id if isinstance(photo_id, int) else None
+        # What the rules of the Telegram folders look at (`is True`: the flags of Telethon are `bool | None`)
+        # На что смотрят правила папок Telegram (`is True`: флаги Telethon - `bool | None`)
+        self.folder_kind = self.set_folder_kind(
+            is_user=getattr(dialog, 'is_user', None) is True, is_group=getattr(dialog, 'is_group', None) is True,
+            is_channel=getattr(dialog, 'is_channel', None) is True,
+            is_bot=getattr(self.entity, 'bot', None) is True, is_contact=getattr(self.entity, 'contact', None) is True)
+        self.archived = getattr(dialog, 'archived', None) is True
+        raw_dialog = getattr(dialog, 'dialog', None)
+        self.muted = self.is_muted(getattr(getattr(raw_dialog, 'notify_settings', None), 'mute_until', None))
+        self.has_unread = self.unread_count > 0 or getattr(raw_dialog, 'unread_mark', None) is True
+        self.folder_ids: set[int] = set()
+
+    @staticmethod
+    def set_folder_kind(*, is_user: bool, is_group: bool, is_channel: bool, is_bot: bool, is_contact: bool) -> str:
+        """
+        The kind of the chat as the rules of the folders see it: a bot, a contact, a non-contact, a group (a supergroup
+        is a group here, unlike `set_type`) or a channel
+        Вид чата, каким его видят правила папок: бот, контакт, не контакт, группа (супергруппа здесь группа, в отличие от
+        `set_type`) или канал
+
+        Args:
+            is_user: the chat is a user (a bot is a user too)
+            is_group: the chat is a group or a supergroup
+            is_channel: the chat is a channel or a supergroup
+            is_bot: the user is a bot
+            is_contact: the user is in the contacts
+        Returns:
+            One of `FOLDER_KIND_*`, '' if the kind is unknown
+        """
+        if is_bot:
+            return FOLDER_KIND_BOT
+        if is_user:
+            return FOLDER_KIND_CONTACT if is_contact else FOLDER_KIND_NON_CONTACT
+        if is_group:
+            return FOLDER_KIND_GROUP
+        if is_channel:
+            return FOLDER_KIND_BROADCAST
+        return ''
+
+    @staticmethod
+    def is_muted(mute_until: Any) -> bool:
+        """
+        Whether the notifications are off now: `mute_until` is a date (Telethon) or a Unix time in the future
+        Отключены ли уведомления сейчас: `mute_until` - дата (Telethon) или Unix-время в будущем
+
+        Args:
+            mute_until: `mute_until` of the notification settings of the chat
+        """
+        if isinstance(mute_until, datetime):
+            if mute_until.tzinfo is None:
+                mute_until = mute_until.replace(tzinfo=timezone.utc)
+            return mute_until > datetime.now(timezone.utc)
+        if isinstance(mute_until, int) and not isinstance(mute_until, bool):
+            return mute_until > datetime.now(timezone.utc).timestamp()
+        return False
 
     @staticmethod
     def set_type(is_channel: bool, is_group: bool, is_user: bool) -> DialogTypes:
@@ -149,6 +218,96 @@ class TgDialog:
 
 
 @dataclass
+class TgFolder:
+    """
+    A Telegram folder (chat filter) of the account: its name and the rules of what it contains. The server sends the
+    rules, not the list of chats: a chat is in the folder if `contains` says so.
+    Папка (фильтр чатов) Telegram аккаунта: название и правила содержимого. Сервер присылает правила, а не список
+    чатов: чат входит в папку, если так говорит `contains`.
+    Attributes:
+        folder_id (int): ID of the folder
+        title (str): title of the folder
+        include_ids (set[int]): chats added by hand, including the pinned ones (always in the folder)
+        exclude_ids (set[int]): chats excluded by hand (not in the folder unless added by hand)
+        kinds (frozenset[str]): the kinds of chats the folder takes by the rules (`FOLDER_KIND_*`)
+        exclude_muted (bool): the rules skip the chats with the notifications off
+        exclude_read (bool): the rules skip the chats without unread messages
+        exclude_archived (bool): the rules skip the archived chats
+    """
+
+    folder_id: int
+    title: str
+    include_ids: set[int] = field(default_factory=set)
+    exclude_ids: set[int] = field(default_factory=set)
+    kinds: frozenset[str] = frozenset()
+    exclude_muted: bool = False
+    exclude_read: bool = False
+    exclude_archived: bool = False
+
+    def contains(self, tg_dialog: TgDialog) -> bool:
+        """
+        Whether the chat is in the folder: added by hand - yes; excluded by hand - no; otherwise by the kind of the
+        chat and the exclusions of the rules (muted, read, archived). A shared folder has no rules, only the chats.
+        Входит ли чат в папку: добавлен вручную - да; исключен вручную - нет; иначе по виду чата и исключениям
+        правил (без уведомлений, прочитанные, архивные). У общей папки правил нет, только чаты.
+
+        Args:
+            tg_dialog: the chat to check
+        """
+        if tg_dialog.dialog_id in self.include_ids:
+            return True
+        if tg_dialog.dialog_id in self.exclude_ids:
+            return False
+        if tg_dialog.folder_kind not in self.kinds:
+            return False
+        if self.exclude_muted and tg_dialog.muted:
+            return False
+        if self.exclude_read and not tg_dialog.has_unread:
+            return False
+        return not (self.exclude_archived and tg_dialog.archived)
+
+    @classmethod
+    def from_telethon(cls, raw_folder: DialogFilter | DialogFilterChatlist, me_id: int) -> 'TgFolder':
+        """
+        Builds the folder from the Telethon object (`DialogFilter` with rules or `DialogFilterChatlist`, a shared
+        folder with the chats only)
+        Строит папку по объекту Telethon (`DialogFilter` с правилами или `DialogFilterChatlist` - общая папка только
+        с чатами)
+
+        Args:
+            raw_folder: the folder as Telethon returns it
+            me_id: ID of the account (the folder can name the chat with yourself as `InputPeerSelf`)
+        """
+        def peer_ids(peers: list[Any]) -> set[int]:
+            """
+            Chat IDs of the peers of the folder; a peer without an ID is skipped
+            ID чатов из списка участников папки; участник без ID пропускается
+            """
+            result: set[int] = set()
+            for peer in peers:
+                if isinstance(peer, InputPeerSelf):
+                    result.add(me_id)
+                    continue
+                try:
+                    result.add(get_peer_id(peer))
+                except (TypeError, ValueError):
+                    continue
+            return result
+
+        title = getattr(raw_folder.title, 'text', raw_folder.title)
+        kind_flags = {FOLDER_KIND_CONTACT: 'contacts', FOLDER_KIND_NON_CONTACT: 'non_contacts',
+                      FOLDER_KIND_GROUP: 'groups', FOLDER_KIND_BROADCAST: 'broadcasts', FOLDER_KIND_BOT: 'bots'}
+        return cls(
+            folder_id=raw_folder.id, title=str(title) or f'Folder {raw_folder.id}',
+            include_ids=peer_ids(list(raw_folder.include_peers) + list(raw_folder.pinned_peers)),
+            exclude_ids=peer_ids(list(getattr(raw_folder, 'exclude_peers', []))),
+            kinds=frozenset(kind for kind, flag in kind_flags.items() if getattr(raw_folder, flag, None) is True),
+            exclude_muted=getattr(raw_folder, 'exclude_muted', None) is True,
+            exclude_read=getattr(raw_folder, 'exclude_read', None) is True,
+            exclude_archived=getattr(raw_folder, 'exclude_archived', None) is True)
+
+
+@dataclass
 class TgDialogSortFilter:
     """
     A class to represent sorting and filtering options of Telegram dialogs.
@@ -159,6 +318,8 @@ class TgDialogSortFilter:
     _sort_order: bool = False
     _dialog_type: DialogTypes | None = None
     _title_query: str | None = None
+    _folder_id: int | None = None
+    _no_folder: bool = False
 
     @staticmethod
     def _sort_by_title(x: TgDialog) -> str:
@@ -226,9 +387,45 @@ class TgDialogSortFilter:
         """
         self._title_query = value if value else None
 
+    def folder(self, value: str | None) -> None:
+        """
+        Sets a filter by Telegram folder: '' is all chats, `GlobalConst.tg_folder_none` is the chats that are in no
+        folder, otherwise the ID of the folder (an unknown value means all chats)
+        Устанавливает фильтр по папке Telegram: '' - все чаты, `GlobalConst.tg_folder_none` - чаты вне папок, иначе
+        ID папки (непонятное значение - все чаты)
+
+        Args:
+            value: form data
+        """
+        self._folder_id = None
+        self._no_folder = value == GlobalConst.tg_folder_none
+        if value and not self._no_folder and value.isdigit():
+            self._folder_id = int(value)
+
+    @property
+    def folder_value(self) -> str:
+        """
+        The folder filter as the value of the folder list of the form ('' - all chats)
+        Фильтр по папке в виде значения списка папок формы ('' - все чаты)
+        """
+        if self._no_folder:
+            return GlobalConst.tg_folder_none
+        return '' if self._folder_id is None else str(self._folder_id)
+
+    def forget_missing_folder(self, folder_ids: set[int]) -> None:
+        """
+        Drops the filter by a folder that no longer exists (deleted in Telegram)
+        Сбрасывает фильтр по папке, которой больше нет (удалена в Telegram)
+
+        Args:
+            folder_ids: IDs of the folders of the account
+        """
+        if self._folder_id is not None and self._folder_id not in folder_ids:
+            self._folder_id = None
+
     def check_filters(self, tg_dialog: TgDialog) -> bool:
         """
-        Checking filters by substring in the name and by type for a specific dialog
+        Checking filters by substring in the name, by type and by folder for a specific dialog
         Проверка фильтров по подстроке в названии и по типу для конкретного диалога
 
         Args:
@@ -242,7 +439,12 @@ class TgDialogSortFilter:
         dialog_type = True
         if self._dialog_type:
             dialog_type = tg_dialog.type == self._dialog_type
-        return all([title_query, dialog_type])
+        in_folder = True
+        if self._no_folder:
+            in_folder = not tg_dialog.folder_ids
+        elif self._folder_id is not None:
+            in_folder = self._folder_id in tg_dialog.folder_ids
+        return all([title_query, dialog_type, in_folder])
 
     def sort_dialog_list(self, dialog_list: list[TgDialog]) -> list[TgDialog]:
         """
@@ -709,13 +911,16 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
     Операции с клиентом Telegram
 
     Attributes:
-        all_dialogues_list (list[TgDialog]): list of all dialogs
+        all_dialogues_list (list[TgDialog]): all the chats of the account as Telegram gave them (no filter, no
+            sorting); `current_state.dialog_list` is the shown list
+        folder_list (list[TgFolder]): the Telegram folders of the account
         dialog_sort_filter (TgDialogSortFilter): current dialog filter
         message_sort_filter (TgMessageSortFilter): current message filter
         current_state (TgCurrentState): current state of the Telegram client
     """
 
     all_dialogues_list: list[TgDialog]
+    folder_list: list[TgFolder]
     dialog_sort_filter: TgDialogSortFilter = TgDialogSortFilter()
     message_sort_filter: TgMessageSortFilter = TgMessageSortFilter()
     current_state: TgCurrentState = TgCurrentState()
@@ -727,6 +932,7 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         """
         ensure_profile_selected()
         self.all_dialogues_list = []
+        self.folder_list = []
         # Load Telegram connection settings from file / Загружаем настройки подключения к Telegram из файла
         self._connection_settings = dotenv_values(ProjectDirs.telegram_settings_file)
         # The handler's own message filter with the defaults (the last days, newest first), like the database handler;
@@ -782,10 +988,10 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
             self.me = self._run(self.client.get_me())
             # The account must be the one the profile belongs to / Аккаунт должен быть тем, которому принадлежит профиль
             self._check_profile_account()
-            # Get a list of all Telegram account dialogues / Получаем список всех диалогов аккаунта Telegram
-            self.all_dialogues_list = self.get_dialog_list()
+            # Load all the chats and the folders of the account / Загружаем все чаты и папки аккаунта
+            self.load_dialogs()
             # Set the current status of the Telegram client / Устанавливаем текущее состояние клиента Telegram
-            self.current_state.dialog_list = list(self.all_dialogues_list)
+            self.current_state.dialog_list = self.get_dialog_list()
             if self.current_state.dialog_list:
                 # Get the first dialog ID / Получаем ID первого диалога
                 self.current_state.selected_dialog_id = self.current_state.dialog_list[0].dialog_id
@@ -907,22 +1113,58 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         found_tg_message_group = next((x for x in message_group_list if x.grouped_id == grouped_id), None)
         return found_tg_message_group
 
-    def get_dialog_list(self) -> list[TgDialog]:
+    def load_dialogs(self) -> None:
         """
-        Getting a list of all Telegram dialogs with filters and sorting
-        Получение списка всех диалогов Telegram с учетом фильтров и сортировки
+        Loads all the chats and the folders from Telegram (the only place that asks Telegram for the chat list: at the
+        start and by the refresh button), puts each chat into the folders it belongs to and brings the avatars up to
+        date. The filters and the sorting work on this list without the network (`get_dialog_list`).
+        Загружает из Telegram все чаты и папки (единственное место, которое запрашивает список чатов у Telegram: при
+        старте и по кнопке обновления), раскладывает чаты по папкам и обновляет аватарки. Фильтры и сортировка работают
+        по этому списку без сети (`get_dialog_list`).
         """
         status_messages.mess_update('Loading chat list from Telegram', '', True)
         dialogs = self._run(self.client.get_dialogs())
-        dialog_list = []
+        all_dialogs = []
         for dialog in dialogs:
             tg_dialog = TgDialog(dialog)
             if tg_dialog.dialog_id == self.me.id:
                 tg_dialog.title = GlobalConst.me_dialog_title
-            if self.dialog_sort_filter.check_filters(tg_dialog):
-                dialog_list.append(tg_dialog)
-        status_messages.mess_update('Loading chat lists', f'{len(dialog_list)} chats loaded from Telegram')
-        self.sync_avatars(dialog_list)
+            all_dialogs.append(tg_dialog)
+        self.folder_list = self.load_folders()
+        for tg_dialog in all_dialogs:
+            tg_dialog.folder_ids = {folder.folder_id for folder in self.folder_list if folder.contains(tg_dialog)}
+        # A folder deleted in Telegram must not keep filtering the list / Удаленная в Telegram папка не должна фильтровать
+        self.dialog_sort_filter.forget_missing_folder({folder.folder_id for folder in self.folder_list})
+        self.all_dialogues_list = all_dialogs
+        status_messages.mess_update('Loading chat lists', f'{len(all_dialogs)} chats loaded from Telegram')
+        self.sync_avatars(all_dialogs)
+
+    def load_folders(self) -> list[TgFolder]:
+        """
+        Loads the folders of the account from Telegram (the default folder "All chats" is skipped). A refusal of
+        Telegram gives an empty list: the chats are shown without the folders.
+        Загружает папки аккаунта из Telegram (папка «Все чаты» по умолчанию пропускается). Отказ Telegram дает пустой
+        список: чаты показываются без папок.
+        """
+        try:
+            result = self._run(self.client(GetDialogFiltersRequest()))
+        except RPCError as error:
+            logger.warning('Telegram folders were not loaded: %s', error)
+            return []
+        # Newer layers wrap the list into `messages.DialogFilters` / Новые слои оборачивают список в `messages.DialogFilters`
+        raw_folders = getattr(result, 'filters', result)
+        return [TgFolder.from_telethon(raw, self.me.id) for raw in raw_folders
+                if isinstance(raw, (DialogFilter, DialogFilterChatlist))]
+
+    def get_dialog_list(self) -> list[TgDialog]:
+        """
+        The shown list of the chats: the loaded chats (`all_dialogues_list`) with the filters and the sorting, no
+        request to Telegram
+        Показываемый список чатов: загруженные чаты (`all_dialogues_list`) с фильтрами и сортировкой, без запроса к
+        Telegram
+        """
+        dialog_list = [tg_dialog for tg_dialog in self.all_dialogues_list
+                       if self.dialog_sort_filter.check_filters(tg_dialog)]
         return self.dialog_sort_filter.sort_dialog_list(dialog_list)
 
     def sync_avatars(self, dialog_list: list[TgDialog]) -> None:
