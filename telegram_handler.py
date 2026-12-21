@@ -10,7 +10,7 @@ import shutil
 from asyncio import Semaphore, gather, new_event_loop, run_coroutine_threadsafe
 from mimetypes import guess_extension
 from sys import maxsize
-from threading import Event, Lock, Thread, current_thread
+from threading import Event, Thread, current_thread
 from textwrap import shorten
 from dataclasses import dataclass, field
 from typing import Any, Callable, Coroutine, cast
@@ -27,7 +27,7 @@ from telethon.utils import get_display_name, get_peer_id
 from dotenv import dotenv_values
 from config import ProjectDirs, GlobalConst, MessageFileTypes, DialogTypes, ensure_profile_selected
 from profiles import read_api_id, read_profile_info, read_setting, write_profile_info
-from utils import (ChatSource, parse_date_string, clean_file_path, format_file_size, format_files_report,
+from utils import (ChatSource, LazyInstance, parse_date_string, clean_file_path, format_file_size, format_files_report,
                    local_day_start, remove_empty_dirs, status_messages, to_local)
 from message_renderer import render_message_html
 from media_text import describe_media
@@ -158,8 +158,8 @@ class TgDialog:
         """
         The kind of the chat as the rules of the folders see it: a bot, a contact, a non-contact, a group (a supergroup
         is a group here, unlike `set_type`) or a channel
-        Вид чата, каким его видят правила папок: бот, контакт, не контакт, группа (супергруппа здесь группа, в отличие от
-        `set_type`) или канал
+        Вид чата, каким его видят правила папок: бот, контакт, не контакт, группа (супергруппа здесь группа, в отличие
+        от `set_type`) или канал
 
         Args:
             is_user: the chat is a user (a bot is a user too)
@@ -1135,7 +1135,7 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         self.folder_list = self.load_folders()
         for tg_dialog in all_dialogs:
             tg_dialog.folder_ids = {folder.folder_id for folder in self.folder_list if folder.contains(tg_dialog)}
-        # A folder deleted in Telegram must not keep filtering the list / Удаленная в Telegram папка не должна фильтровать
+        # A folder deleted in Telegram must not keep filtering the list /Удаленная в Telegram папка не будет фильтровать
         self.dialog_sort_filter.forget_missing_folder({folder.folder_id for folder in self.folder_list})
         self.all_dialogues_list = all_dialogs
         status_messages.mess_update('Loading chat lists', f'{len(all_dialogs)} chats loaded from Telegram')
@@ -1153,7 +1153,8 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         except RPCError as error:
             logger.warning('Telegram folders were not loaded: %s', error)
             return []
-        # Newer layers wrap the list into `messages.DialogFilters` / Новые слои оборачивают список в `messages.DialogFilters`
+        # Newer layers wrap the list into `messages.DialogFilters`
+        # Новые слои оборачивают список в `messages.DialogFilters`
         raw_folders = getattr(result, 'filters', result)
         return [TgFolder.from_telethon(raw, self.me.id) for raw in raw_folders
                 if isinstance(raw, (DialogFilter, DialogFilterChatlist))]
@@ -1735,8 +1736,8 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
 # конструктор подключается к Telegram и может запросить код входа.
 # The TelegramHandler instance is created lazily on the first get_tg_handler() call, not on module import:
 # the constructor connects to Telegram and may ask for a login code.
-_tg_handler: TelegramHandler | None = None
-_tg_handler_lock = Lock()
+# The holder makes two threads create one client, not two / Держатель не дает двум потокам создать два клиента
+TG_HANDLER_HOLDER = LazyInstance(TelegramHandler)
 
 
 def get_tg_handler() -> TelegramHandler:
@@ -1746,14 +1747,7 @@ def get_tg_handler() -> TelegramHandler:
     Returns:
         the single instance for working with the Telegram client
     """
-    global _tg_handler
-    if _tg_handler is None:
-        # The lock prevents two threads from creating two clients at the same time
-        # Замок не дает двум потокам одновременно создать два клиента
-        with _tg_handler_lock:
-            if _tg_handler is None:
-                _tg_handler = TelegramHandler()
-    return _tg_handler
+    return TG_HANDLER_HOLDER.get()
 
 
 if __name__ == "__main__":

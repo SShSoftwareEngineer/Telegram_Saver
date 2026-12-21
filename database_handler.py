@@ -9,7 +9,6 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
-from threading import Lock
 # List - necessary for relationships
 # List нужен для relationship
 from typing import List, Any, Type, TypeVar, Iterator
@@ -20,7 +19,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship,
 from sqlalchemy.types import TypeDecorator
 from config import ProjectDirs, GlobalConst, TableNames, DialogTypes, MessageFileTypes, TagsSorting
 from schema_migrations import migrate_database
-from utils import (ChatSource, format_files_report, local_day_start, parse_date_string,
+from utils import (ChatSource, LazyInstance, format_files_report, local_day_start, parse_date_string,
                    split_source_keys, status_messages, to_local, to_utc)
 
 
@@ -1189,8 +1188,8 @@ class DatabaseHandler:
 # the constructor opens the database, creates tables and writes reference data.
 # Экземпляр DatabaseHandler создается лениво, при первом вызове get_db_handler(), а не при импорте модуля:
 # конструктор открывает базу данных, создает таблицы и записывает справочные данные.
-_db_handler: DatabaseHandler | None = None
-_db_handler_lock = Lock()
+# The holder makes two threads create one handler, not two / Держатель не дает двум потокам создать два обработчика
+DB_HANDLER_HOLDER = LazyInstance(DatabaseHandler)
 
 
 def get_db_handler() -> DatabaseHandler:
@@ -1200,14 +1199,7 @@ def get_db_handler() -> DatabaseHandler:
     Returns:
         the single instance for working with the database
     """
-    global _db_handler
-    if _db_handler is None:
-        # The lock prevents two threads from creating two handlers at the same time
-        # Замок не дает двум потокам одновременно создать два обработчика
-        with _db_handler_lock:
-            if _db_handler is None:
-                _db_handler = DatabaseHandler()
-    return _db_handler
+    return DB_HANDLER_HOLDER.get()
 
 
 if __name__ == '__main__':

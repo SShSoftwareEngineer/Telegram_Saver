@@ -6,12 +6,13 @@ Shared helpers: status messages of the web interface, dates, file names, avatars
 import base64
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
+from threading import Lock
 from config import GlobalConst, MessageFileTypes
 from web import forms
 
@@ -278,6 +279,59 @@ def format_files_report(file_type_ids: Iterable[int]) -> str:
     counts = Counter(file_type.alt_text for file_type in map(MessageFileTypes.get_file_type_by_type_id, file_type_ids)
                      if file_type not in UNCOUNTED_FILE_TYPES)
     return ', '.join(f'{count} {alt_text}s' if count > 1 else alt_text for alt_text, count in sorted(counts.items()))
+
+
+class LazyInstance[T]:
+    """
+    A shared instance created on the first `get()` call, not on import: the factory may connect to Telegram or open the
+    database. The lock makes two threads create one instance, not two; a failed factory call is not remembered, so the
+    next `get()` tries again. `set` and `reset` are for the tests (a fake instead of the real one).
+    Общий экземпляр, создаваемый при первом вызове `get()`, а не при импорте: фабрика может подключаться к Telegram или
+    открывать базу данных. Замок не дает двум потокам создать два экземпляра; неудачный вызов фабрики не запоминается,
+    поэтому следующий `get()` пробует снова. `set` и `reset` - для тестов (заглушка вместо настоящего).
+    """
+
+    def __init__(self, factory: Callable[[], T]) -> None:
+        """
+        Creates the holder; the instance itself is not created yet
+        Создает держатель; сам экземпляр пока не создается
+
+        Args:
+            factory: creates the instance (a class or a function without arguments) /
+                создает экземпляр (класс или функция без аргументов)
+        """
+        self._factory = factory
+        self._instance: T | None = None
+        self._lock = Lock()
+
+    def get(self) -> T:
+        """
+        Returns the shared instance, creating it on the first call
+        Возвращает общий экземпляр, создавая его при первом вызове
+        """
+        instance = self._instance
+        if instance is None:
+            with self._lock:
+                # Checked again: another thread may have created it while this one waited for the lock
+                # Проверка повторяется: другой поток мог создать экземпляр, пока этот ждал замок
+                instance = self._instance
+                if instance is None:
+                    instance = self._instance = self._factory()
+        return instance
+
+    def set(self, instance: T) -> None:
+        """
+        Puts a ready instance instead of the lazy one (tests)
+        Ставит готовый экземпляр вместо лениво создаваемого (тесты)
+        """
+        self._instance = instance
+
+    def reset(self) -> None:
+        """
+        Forgets the instance: the next `get()` creates a new one (tests)
+        Забывает экземпляр: следующий `get()` создаст новый (тесты)
+        """
+        self._instance = None
 
 
 # The prefix of the key of a source without a chat ID (the forwarded message has only the name of its author)

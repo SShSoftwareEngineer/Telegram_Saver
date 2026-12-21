@@ -858,15 +858,21 @@ _Перенесено из этапа 10 механически, номера и
   БД; подпись делать только при показе (поле `is_deleted` у `TgDialog`, шаблон `tg_dialogs.html`).
   Решение пользователя: вариант A; разбираться с этими чатами в настоящем Telegram пользователь будет сам. Сделано:
   `TgDialog.is_deleted` (`entity.deleted is True`), в `tg_dialogs.html` подпись «Deleted account · ID» вместо пустого
-  названия (`title` не меняется), тест в `tests/test_telegram_folders.py`. Гипотеза про удаленные аккаунты на настоящем
-  Telegram не проверена: если флаг `deleted` у этих чатов не установлен, они останутся `<No Title>`.
+  названия (`title` не меняется), тест в `tests/test_telegram_folders.py`. Проверено пользователем на настоящем Telegram:
+  подпись «Deleted account · ID» показывается, гипотеза подтверждена.
 
 - [ ] F24. Рефакторинг по замечаниям `pylint` (оформлен по итогам шага 3 прохода 2 F21; решение пользователя: отдельный
   пункт этапа 11 перед CI/CD (F26), разбирать по шагам, обсуждая каждый). Цель: `pylint` без замечаний и без отключений, чтобы
   включить его в CI (F26). Это рефакторинг рабочего кода, поведение не меняется; перед каждым шагом - тесты зеленые.
   Замечания (на момент оформления, оценка 9.02/10 без файлов Alembic):
-  (1) Одиночки `_db_handler`, `_tg_handler`: `global-statement` и `invalid-name`; заменить на `functools.cache` (или
-  класс-держатель); фикстуры тестов (`conftest.py`, `test_db_default_period.py`) подменяют эти переменные - поправить.
+  (1) ВЫПОЛНЕНО. Одиночки `_db_handler`, `_tg_handler` (`global-statement`, `invalid-name`). Решение пользователя:
+  класс-держатель, а не `functools.cache` (тот не гарантирует одно создание при одновременных вызовах из двух
+  потоков, а подмена в тестах требует `cache_clear()` и подмены класса) и не метакласс-синглтон (тесты создают
+  отдельные экземпляры). Сделано: `utils.LazyInstance[T]` (`get` - ленивое создание под замком с двойной проверкой,
+  неудачное создание не запоминается; `set`/`reset` для тестов), `telegram_handler.TG_HANDLER_HOLDER` и
+  `database_handler.DB_HANDLER_HOLDER`; `get_tg_handler()`/`get_db_handler()` прежние. Фикстуры `conftest.py` и
+  `test_db_default_period.py` используют `set`/`reset`; тесты держателя - `tests/test_lazy_instance.py`. Замечаний
+  pylint `global-statement` и `invalid-name` по одиночкам не осталось.
   (2) `duplicate-code`: одинаковые свойства фильтров `Db*` и `Tg*` (около 64 строк, `date_from` и соседние) - общий
   базовый класс или миксин; `too-many-instance-attributes` у `TelegramHandler`/фильтров (сейчас закрыты `disable`).
   (3) Роуты: `too-many-locals/branches/statements` в `db_database_maintenance` (`web/routers/service.py:75`, 26 локальных,

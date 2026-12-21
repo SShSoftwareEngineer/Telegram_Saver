@@ -80,7 +80,7 @@ def work_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.fixture
-def tg_handler(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+def tg_handler() -> Iterator[SimpleNamespace]:
     """
     Fake TelegramHandler with the attributes the templates and lifespan use. It replaces the cached handler, so
     `get_tg_handler()` returns it and never creates a real client.
@@ -105,19 +105,21 @@ def tg_handler(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
         get_message_detail=MagicMock(return_value=None),
         close=MagicMock(),
     )
-    monkeypatch.setattr(telegram_handler, '_tg_handler', fake)
-    return fake
+    telegram_handler.TG_HANDLER_HOLDER.set(fake)  # type: ignore[arg-type]
+    yield fake
+    telegram_handler.TG_HANDLER_HOLDER.reset()
 
 
 @pytest.fixture
-def db_handler(work_dir: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[DatabaseHandler]:
+def db_handler(work_dir: Path) -> Iterator[DatabaseHandler]:
     """
     Real DatabaseHandler on a temporary SQLite file (created relative to the temporary working directory).
     Настоящий DatabaseHandler на временном файле SQLite (создается относительно временной рабочей директории).
     """
     handler = DatabaseHandler()
-    monkeypatch.setattr(database_handler, '_db_handler', handler)
+    database_handler.DB_HANDLER_HOLDER.set(handler)
     yield handler
+    database_handler.DB_HANDLER_HOLDER.reset()
     # The file must be released before pytest deletes the temporary directory (Windows)
     # Файл нужно освободить до того, как pytest удалит временную директорию (Windows)
     handler.session.close()

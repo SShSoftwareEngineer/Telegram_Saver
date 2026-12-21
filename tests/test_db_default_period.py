@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from config import DialogTypes, GlobalConst
 from web import forms
-from database_handler import DatabaseHandler, DbDialog, DbMessageGroup, DbMessageSortFilter
+from database_handler import DB_HANDLER_HOLDER, DatabaseHandler, DbDialog, DbMessageGroup, DbMessageSortFilter
 from utils import local_day_start
 
 FILTER_CFG = forms.db_message_filter
@@ -131,11 +131,10 @@ def field_tag(page: str, field: Any) -> str:
     return match.group(0)
 
 
-def test_page_counter_list_and_date_agree(client: TestClient, started: DatabaseHandler,
-                                          monkeypatch: pytest.MonkeyPatch):
+def test_page_counter_list_and_date_agree(client: TestClient, started: DatabaseHandler):
     """First load: no list and no counter, the date field has the start of the period; once the list is loaded
     the counter shows its length"""
-    monkeypatch.setattr('database_handler._db_handler', started)
+    DB_HANDLER_HOLDER.set(started)  # the db_handler fixture resets the holder at the end / сбросит фикстура db_handler
     page = client.get('/').text
     assert '<span id="db-messages-count"></span>' in page
     assert page.count('class="db-message-checkbox"') == 0
