@@ -234,7 +234,11 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
 
                 try:
                     self._run(disconnect_client(client))
-                except Exception as error:
+                # The application is stopping: whatever the disconnect raises (network, Telethon, the session file),
+                # the loop thread below must still be stopped, so everything is caught and logged
+                # Приложение останавливается: что бы ни бросило отключение (сеть, Telethon, файл сессии), поток цикла
+                # ниже все равно надо остановить, поэтому перехватывается все и пишется в лог
+                except Exception as error:  # pylint: disable=broad-exception-caught
                     logger.warning('Telegram client disconnect error: %s', error)
             self._loop.call_soon_threadsafe(self._loop.stop)
             self._loop_thread.join(timeout=5)
@@ -322,7 +326,7 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
             return []
         # Newer layers wrap the list into `messages.DialogFilters`
         # Новые слои оборачивают список в `messages.DialogFilters`
-        raw_folders = getattr(result, 'filters', result)
+        raw_folders = result.filters if hasattr(result, 'filters') else list(result)
         return [TgFolder.from_telethon(raw, self.me.id) for raw in raw_folders
                 if isinstance(raw, (DialogFilter, DialogFilterChatlist))]
 

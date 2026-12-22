@@ -97,7 +97,9 @@ class RequestGuard:
         await self.app(scope, receive, send)
 
 
-class OperationTracker:
+# An ASGI application is a single `__call__`, which pylint does not count as a public method
+# ASGI-приложение - это один `__call__`, а его pylint не считает публичным методом
+class OperationTracker:  # pylint: disable=too-few-public-methods
     """
     A pure ASGI middleware for the whole application, so new routes need nothing. A request that called
     `status_messages.mess_update` (the list in `request_status_touches` is not empty) finishes its operation: a check

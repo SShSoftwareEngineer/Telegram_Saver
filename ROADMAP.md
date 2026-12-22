@@ -918,7 +918,11 @@ _Перенесено из этапа 10 механически, номера и
   `ProfileAccountError`; подмены в тестах `TelegramClient`, `dotenv_values`, `get_tg_handler` остались как были).
   Импорты переписаны во всех файлах проекта (роуты, `migrations/env.py`, `telegram_saver.py`, тесты). Размеры:
   `database_handler.py` около 690 строк, `telegram_handler.py` около 920. Обновлены `CLAUDE.md` и комментарии.
-  (5) `broad-exception-caught` в `close()`, `too-few-public-methods` у ASGI-класса в `web/middleware.py`.
+  (5) ВЫПОЛНЕНО. `broad-exception-caught` в `close()`, `too-few-public-methods` у ASGI-класса в `web/middleware.py`.
+  Решение пользователя: оба подавить `# pylint: disable` с пояснением на двух языках (при остановке перехват всего
+  намеренный; интерфейс ASGI-приложения - один `__call__`). Заодно исправлено `E1133` в `load_folders` (замечание
+  от F23, в шагах F24 не числилось): список папок берется из `result.filters` или из самого ответа через `list()`,
+  без подавления. По коду (без тестов и `duplicate-code`) осталось только `get_message_file_info` (ждет F25).
   (6) Отложенные импорты (`import-outside-toplevel` в `telegram_saver.py`, `wrong-import-position` в
   `tools/telegram_qr_login.py`): `config` читает профиль при импорте, поэтому профиль выбирается до него. Решение
   пользователя: логика верна, проверки порядка импортов отключены точечно (`# pylint: disable` с пояснением в этих двух
