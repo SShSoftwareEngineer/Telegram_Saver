@@ -934,14 +934,16 @@ _Перенесено из этапа 10 механически, номера и
   заменены точечным исключением `exclude-too-few-public-methods` для наследников `DeclarativeBase` в `pyproject.toml`
   (это не порог: для остальных классов проверка работает); остальные получили пояснения на двух языках. Отложенные
   импорты (6) и `disable` в `get_message_file_info` (до F25) оставлены. Замечания по тестам - отдельным шагом.
-  (8) Аннотации столбцов моделей SQLAlchemy не совпадают с `nullable=True`: например, `DbMessageGroup.source_chat_id:
-  Mapped[int]` и `source_chat_title: Mapped[str]` (`db_models.py`), хотя в базе допустим `NULL` и код передает
-  `None` (`tests/test_source_chat.py`, `add_forwarded`, пока закрыто `# noinspection PyTypeChecker`). Правильно
-  `Mapped[int | None]`; это правка аннотаций без изменения схемы БД (миграция не нужна), но модели трогать только по
-  отдельному согласованию; пройти все столбцы с `nullable=True` и после правки убрать `noinspection` в тесте.
-  Тот же класс: `DbDialog.dialog_type` объявлен без `None`, поэтому PyCharm считает недостижимыми строки после
-  `if db_dialog.dialog_type is None` в `web/routers/telegram.py` (222, 238, 251, 253, 302, 304); аннотацию исправить
-  вместе со столбцами.
+  (8) ВЫПОЛНЕНО. Аннотации моделей SQLAlchemy не совпадали с `nullable=True` (решение пользователя: ориентироваться на
+  `nullable`; схема БД не меняется, миграция не нужна): восемь столбцов стали `Mapped[... | None]` (`html`,
+  `plain_text`, `truncated_text`, `sender_id`, `source_chat_id`, `source_chat_title` у `DbMessageGroup`, `size` и
+  `unavailable_reason` у `DbFile`); `noinspection` в `tests/test_source_chat.py` убран. Ссылки `dialog_type`, `dialog`,
+  `message_group`, `file_type` оставлены без `None`: их ключи обязательны, а после `upsert_record` (он делает `flush`)
+  они всегда заполнены, поэтому пять блоков `if ... is None` в `save_groups` были мертвым кодом и удалены (из-за них
+  PyCharm считал код после проверки недостижимым). Заодно (решение пользователя) исправлен скрытый дефект:
+  `DbDialog.message_groups` и `DbDialogType.dialogs` были объявлены одиночными связями, и прочтение их перед
+  добавлением записи приводило к ошибке `NOT NULL`; теперь это списки, тест - `tests/test_db_relationships.py`.
+  Замечания `pylint` по тестам - отдельным шагом.
   Не выбрано: пороги `max-locals` и т. п. в `pyproject.toml` (это те же отключения).
 
 - [ ] F25. Определение типа вложения Telegram через готовые свойства Telethon (идея из обсуждения шага 6 прохода 2 F21).

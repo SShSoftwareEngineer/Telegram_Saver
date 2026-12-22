@@ -110,19 +110,19 @@ class DbMessageGroup(Base):
     date: Mapped[datetime]
     # Safe HTML of the message text (built by `render_message_html`) and the same text without formatting for search
     # Безопасный HTML текста сообщения (строит `render_message_html`) и тот же текст без форматирования для поиска
-    html: Mapped[str] = mapped_column(Text, nullable=True)
-    plain_text: Mapped[str] = mapped_column(Text, nullable=True)
-    truncated_text: Mapped[str] = mapped_column(Text, nullable=True)
+    html: Mapped[str | None] = mapped_column(Text, nullable=True)
+    plain_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    truncated_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Telegram IDs do not fit into int32 (for example 8837960131 or -100... of channels): BigInteger
     # ID Telegram не помещаются в int32 (например, 8837960131 или -100... у каналов): BigInteger
-    sender_id: Mapped[int] = mapped_column(BigInteger, nullable=True)
+    sender_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     # The chat the message of "Saved Messages" was forwarded from (see `tg_models.get_message_source`): the ID
     # and the title; the title alone is the name of an author who hides the account; both are empty for the other
     # messages
     # Чат, из которого переслано сообщение «Избранного» (см. `tg_models.get_message_source`): ID и название;
     # одно название - имя автора, скрывшего аккаунт; у остальных сообщений оба пусты
-    source_chat_id: Mapped[int] = mapped_column(BigInteger, nullable=True)
-    source_chat_title: Mapped[str] = mapped_column(Text, nullable=True)
+    source_chat_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    source_chat_title: Mapped[str | None] = mapped_column(Text, nullable=True)
     selected: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     # Relationships to 'DbDialog' table / Связи с таблицей 'DbDialog'
     dialog_id: Mapped[int] = mapped_column(BigInteger, ForeignKey(f'{TableNames.dialogs}.dialog_id'))
@@ -185,7 +185,7 @@ class DbDialog(Base):
     dialog_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, unique=True, index=True, nullable=False)
     title: Mapped[str] = mapped_column(Text)
     # Relationships to 'DbMessageGroup' table / Связи с таблицей 'DbMessageGroup'
-    message_groups: Mapped['DbMessageGroup'] = relationship(back_populates='dialog')
+    message_groups: Mapped[List['DbMessageGroup']] = relationship(back_populates='dialog')
     # Relationships to 'DbDialogType' table / Связи с таблицей 'DbDialogType'
     dialog_type_id: Mapped[int] = mapped_column(Integer, ForeignKey(f'{TableNames.dialog_types}.dialog_type_id'))
     dialog_type: Mapped['DbDialogType'] = relationship(back_populates='dialogs')
@@ -201,7 +201,7 @@ class DbDialogType(Base):
     dialog_type_id: Mapped[int] = mapped_column(primary_key=True, index=True)
     name: Mapped[str] = mapped_column(String, unique=True)
     # Relationships to 'DbDialog' table / Связи с таблицей 'DbDialog'
-    dialogs: Mapped['DbDialog'] = relationship(back_populates='dialog_type')
+    dialogs: Mapped[List['DbDialog']] = relationship(back_populates='dialog_type')
 
 
 class DbFile(Base):
@@ -214,12 +214,12 @@ class DbFile(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True, index=True)
     message_id: Mapped[int] = mapped_column(BigInteger)
     file_path: Mapped[str] = mapped_column(String, unique=True)
-    size: Mapped[int] = mapped_column(Integer, nullable=True)
+    size: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Why the file is not available (`UnavailableReason`), None - it is available or the reason is not known. Shown on
     # the database tab; written later (the report journal of maintenance)
     # Почему файл недоступен (`UnavailableReason`), None - он доступен или причина неизвестна. Показывается на вкладке
     # БД; запись - позже (журнал отчетов обслуживания)
-    unavailable_reason: Mapped[str] = mapped_column(String, nullable=True)
+    unavailable_reason: Mapped[str | None] = mapped_column(String, nullable=True)
     # Relationships to 'DbMessageGroup' table / Связи с таблицей 'DbMessageGroup'
     grouped_id: Mapped[str] = mapped_column(String,
                                             ForeignKey(f'{TableNames.message_groups}.grouped_id', ondelete='CASCADE'))

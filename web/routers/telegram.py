@@ -13,7 +13,7 @@ from utils import format_file_size, status_messages
 from telegram_handler import get_tg_handler, make_progress_reporter, TelegramHandler
 from tg_models import DOWNLOAD_CONFIRM, TgDialog, TgFile, TgMessageGroup
 from database_handler import get_db_handler, DatabaseHandler
-from db_models import DbDialog, DbMessageGroup, DbFile, DbDialogType, DbFileType
+from db_models import DbDialog, DbMessageGroup, DbFile
 from web import forms
 from web.deps import FormDep, form_list, form_str, render_fragment, state_lock
 from web.message_html import write_message_html
@@ -190,10 +190,12 @@ def tg_message_apply_filters(request: Request, form: FormDep) -> JSONResponse:
 def _upsert_group_records(tg_handler: TelegramHandler, db_handler: DatabaseHandler,
                           tg_message_group: TgMessageGroup) -> tuple[TgDialog, DbMessageGroup]:
     """
-    The database part of saving a message group: the records of its dialog, of the group itself and of its files (with
-    the relationships). The caller holds the transaction; nothing is written to the disk here.
-    Часть сохранения группы сообщений, относящаяся к базе данных: записи ее диалога, самой группы и ее файлов (со
-    связями). Транзакцию держит вызывающий; на диск здесь ничего не пишется.
+    The database part of saving a message group: the records of its dialog, of the group itself and of its files.
+    The records are linked by their keys (SQLAlchemy loads the related objects from them after the flush). The caller
+    holds the transaction; nothing is written to the disk here.
+    Часть сохранения группы сообщений, относящаяся к базе данных: записи ее диалога, самой группы и ее файлов. Записи
+    связываются ключами (связанные объекты SQLAlchemy загружает по ним после flush). Транзакцию держит вызывающий; на
+    диск здесь ничего не пишется.
 
     Args:
         tg_handler: The Telegram handler (the dialog of the group)
@@ -206,14 +208,8 @@ def _upsert_group_records(tg_handler: TelegramHandler, db_handler: DatabaseHandl
     tg_dialog = tg_handler.get_dialog_by_id(tg_message_group.dialog_id)
     if tg_dialog is None:
         raise LookupError(f'The chat {tg_message_group.dialog_id} is not in the list of chats')
-    db_dialog = db_handler.upsert_record(DbDialog, {'dialog_id': tg_dialog.dialog_id},
-                                         {'title': tg_dialog.title,
-                                          'dialog_type_id': tg_dialog.type.value})
-    # Set the relationship for the dialog if it is not already set
-    # Устанавливаем relationship для диалога, если не установлен
-    if db_dialog.dialog_type is None:
-        db_dialog.dialog_type = db_handler.session.query(DbDialogType).filter_by(
-            dialog_type_id=tg_dialog.type.value).first()
+    db_handler.upsert_record(DbDialog, {'dialog_id': tg_dialog.dialog_id},
+                             {'title': tg_dialog.title, 'dialog_type_id': tg_dialog.type.value})
     # Saving a group of messages / Сохраняем группу сообщений
     db_message_group = db_handler.upsert_record(DbMessageGroup, {'grouped_id': tg_message_group.grouped_id},
                                                 {'date': tg_message_group.date,
@@ -225,25 +221,14 @@ def _upsert_group_records(tg_handler: TelegramHandler, db_handler: DatabaseHandl
                                                  'source_chat_title':
                                                      tg_message_group.source_chat_title or None,
                                                  'dialog_id': tg_dialog.dialog_id})
-    # Set the relationship for the message group, if not already set
-    # Устанавливаем relationship для группы сообщений, если не установлен
-    if db_message_group.dialog is None:
-        db_message_group.dialog = db_dialog
     # Save or update data about message files belonging to the group
     # Сохраняем или обновляем данные о файлах сообщений, входящих в группу
     for tg_file in tg_message_group.files:
-        db_file = db_handler.upsert_record(DbFile, {'file_path': tg_file.file_path},
-                                           {'message_id': tg_file.message_id,
-                                            'size': tg_file.size,
-                                            'grouped_id': tg_message_group.grouped_id,
-                                            'file_type_id': tg_file.file_type.type_id})
-        # Set relationships for the file, if not already set
-        # Устанавливаем relationships для файла, если не установлено
-        if db_file.message_group is None:
-            db_file.message_group = db_message_group
-        if db_file.file_type is None:
-            db_file.file_type = db_handler.session.query(DbFileType).filter_by(
-                file_type_id=tg_file.file_type.type_id).first()
+        db_handler.upsert_record(DbFile, {'file_path': tg_file.file_path},
+                                 {'message_id': tg_file.message_id,
+                                  'size': tg_file.size,
+                                  'grouped_id': tg_message_group.grouped_id,
+                                  'file_type_id': tg_file.file_type.type_id})
     return tg_dialog, db_message_group
 
 
@@ -319,18 +304,11 @@ def _write_group_html(request: Request, db_handler: DatabaseHandler, tg_dialog: 
     # Создаем запись о HTML файле в базе данных для соответствующей группы сообщений. Путь относительно
     # директории медиа, как у остальных файлов (на него опираются удаление и сервисное обслуживание)
     relative_path = file_path.relative_to(ProjectDirs.media_dir).as_posix()
-    db_file = db_handler.upsert_record(DbFile, {'file_path': relative_path},
-                                       {'message_id': 0,
-                                        'size': html_size,
-                                        'grouped_id': tg_message_group.grouped_id,
-                                        'file_type_id': MessageFileTypes.CONTENT.type_id})
-    # Set relationships for the file, if not already set
-    # Устанавливаем relationships для файла, если не установлено
-    if db_file.message_group is None:
-        db_file.message_group = db_message_group
-    if db_file.file_type is None:
-        db_file.file_type = db_handler.session.query(DbFileType).filter_by(
-            file_type_id=MessageFileTypes.CONTENT.type_id).first()
+    db_handler.upsert_record(DbFile, {'file_path': relative_path},
+                             {'message_id': 0,
+                              'size': html_size,
+                              'grouped_id': tg_message_group.grouped_id,
+                              'file_type_id': MessageFileTypes.CONTENT.type_id})
 
 
 def save_groups(request: Request, selected_messages_ids: list[str]) -> dict[str, str]:
