@@ -14,7 +14,7 @@ from sqlalchemy.orm import selectinload, Session
 from config import ProjectDirs, GlobalConst, DialogTypes, MessageFileTypes, TagsSorting
 from schema_migrations import migrate_database
 from utils import ChatSource, LazyInstance, format_files_report, split_source_keys, status_messages, to_local
-from db_models import (is_no_tags_name, Base, ModelType, message_group_tag_links, DbMessageGroup, DbTag, DbDialog,
+from db_models import (is_no_tags_name, Base, message_group_tag_links, DbMessageGroup, DbTag, DbDialog,
                        DbDialogType, DbFile, DbFileType)
 from db_state import DbMessageSortFilter, TagChange, DbCurrentState
 
@@ -64,9 +64,9 @@ class DatabaseHandler:
     message_sort_filter: DbMessageSortFilter = DbMessageSortFilter()
     current_state: DbCurrentState = DbCurrentState()
 
-    def upsert_record(self, model_class: Type[ModelType],
-                      filter_fields: dict[str, Any],
-                      update_fields: dict[str, Any]) -> ModelType:
+    def upsert_record[ModelT: Base](self, model_class: Type[ModelT],
+                                    filter_fields: dict[str, Any],
+                                    update_fields: dict[str, Any]) -> ModelT:
         """
         Universal function for searching and updating/creating records in any database model
         Универсальная функция для поиска и обновления/создания записи в любой модели БД
@@ -230,7 +230,7 @@ class DatabaseHandler:
         """
         # Updating tag usage rates / Обновляем частоту использования тегов
         update_stmt = (update(DbTag).values(
-            usage_count=select(func.count())  # pylint: disable=not-callable
+            usage_count=select(func.count())
             .select_from(message_group_tag_links)
             .where(message_group_tag_links.c.tag_id == DbTag.id)
             .scalar_subquery())

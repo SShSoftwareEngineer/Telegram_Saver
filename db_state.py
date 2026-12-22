@@ -204,4 +204,4 @@ class DbCurrentState:
     selected_message_group_id: str = ''
     message_details: dict[str, Any] | None = field(default_factory=dict)
     all_tags_list_sorting: dict = field(
-        default_factory=lambda: TagsSorting.NAME_ASC.copy())  # pylint: disable=unnecessary-lambda
+        default_factory=TagsSorting.NAME_ASC.copy)

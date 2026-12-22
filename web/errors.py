@@ -55,6 +55,8 @@ def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
             # Without a rollback one failed query leaves the session in PendingRollbackError until a restart
             # Без отката один неудачный запрос оставляет сессию в PendingRollbackError до перезапуска
             get_db_handler().session.rollback()
+    # A failed rollback must not hide the original error that is being handled: it is only logged
+    # Неудачный откат не должен скрыть исходную обрабатываемую ошибку: он только пишется в лог
     except Exception:  # pylint: disable=broad-exception-caught
         logger.exception('Session rollback failed')
     # The status bar text is escaped inside `status_messages.mess_update`

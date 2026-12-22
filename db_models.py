@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 # List - necessary for relationships
 # List нужен для relationship
-from typing import List, TypeVar
+from typing import List
 from sqlalchemy import BigInteger, Integer, ForeignKey, Text, String, Table, Column, Boolean, DateTime
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -24,6 +24,10 @@ def is_no_tags_name(name: str) -> bool:
     return name.strip().casefold() == GlobalConst.no_tags_name.casefold()
 
 
+# The base class brings the whole SQLAlchemy type hierarchy, and its abstract `process_literal_param` is not needed:
+# `TypeDecorator` is meant to be subclassed with the bind and result hooks only
+# Базовый класс приносит всю иерархию типов SQLAlchemy, а его абстрактный `process_literal_param` не нужен:
+# `TypeDecorator` задуман для наследования с одними хуками записи и чтения
 class UtcDateTime(TypeDecorator):  # pylint: disable=too-many-ancestors,abstract-method
     """
     Date and time stored in UTC. SQLite keeps a date as a string without a time zone, so the value is converted to UTC
@@ -74,7 +78,7 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-class Base(DeclarativeBase):  # pylint: disable=too-few-public-methods
+class Base(DeclarativeBase):
     """
     A declarative class for creating tables in the database
     Декларативный класс для создания таблиц в базе данных
@@ -83,9 +87,6 @@ class Base(DeclarativeBase):  # pylint: disable=too-few-public-methods
     # Every `Mapped[datetime]` column is stored in UTC / Каждый столбец `Mapped[datetime]` хранится в UTC
     type_annotation_map = {datetime: UtcDateTime}
 
-
-# TypeVar for model classes, bound to Base / TypeVar для классов моделей, ограничен классом Base
-ModelType = TypeVar('ModelType', bound=Base)  # pylint: disable=invalid-name
 
 # Table implementing a many-to-many relationship between the MessageGroup and DbTag tables
 # Таблица, реализующая отношение «многие-ко-многим» к таблицам «MessageGroup» и «DbTag»
@@ -98,7 +99,7 @@ message_group_tag_links = Table(
 )
 
 
-class DbMessageGroup(Base):  # pylint: disable=too-few-public-methods
+class DbMessageGroup(Base):
     """
     A class to represent a message group in the database.
     Класс для представления группы сообщений в базе данных.
@@ -158,7 +159,7 @@ class DbMessageGroup(Base):  # pylint: disable=too-few-public-methods
         return export_data
 
 
-class DbTag(Base):  # pylint: disable=too-few-public-methods
+class DbTag(Base):
     """
     A class to represent a tag associated with a message group in the database.
     Класс для представления тега, связанного с группой сообщений в базе данных.
@@ -174,7 +175,7 @@ class DbTag(Base):  # pylint: disable=too-few-public-methods
                                                                   back_populates='tags')
 
 
-class DbDialog(Base):  # pylint: disable=too-few-public-methods
+class DbDialog(Base):
     """
     A class to represent a dialog (chat) in the database.
     Класс для представления диалога (чата) в базе данных.
@@ -190,7 +191,7 @@ class DbDialog(Base):  # pylint: disable=too-few-public-methods
     dialog_type: Mapped['DbDialogType'] = relationship(back_populates='dialogs')
 
 
-class DbDialogType(Base):  # pylint: disable=too-few-public-methods
+class DbDialogType(Base):
     """
     A class to represent a type of dialog (chat) in the database.
     Класс для представления типа диалога (чата) в базе данных.
@@ -203,7 +204,7 @@ class DbDialogType(Base):  # pylint: disable=too-few-public-methods
     dialogs: Mapped['DbDialog'] = relationship(back_populates='dialog_type')
 
 
-class DbFile(Base):  # pylint: disable=too-few-public-methods
+class DbFile(Base):
     """
     A file associated with a message group in the database
     Файл, связанный с группой сообщений в базе данных
@@ -235,7 +236,7 @@ class DbFile(Base):  # pylint: disable=too-few-public-methods
         return (Path(ProjectDirs.media_dir) / self.file_path).exists() if self.file_path else False
 
 
-class DbFileType(Base):  # pylint: disable=too-few-public-methods
+class DbFileType(Base):
     """
     A class to represent a type of file associated with a message group in the database.
     Класс для представления типа файла, связанного с группой сообщений в базе данных.

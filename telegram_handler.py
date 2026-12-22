@@ -404,6 +404,8 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
                             if old_path != avatar_path_:
                                 old_path.unlink(missing_ok=True)
                         return True
+                    # One failed avatar must not stop the others: whatever it is, it is logged and skipped
+                    # Неудача с одной аватаркой не должна прерывать остальные: любая ошибка пишется в лог и пропускается
                     except Exception as error:  # pylint: disable=broad-exception-caught
                         logger.warning('Avatar of the chat %s was not downloaded: %s', tg_dialog_.dialog_id, error)
                         temp_path.unlink(missing_ok=True)
@@ -468,6 +470,8 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
             return dialog.title
         try:
             return get_display_name(self.get_entity(chat_id)) or ''
+        # The title is only decoration: whatever Telethon raises for an unknown chat, an empty title is enough
+        # Название лишь для показа: что бы Telethon ни бросил для неизвестного чата, достаточно пустого названия
         except Exception as error:  # pylint: disable=broad-exception-caught
             logger.info('Title of the source chat %s is not found: %s', chat_id, error)
             return ''

@@ -126,7 +126,7 @@ def test_telegram_page_shows_the_current_filter_dates(client: TestClient, tg_han
 def test_telegram_handler_creates_its_own_default_filter(monkeypatch: pytest.MonkeyPatch):
     """Like the database handler, the Telegram handler creates its own filter with the defaults (not the class
     attribute shared by all instances): changing the filter of one handler does not touch the other"""
-    class FakeClient:  # pylint: disable=too-few-public-methods
+    class FakeClient:
         """No network, no login / Без сети и без входа"""
 
         def __init__(self, *_args, **_kwargs):

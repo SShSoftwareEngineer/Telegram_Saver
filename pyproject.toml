@@ -50,6 +50,11 @@ accept-no-return-doc = true
 accept-no-raise-doc = true
 accept-no-yields-doc = true
 
+[tool.pylint.design]
+# SQLAlchemy models are data: they have no methods by design (only this hierarchy is excluded)
+# Модели SQLAlchemy - это данные: методов у них нет по замыслу (исключается только эта иерархия)
+exclude-too-few-public-methods = [".*\\.DeclarativeBase$"]
+
 [tool.pylint.format]
 max-line-length = 120
 

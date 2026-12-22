@@ -20,8 +20,10 @@ from utils import local_day_start, parse_date_string
 from tests.helpers import ui
 
 FILTER_CFG = forms.db_message_filter
-def local(year: int, month: int, day: int, hour: int = 0, minute: int = 0, second: int = 0,
-          microsecond: int = 0) -> datetime:  # pylint: disable=too-many-arguments,too-many-positional-arguments
+# A helper that mirrors the `datetime` constructor, so it takes the same number of arguments
+# Помощник повторяет конструктор `datetime`, поэтому принимает столько же аргументов
+def local(year: int, month: int, day: int, hour: int = 0, minute: int = 0, second: int = 0,  # pylint: disable=too-many-arguments,too-many-positional-arguments
+          microsecond: int = 0) -> datetime:
     """Aware datetime built from local wall time / Aware дата-время из локального «настенного» времени"""
     return datetime(year, month, day, hour, minute, second, microsecond).astimezone()
 

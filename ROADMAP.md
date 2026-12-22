@@ -927,7 +927,13 @@ _Перенесено из этапа 10 механически, номера и
   `tools/telegram_qr_login.py`): `config` читает профиль при импорте, поэтому профиль выбирается до него. Решение
   пользователя: логика верна, проверки порядка импортов отключены точечно (`# pylint: disable` с пояснением в этих двух
   файлах); переделка `config` не нужна.
-  (7) Существующие `# pylint: disable` в коде (19 штук) пересмотреть: убрать, где причина устранена.
+  (7) ВЫПОЛНЕНО. Существующие `# pylint: disable` в коде (19 штук) пересмотреть: убрать, где причина устранена.
+  Решение пользователя: лишние (проверено `useless-suppression`) убраны (`not-callable` в `database_handler.py`, два в
+  тестах; в `test_date_filters.py` директива стояла не на той строке и не действовала - перенесена на строку `def`); `unnecessary-lambda` (`db_state.py`) и `invalid-name` (`ModelType`) устранены кодом (`default_factory` от
+  метода `copy`; параметр типа `upsert_record[ModelT: Base]` вместо `TypeVar`); семь `too-few-public-methods` у моделей
+  заменены точечным исключением `exclude-too-few-public-methods` для наследников `DeclarativeBase` в `pyproject.toml`
+  (это не порог: для остальных классов проверка работает); остальные получили пояснения на двух языках. Отложенные
+  импорты (6) и `disable` в `get_message_file_info` (до F25) оставлены. Замечания по тестам - отдельным шагом.
   (8) Аннотации столбцов моделей SQLAlchemy не совпадают с `nullable=True`: например, `DbMessageGroup.source_chat_id:
   Mapped[int]` и `source_chat_title: Mapped[str]` (`db_models.py`), хотя в базе допустим `NULL` и код передает
   `None` (`tests/test_source_chat.py`, `add_forwarded`, пока закрыто `# noinspection PyTypeChecker`). Правильно
