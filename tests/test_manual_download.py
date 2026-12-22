@@ -8,7 +8,6 @@ of a message and the maintenance.
 
 from datetime import datetime
 from typing import cast
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 import pytest
@@ -16,9 +15,10 @@ from fastapi.testclient import TestClient
 from config import DialogTypes, GlobalConst, MessageFileTypes, ProjectDirs
 from telegram_handler import TelegramHandler
 from tg_models import DOWNLOAD_AUTO, DOWNLOAD_BUTTON, DOWNLOAD_CONFIRM, DOWNLOAD_NONE, TgFile
-from tests.test_telegram_routes import CHANNEL_ID, make_details
 from utils import status_messages
 from tests.helpers import ui
+from tests.test_save_route import CHECKBOX, DIALOG_ID, make_group
+from tests.test_telegram_routes import CHANNEL_ID, make_details
 
 MB = 2 ** 20
 AUTO = GlobalConst.auto_preview_size
@@ -26,6 +26,10 @@ BUTTON = GlobalConst.button_download_size
 
 
 def make_tg_file(file_type: MessageFileTypes, size: int, name: str = 'f.bin') -> TgFile:
+    """
+    A file of a message with the given type and size
+    Файл сообщения с заданными типом и размером
+    """
     return TgFile(dialog_id=1, message_grouped_id='g', message=MagicMock(), message_id=1, description='',
                   file_name=name, file_path=f'chat_1/2026-01-02/{name}', alt_text=file_type.alt_text, size=size,
                   file_type=file_type)
@@ -62,6 +66,10 @@ def make_handler(files: list[TgFile], download=None) -> TelegramHandler:
     (MessageFileTypes.IMAGE, BUTTON + 1, DOWNLOAD_CONFIRM),
 ])
 def test_download_level_follows_the_size(file_type: MessageFileTypes, size: int, level: str):
+    """
+    The way of downloading depends on the type and the size of the file
+    Способ скачивания зависит от типа и размера файла
+    """
     assert make_tg_file(file_type, size).download_level == level
 
 
@@ -82,7 +90,7 @@ def test_type_label_shows_the_extension_of_an_unknown_file(file_type: MessageFil
 # Details and the button / Детали и кнопка
 # ----------------------------------------------------------------------------------------------------------------------
 
-def test_details_download_the_small_files_and_wait_for_the_others(work_dir):
+def test_details_download_the_small_files_and_wait_for_the_others():
     """The small files (and the pictures up to the limit) go to the cache at once; the others wait for the button"""
     files = [make_tg_file(MessageFileTypes.UNKNOWN, 10, 'small.pdf'),
              make_tg_file(MessageFileTypes.PHOTO, 10 * MB, 'photo.jpg'),
@@ -99,7 +107,7 @@ def test_details_download_the_small_files_and_wait_for_the_others(work_dir):
     assert 'too_large_files' not in details
 
 
-def test_download_pending_file_shows_percent_and_returns_the_details(work_dir):
+def test_download_pending_file_shows_percent_and_returns_the_details():
     """The progress goes to the status bar only when the 5-percent step changes; the details are built again"""
     video = make_tg_file(MessageFileTypes.VIDEO, 10 * MB, 'v.mp4')
     versions = []
@@ -125,7 +133,7 @@ def test_download_pending_file_shows_percent_and_returns_the_details(work_dir):
     assert 'sb-progress' not in status_messages.messages['sb_operation']
 
 
-def test_download_pending_file_takes_a_big_file_and_refuses_the_others(work_dir):
+def test_download_pending_file_takes_a_big_file_and_refuses_the_others():
     """A file over the limit is downloaded by the button too; the automatic files and the ones of an unknown size are
     not for the button; a failed download is an error"""
     big = make_tg_file(MessageFileTypes.UNKNOWN, 300 * MB, 'big.zip')
@@ -143,7 +151,7 @@ def test_download_pending_file_takes_a_big_file_and_refuses_the_others(work_dir)
     assert cast(MagicMock, handler.download_message_file).call_args.kwargs['ignore_limit'] is True
 
 
-def test_progress_callback_goes_to_telethon(work_dir):
+def test_progress_callback_goes_to_telethon():
     """`download_message_file` passes the callback to `download_media` / Колбэк передается в `download_media`"""
     def download_media(**params):
         params['progress_callback'](1, 2)
@@ -158,7 +166,7 @@ def test_progress_callback_goes_to_telethon(work_dir):
     callback.assert_called_once_with(1, 2)
 
 
-def test_the_limit_is_ignored_only_on_request(work_dir):
+def test_the_limit_is_ignored_only_on_request():
     """A big file is not downloaded by default, but is downloaded with `ignore_limit`; an unknown size never is"""
     handler = SimpleNamespace(client=SimpleNamespace(download_media=MagicMock(return_value='x')),
                               _run=lambda value: value)
@@ -172,6 +180,10 @@ def test_the_limit_is_ignored_only_on_request(work_dir):
 
 
 def test_route_downloads_and_returns_the_details(client: TestClient, tg_handler: SimpleNamespace):
+    """
+    The route downloads the file and returns the details of the message
+    Роут скачивает файл и возвращает детали сообщения
+    """
     tg_handler.download_pending_file = MagicMock(return_value=make_details())
     group_id = f'{CHANNEL_ID}_1'
     response = client.post(f'/tg_download_file/{CHANNEL_ID}/{group_id}', params={'file_path': 'chat/a b.mp4'})
@@ -181,6 +193,10 @@ def test_route_downloads_and_returns_the_details(client: TestClient, tg_handler:
 
 
 def test_route_unknown_file_is_404_and_path_is_required(client: TestClient, tg_handler: SimpleNamespace):
+    """
+    An unknown file gives 404, a request without the path gives 422
+    Неизвестный файл дает 404, запрос без пути - 422
+    """
     tg_handler.download_pending_file = MagicMock(side_effect=LookupError('no file'))
     url = f'/tg_download_file/{CHANNEL_ID}/{CHANNEL_ID}_1'
     assert client.post(url, params={'file_path': 'x'}).status_code == 404
@@ -230,12 +246,12 @@ def test_video_button_stands_above_its_own_thumbnail(client: TestClient, tg_hand
 # Saving a message / Сохранение сообщения
 # ----------------------------------------------------------------------------------------------------------------------
 
-def test_saving_skips_a_big_file_unless_it_is_in_the_cache(client: TestClient, tg_handler: SimpleNamespace,
-                                                           db_handler, work_dir: Path):
+@pytest.mark.usefixtures('db_handler')
+def test_saving_skips_a_big_file_unless_it_is_in_the_cache(client: TestClient, tg_handler: SimpleNamespace):
     """The message is saved. A file within the limit is downloaded with the percent; a file over the limit is skipped
     with a line in the report, unless it was downloaded by "Download anyway" before (it is in the cache)"""
-    from tests.test_save_route import CHECKBOX, DIALOG_ID, make_group
-    dialog = SimpleNamespace(dialog_id=DIALOG_ID, title='Test chat', type=DialogTypes.CHANNEL, get_self_dir=lambda: 'chat')
+    dialog = SimpleNamespace(dialog_id=DIALOG_ID, title='Test chat', type=DialogTypes.CHANNEL,
+                             get_self_dir=lambda: 'chat')
     tg_handler.get_dialog_by_id = MagicMock(return_value=dialog)
     tg_handler.download_message_file = MagicMock(return_value='downloaded')
     group = make_group(1)

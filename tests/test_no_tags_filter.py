@@ -1,14 +1,15 @@
 """
 Tests of the special "(No tags)" item of the tag filter (F3): the name is a constant; the item is the first option of
-the list of all tags (ID 0, bold, whatever the sorting is); in the filter it adds the messages without tags to the result
-of the other keywords (or is the whole result when it is alone); it is not a tag, so it cannot be added, removed or
-renamed. The database is real (a temporary SQLite file).
+the list of all tags (ID 0, bold, whatever the sorting is); in the filter it adds the messages without tags to the
+result of the other keywords (or is the whole result when it is alone); it is not a tag, so it cannot be added, removed
+or renamed. The database is real (a temporary SQLite file).
 Тесты особого пункта «(No tags)» фильтра тегов (F3): имя - константа; пункт - первый в списке всех тегов (ID 0, жирный,
 при любой сортировке); в фильтре он добавляет к результату остальных слов сообщения без тегов (или сам является всем
 результатом, если он один); это не тег, поэтому его нельзя добавить, удалить или переименовать. База данных настоящая
 (временный файл SQLite).
 """
 
+from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from config import GlobalConst
@@ -17,8 +18,8 @@ from database_handler import DatabaseHandler
 from db_models import is_no_tags_name
 from db_state import DbCurrentState, DbMessageSortFilter
 from utils import status_messages
-from test_tag_methods import add_group, all_tags, group_tags
 from tests.helpers import ui
+from tests.test_tag_methods import add_group, all_tags, group_tags
 
 NO_TAGS = GlobalConst.no_tags_name
 ALL_TAGS = forms.db_detail_tags.all_detail_tags
@@ -75,7 +76,8 @@ def test_other_keywords_keep_their_logic(db_handler: DatabaseHandler, groups: di
                                                                 groups['none2']}
 
 
-def test_it_is_not_searched_in_the_tag_names(db_handler: DatabaseHandler, groups: dict[str, str]):
+@pytest.mark.usefixtures('groups')
+def test_it_is_not_searched_in_the_tag_names(db_handler: DatabaseHandler):
     """A tag that only contains the text is not found by it: the whole keyword is the special item"""
     tricky = add_group(db_handler, 5, (f'my {NO_TAGS} tag',))
     assert tricky not in found(db_handler, NO_TAGS)
@@ -92,7 +94,8 @@ def test_it_combines_with_the_other_filters(db_handler: DatabaseHandler, groups:
     assert {group.grouped_id for group in db_handler.get_message_group_list()} == {groups['none2']}
 
 
-def test_filter_route(client: TestClient, db_handler: DatabaseHandler, groups: dict[str, str]):
+@pytest.mark.usefixtures('db_handler', 'groups')
+def test_filter_route(client: TestClient):
     """The same through the route: the counter of the list has the two untagged messages"""
     form = {forms.db_message_filter.tag_query: NO_TAGS, forms.db_message_filter.sorting_field: '0',
             forms.db_message_filter.sorting_order: '0'}
@@ -110,7 +113,8 @@ def test_name_check():
     assert not is_no_tags_name('No tags') and not is_no_tags_name(f'{NO_TAGS} 2')
 
 
-def test_select_has_the_item_first(db_handler: DatabaseHandler, groups: dict[str, str]):
+@pytest.mark.usefixtures('groups')
+def test_select_has_the_item_first(db_handler: DatabaseHandler):
     """The item is the first option (ID 0, bold class), then the tags; with no tags at all it is the only one"""
     db_handler.all_tags_list = db_handler.get_all_tag_list()
     options = db_handler.get_all_tags_select().split('\n')
@@ -121,21 +125,23 @@ def test_select_has_the_item_first(db_handler: DatabaseHandler, groups: dict[str
     assert db_handler.get_all_tags_select().count('<option') == 1
 
 
+@pytest.mark.usefixtures('db_handler', 'groups')
 @pytest.mark.parametrize('sorting', ['0', '1', '2'])
-def test_item_stays_first_whatever_the_sorting(client: TestClient, db_handler: DatabaseHandler,
-                                               groups: dict[str, str], sorting: str):
+def test_item_stays_first_whatever_the_sorting(client: TestClient, sorting: str):
     """The sorting route returns the item as the first option for every sorting"""
     response = client.post('/db_tag_all_sorting', data={SORTING: sorting})
     assert response.status_code == 200
     assert ui(response)[ALL_TAGS].startswith(f'<option value="{GlobalConst.no_tags_id}"')
 
 
-def test_page_has_the_item(client: TestClient, groups: dict[str, str]):
+@pytest.mark.usefixtures('groups')
+def test_page_has_the_item(client: TestClient):
     """The page of the tab has the item in the list of all tags"""
     assert 'class="no-tags-option"' in client.get('/').text
 
 
-def test_item_is_not_stored(db_handler: DatabaseHandler, groups: dict[str, str]):
+@pytest.mark.usefixtures('groups')
+def test_item_is_not_stored(db_handler: DatabaseHandler):
     """The item is not a tag of the database: the database has only the real tags"""
     assert set(all_tags(db_handler)) == {'alpha', 'beta'}
 
@@ -173,8 +179,8 @@ def test_cannot_rename_to_or_from_it(client: TestClient, db_handler: DatabaseHan
 
 
 def test_script_does_not_fill_the_fields_from_the_item():
-    """The script of the page does not fill the tag name fields when the item is selected (it only goes to the filter)"""
-    from pathlib import Path
+    """The script of the page does not fill the tag name fields when the item is selected (it only goes to the
+    filter)"""
     script = (Path(__file__).resolve().parent.parent / 'static' / 'js' / 'my_scripts.js').read_text(encoding='utf-8')
     body = script[script.index('function selectTagForEdit('):]
     body = body[:body.index('\n}\n')]

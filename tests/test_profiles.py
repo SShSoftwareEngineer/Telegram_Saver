@@ -3,23 +3,28 @@ Tests of the profiles: the list, the creation, the choice at the start and `prof
 Тесты профилей: список, создание, выбор при запуске и `profile.json`.
 """
 
+from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
+from unittest.mock import MagicMock
 import pytest
 import profiles
 from profiles import (PROFILE_ENV_VAR, choose_profile, create_profile, list_profiles, profile_title, read_api_id,
                       read_profile_info, read_setting, write_profile_info)
+from telegram_handler import TelegramHandler
 
 
-@pytest.fixture
-def profiles_dir(tmp_path: Path) -> Path:
+@pytest.fixture(name='profiles_dir')
+def fixture_profiles_dir(tmp_path: Path) -> Path:
     """Directory with profiles / Каталог профилей"""
     directory = tmp_path / 'profiles'
     directory.mkdir()
     return directory
 
 
-@pytest.fixture
-def template(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+@pytest.fixture(name='template')
+def fixture_template(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """The settings template that `create_profile` copies / Шаблон настроек, который копирует `create_profile`"""
     path = tmp_path / '.env.example'
     path.write_text('PHONE=x\n', encoding='utf-8')
@@ -35,9 +40,11 @@ class Answers:
         self.output: list[str] = []
 
     def ask(self, _prompt: str) -> str:
+        """The next prepared answer / Следующий заготовленный ответ"""
         return self.answers.pop(0)
 
     def tell(self, text: str) -> None:
+        """Keeps the shown text / Запоминает показанный текст"""
         self.output.append(text)
 
 
@@ -50,10 +57,18 @@ def test_list_is_alphabetical_and_skips_files_and_bad_names(profiles_dir: Path):
 
 
 def test_list_without_directory_is_empty(tmp_path: Path):
+    """
+    No profiles directory means no profiles
+    Нет каталога профилей - нет профилей
+    """
     assert list_profiles(tmp_path / 'missing') == []
 
 
 def test_create_copies_the_template(profiles_dir: Path, template: Path):
+    """
+    A new profile gets the `.env` template and the folders; a taken or unsafe name is refused
+    Новый профиль получает шаблон `.env` и папки; занятое или опасное имя отклоняется
+    """
     directory = create_profile('work', profiles_dir, template)
     assert (directory / '.env').read_text(encoding='utf-8') == 'PHONE=x\n'
     for subdir in ('database/backup', 'media_storage', 'exported_messages', 'cache'):
@@ -65,6 +80,10 @@ def test_create_copies_the_template(profiles_dir: Path, template: Path):
 
 
 def test_argument_has_priority_over_the_variable(profiles_dir: Path):
+    """
+    The command line argument wins over the environment variable
+    Аргумент командной строки важнее переменной окружения
+    """
     for name in ('a', 'b', 'c'):
         (profiles_dir / name).mkdir()
     assert choose_profile(['--profile', 'b'], {PROFILE_ENV_VAR: 'c'}, profiles_dir) == 'b'
@@ -73,6 +92,10 @@ def test_argument_has_priority_over_the_variable(profiles_dir: Path):
 
 
 def test_unknown_profile_is_refused(profiles_dir: Path):
+    """
+    An unknown profile or a missing name stops the start
+    Неизвестный профиль или пропущенное имя останавливают запуск
+    """
     (profiles_dir / 'a').mkdir()
     with pytest.raises(SystemExit):
         choose_profile(['--profile', 'zzz'], {}, profiles_dir)
@@ -81,11 +104,19 @@ def test_unknown_profile_is_refused(profiles_dir: Path):
 
 
 def test_the_only_profile_is_taken_without_questions(profiles_dir: Path):
+    """
+    A single profile is chosen without the menu
+    Единственный профиль выбирается без меню
+    """
     (profiles_dir / 'work').mkdir()
     assert choose_profile([], {}, profiles_dir, ask=lambda _: pytest.fail('no question expected')) == 'work'
 
 
 def test_menu_shows_account_names_and_takes_the_number(profiles_dir: Path):
+    """
+    The menu lists profiles with account names and repeats after a wrong answer
+    Меню показывает профили с именами аккаунтов и переспрашивает при неверном ответе
+    """
     for name in ('b', 'a'):
         (profiles_dir / name).mkdir()
     write_profile_info(profiles_dir / 'b', 7, 'Ivan Ivanov')
@@ -96,7 +127,12 @@ def test_menu_shows_account_names_and_takes_the_number(profiles_dir: Path):
     assert 'Wrong choice / Неверный выбор' in answers.output
 
 
-def test_menu_creates_a_new_profile_and_exits(profiles_dir: Path, template: Path):
+@pytest.mark.usefixtures('template')
+def test_menu_creates_a_new_profile_and_exits(profiles_dir: Path):
+    """
+    The menu creates a profile and exits, a taken name is asked again
+    Меню создает профиль и завершает работу, занятое имя запрашивается повторно
+    """
     for name in ('a', 'b'):
         (profiles_dir / name).mkdir()
     answers = Answers('0', 'a', 'new-one')
@@ -107,14 +143,24 @@ def test_menu_creates_a_new_profile_and_exits(profiles_dir: Path, template: Path
     assert any('already exists' in line for line in answers.output)
 
 
-def test_no_profiles_offers_to_create_one(profiles_dir: Path, template: Path):
+@pytest.mark.usefixtures('template')
+def test_no_profiles_offers_to_create_one(profiles_dir: Path):
+    """
+    Without profiles the first one is offered for creation
+    Без профилей предлагается создать первый
+    """
     answers = Answers('first')
     with pytest.raises(SystemExit):
         choose_profile([], {}, profiles_dir, answers.ask, answers.tell)
     assert (profiles_dir / 'first' / '.env').exists()
 
 
-def test_empty_name_cancels_the_creation(profiles_dir: Path, template: Path):
+@pytest.mark.usefixtures('template')
+def test_empty_name_cancels_the_creation(profiles_dir: Path):
+    """
+    An empty name cancels the creation
+    Пустое имя отменяет создание
+    """
     answers = Answers('')
     with pytest.raises(SystemExit) as stop:
         choose_profile([], {}, profiles_dir, answers.ask, answers.tell)
@@ -123,6 +169,10 @@ def test_empty_name_cancels_the_creation(profiles_dir: Path, template: Path):
 
 
 def test_profile_info_roundtrip(tmp_path: Path):
+    """
+    Account data is written and read back; a broken file is treated as empty
+    Данные аккаунта записываются и читаются; поврежденный файл считается пустым
+    """
     assert read_profile_info(tmp_path) == {}
     write_profile_info(tmp_path, 42, 'Иван')
     assert read_profile_info(tmp_path) == {'user_id': 42, 'name': 'Иван'}
@@ -133,11 +183,6 @@ def test_profile_info_roundtrip(tmp_path: Path):
 
 def test_account_of_the_profile_is_checked(work_dir: Path):
     """The first login writes the account to `profile.json`, another account is refused later"""
-    from types import SimpleNamespace
-    from collections.abc import Callable
-    from typing import Any, cast
-    from unittest.mock import MagicMock
-    from telegram_handler import TelegramHandler
     # The stubs are `MagicMock` objects, so the method is taken as a function of any object
     # Заглушки - объекты `MagicMock`, поэтому метод берется как функция любого объекта
     check = cast(Callable[[Any], None], TelegramHandler._check_profile_account)  # pylint: disable=protected-access

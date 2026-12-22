@@ -35,8 +35,8 @@ def make_backup(backup_dir: Path, moment: datetime) -> Path:
     return path
 
 
-@pytest.fixture
-def paths(tmp_path: Path) -> tuple[Path, Path]:
+@pytest.fixture(name='paths')
+def fixture_paths(tmp_path: Path) -> tuple[Path, Path]:
     """The database file and the backup directory / Файл базы данных и каталог копий"""
     return make_database(tmp_path / 'archive.db'), tmp_path / 'backup'
 
@@ -124,6 +124,6 @@ def test_create_database_backup_name(paths: tuple[Path, Path]):
     assert create_database_backup(database, backup_dir).name.startswith('archive_')
 
 
-def test_lifespan_makes_backup(client: TestClient, work_dir: Path):
+def test_lifespan_makes_backup(client: TestClient):
     """The application does not fail at the start with the backup step (empty database: nothing is created)"""
     assert client.get('/').status_code == 200

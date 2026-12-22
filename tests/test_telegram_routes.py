@@ -23,7 +23,8 @@ def make_message_group(dialog_id: int = CHANNEL_ID, number: int = 1, sender_id: 
     """Fake message group with the attributes `tg_messages.html` uses (sender 1 is the fake account `tg_me`)
     Заглушка группы сообщений (отправитель 1 - заглушка аккаунта `tg_me`)"""
     return SimpleNamespace(grouped_id=f'{dialog_id}_{number}', dialog_id=dialog_id, date=datetime(2026, 1, 2, 3, 4, 5),
-                           html='Hello<br>world', plain_text='Hello\nworld', sender_id=sender_id, files_report='1 photo', saved_to_db=False)
+                           html='Hello<br>world', plain_text='Hello\nworld', sender_id=sender_id,
+                               files_report='1 photo', saved_to_db=False)
 
 
 def make_file(alt_text: str, file_path: str, in_media: bool = True) -> SimpleNamespace:
@@ -57,7 +58,8 @@ def test_get_dialogs(client: TestClient, tg_handler: SimpleNamespace):
 def test_saved_messages_chat_is_bold_in_the_dialog_list(client: TestClient, tg_handler: SimpleNamespace):
     """Only the chat with yourself ("Saved Messages", `tg_me.id`) gets the bold class in the list of chats
     Только чат с самим собой («Избранное», `tg_me.id`) получает класс выделения в списке чатов"""
-    tg_handler.get_dialog_list.return_value = [make_dialog(tg_handler.me.id, 'Saved Messages'), make_dialog(42, 'Friend')]
+    tg_handler.get_dialog_list.return_value = [make_dialog(tg_handler.me.id, 'Saved Messages'),
+                                               make_dialog(42, 'Friend')]
     page = ui(client.post('/tg_dialogs'))['tg_dialogs']
     assert page.count('favorites-title') == 1
     assert 'favorites-title">Saved Messages' in page
@@ -172,7 +174,8 @@ def test_dialog_apply_filters(client: TestClient, tg_handler: SimpleNamespace):
         cfg.dialog_title_query: 'chat', cfg.folder: '7'})
     assert response.status_code == 200
     data = ui(response)
-    assert set(data) == {'tg_dialogs', 'tg-chats-count', 'tg-messages-count', 'tg_messages', 'tg_details', 'tg_source_filter'}
+    assert set(data) == {'tg_dialogs', 'tg-chats-count', 'tg-messages-count',
+                         'tg_messages', 'tg_details', 'tg_source_filter'}
     assert data['tg-chats-count'] == '(1)'
     assert data['tg-messages-count'] == data['tg_messages'] == data['tg_details'] == ''
     dial_filter = tg_handler.dialog_sort_filter

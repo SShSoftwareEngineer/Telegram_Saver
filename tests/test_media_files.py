@@ -22,7 +22,7 @@ def make_file(path: Path) -> Path:
 def test_limit_list_short_list_is_unchanged():
     """A list up to the limit has no continuation sign"""
     assert limit_list(['a', 'b'], 2) == ['a', 'b']
-    assert limit_list([], 2) == []
+    assert not limit_list([], 2)
 
 
 def test_limit_list_long_list_is_cut_with_continuation_sign():
@@ -40,7 +40,7 @@ def test_deletes_files_and_empty_directories_up_to_media_dir(tmp_path: Path):
     make_file(media / 'chat_1' / '2026-01-01' / 'a.jpg')
     count, errors = delete_media_files(media, ['chat_1/2026-01-01/a.jpg'])
     assert (count, errors) == (1, [])
-    assert media.is_dir() and list(media.iterdir()) == []
+    assert media.is_dir() and not list(media.iterdir())
 
 
 def test_non_empty_directory_stops_the_climb(tmp_path: Path):

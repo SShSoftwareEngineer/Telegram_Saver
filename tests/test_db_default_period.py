@@ -48,8 +48,8 @@ def fill(handler: DatabaseHandler) -> None:
     add_group(handler, 'recent_2', NOW - timedelta(days=1))
 
 
-@pytest.fixture
-def started(db_handler: DatabaseHandler) -> Iterator[DatabaseHandler]:
+@pytest.fixture(name='started')
+def fixture_started(db_handler: DatabaseHandler) -> Iterator[DatabaseHandler]:
     """A second handler, created on the database that already has the groups: the handler of a restarted application"""
     fill(db_handler)
     handler = DatabaseHandler()

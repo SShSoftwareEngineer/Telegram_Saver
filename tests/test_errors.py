@@ -12,8 +12,8 @@ from web.main import app
 from tests.helpers import ui
 
 
-@pytest.fixture
-def failing_routes():
+@pytest.fixture(name='failing_routes')
+def fixture_failing_routes():
     """
     Temporary routes that fail on purpose; they are removed after the test so other tests do not see them.
     Временные маршруты, которые падают намеренно; после теста они удаляются, чтобы другие тесты их не видели.

@@ -24,8 +24,8 @@ DIALOG_SELECT = forms.db_message_filter.dialog_select
 ALL_TAGS = forms.db_detail_tags.all_detail_tags
 
 
-@pytest.fixture(autouse=True)
-def download_mock(tg_handler: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+@pytest.fixture(name='download_mock', autouse=True)
+def fixture_download_mock(tg_handler: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     """The fake Telegram handler gets the download method; the list of failed files (it lives as long as the process)
     starts empty in every test / Заглушка Telegram получает метод скачивания; список неудачных файлов (живет, пока
     работает процесс) в каждом тесте пуст"""
@@ -34,7 +34,9 @@ def download_mock(tg_handler: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) 
     return tg_handler.download_message_file_from_list
 
 
-def add_message(db_handler: DatabaseHandler, dialog_id: int, title: str, file_paths: tuple[str, ...],
+# The helper takes the fields of a saved message, hence the number of arguments
+# Помощник принимает поля сохраняемого сообщения, отсюда число аргументов
+def add_message(db_handler: DatabaseHandler, dialog_id: int, title: str, file_paths: tuple[str, ...],  # pylint: disable=too-many-arguments,too-many-positional-arguments
                 html_paths: tuple[str, ...] = (), tags: tuple[str, ...] = ()) -> DbMessageGroup:
     """Adds a dialog with one message group that has the given image files, the records of its HTML files (type
     Content) and tags / Диалог с одной группой сообщений, файлами-изображениями, записями HTML файлов и тегами"""
@@ -110,9 +112,12 @@ def test_maintenance_does_not_call_download_when_nothing_is_missing(client: Test
     download_mock.assert_not_called()
 
 
-@pytest.fixture
-def small_limit(monkeypatch: pytest.MonkeyPatch) -> int:
-    """A small download limit, to test it with a few files / Малый лимит докачки, чтобы проверять его на нескольких файлах"""
+@pytest.fixture(name='small_limit')
+def fixture_small_limit(monkeypatch: pytest.MonkeyPatch) -> int:
+    """
+    A small download limit, to test it with a few files
+    Малый лимит докачки, чтобы проверять его на нескольких файлах
+    """
     monkeypatch.setattr(GlobalConst, 'maintenance_max_downloads', 3)
     return 3
 
@@ -221,7 +226,8 @@ def test_maintenance_keeps_existing_html(client: TestClient, db_handler: Databas
 
 def test_maintenance_reports_html_it_cannot_restore(client: TestClient, db_handler: DatabaseHandler, work_dir: Path):
     """A file that cannot be written (the parent of its directory is a file) is reported and does not stop the
-    others; the operation is not an error / Файл, который нельзя записать, попадает в отчет и не останавливает остальные"""
+    others; the operation is not an error / Файл, который нельзя записать, попадает в отчет и не останавливает
+    остальные"""
     # `chat` becomes a file below, so the path is blocked
     # `chat` ниже становится файлом, поэтому путь занят
     add_message(db_handler, 1, 'chat', (), ('chat/a.html',))

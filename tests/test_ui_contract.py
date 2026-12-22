@@ -8,6 +8,7 @@ errors in the status bar (no `alert`) and makes the pressed button busy for the 
 """
 
 from pathlib import Path
+import pytest
 from fastapi.testclient import TestClient
 from web import forms
 from web.ui import ui_content, ui_update
@@ -19,8 +20,8 @@ SECTIONS = {'html', 'checked'}
 
 def test_content_has_only_the_filled_sections():
     """Empty sections are not sent; an entry of `html` with `None` is dropped, an empty string is kept (it clears)"""
-    assert ui_content() == {}
-    assert ui_content({'a': None}, {}) == {}
+    assert not ui_content()
+    assert not ui_content({'a': None}, {})
     assert ui_content({'a': '', 'b': None, 'c': '<b>x</b>'}, {'box': False}) == {
         'html': {'a': '', 'c': '<b>x</b>'}, 'checked': {'box': False}}
 
@@ -32,7 +33,8 @@ def test_update_is_a_json_response_with_headers():
     assert response.headers['x-test'] == '1'
 
 
-def test_routes_answer_by_the_contract(client: TestClient, db_handler, tg_handler):
+@pytest.mark.usefixtures('db_handler')
+def test_routes_answer_by_the_contract(client: TestClient, tg_handler):
     """A route of every kind (a page list, a filter, the status bar, the maintenance) answers with the known sections"""
     tg_handler.get_dialog_list.return_value = []
     responses = [client.post('/tg_dialogs'),

@@ -170,7 +170,7 @@ def test_telegram_handler_creates_its_own_default_filter(monkeypatch: pytest.Mon
         assert first.message_sort_filter is not telegram_handler.TelegramHandler.message_sort_filter
         first.message_sort_filter.date_from = '2026-01-05'  # type: ignore[assignment]
         assert second.message_sort_filter.date_from == start
-        assert first.current_state.message_group_list == []  # no list until a chat is selected / нет списка до чата
+        assert not first.current_state.message_group_list  # no list until a chat is selected / нет списка до чата
     finally:
         first.close()
         second.close()

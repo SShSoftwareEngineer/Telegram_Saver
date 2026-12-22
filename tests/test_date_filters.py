@@ -100,7 +100,9 @@ def test_telegram_default_start_is_the_local_day_start():
     message_filter = TgMessageSortFilter()
     message_filter.set_default_filters()
     start = message_filter.date_from
-    assert start is not None and start.tzinfo is not None and start.replace(tzinfo=None).time() == time(0)
+    # The methods are called on the class: pylint takes the value for a string, as the setter of the property takes one
+    # Методы вызываются у класса: pylint считает значение строкой, так как сеттер свойства принимает строку
+    assert isinstance(start, datetime) and datetime.utcoffset(start) is not None and datetime.time(start) == time(0)
     assert start == local_day_start(GlobalConst.tg_last_days_by_default)
 
 
@@ -108,8 +110,8 @@ def test_telegram_default_start_is_the_local_day_start():
 # Boundaries of the period in the database / Границы периода в базе данных
 # ----------------------------------------------------------------------------------------------------------------------
 
-@pytest.fixture
-def boundary_groups(db_handler: DatabaseHandler) -> DatabaseHandler:
+@pytest.fixture(name='boundary_groups')
+def fixture_boundary_groups(db_handler: DatabaseHandler) -> DatabaseHandler:
     """
     Groups around the local day of January 15: the last second before it, its first and last moments, a noon, and the
     first moment of the next day.

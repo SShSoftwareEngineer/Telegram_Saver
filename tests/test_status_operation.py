@@ -7,14 +7,14 @@ on an error.
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from utils import OPERATION_DONE, OPERATION_ERROR, OPERATION_RUNNING, StatusMessages, status_messages
+from utils import OPERATION_DONE, OPERATION_ERROR, OPERATION_RUNNING, StatusMessages, format_file_size, status_messages
 import web.main as web_main
 from web.main import app
 from tests.helpers import ui
 
 
-@pytest.fixture
-def status_routes():
+@pytest.fixture(name='status_routes')
+def fixture_status_routes():
     """
     Temporary routes with different outcomes; removed after the test / Временные роуты с разным исходом
     """
@@ -74,7 +74,7 @@ def test_finish_raises_version_only_on_change():
     """The page redraws the title when the mark changes, and not when `finish` changes nothing"""
     status = StatusMessages()
     status.finish()  # no operation yet / операции еще нет
-    assert status.version == 0 and status.messages == {}
+    assert status.version == 0 and not status.messages
     status.mess_update('Job', 'line', new_list=True)
     version = status.version
     status.finish()
@@ -93,7 +93,8 @@ def test_update_after_finish_runs_again():
     assert 'sb-spinner' in status.messages['sb_operation']
 
 
-def test_startup_operation_is_finished(tg_handler, db_handler, monkeypatch: pytest.MonkeyPatch):
+@pytest.mark.usefixtures('tg_handler')
+def test_startup_operation_is_finished(db_handler, monkeypatch: pytest.MonkeyPatch):
     """The handlers load the chat lists while the application starts (outside any request): the spinner of that
     operation must not stay after the startup / Обработчики грузят списки чатов при старте (вне запроса): крутилка этой
     операции не должна остаться после старта"""
@@ -161,6 +162,9 @@ def test_progress_is_shown_after_the_spinner_and_cleared_by_the_next_update_and_
 
 
 def test_file_size_is_shown_in_mb_kb_and_bytes():
-    from utils import format_file_size
+    """
+    A file size is shown in MB, KB or bytes
+    Размер файла показывается в МБ, КБ или байтах
+    """
     assert format_file_size(3 * 2 ** 20) == '3.0 MB' and format_file_size(50 * 2 ** 20) == '50.0 MB'
     assert format_file_size(2048) == '2.0 KB' and format_file_size(789) == '789 B' and format_file_size(None) == '0 B'

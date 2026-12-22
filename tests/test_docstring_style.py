@@ -236,7 +236,7 @@ def test_the_checker_skips_the_template_functions_of_a_migration() -> None:
     Test that `upgrade` and `downgrade` of a migration need no docstring, other functions do
     Проверяет, что `upgrade` и `downgrade` миграции не требуют docstring, остальные функции требуют
     """
-    source = ('''"""
+    source = '''"""
 Revision
 Ревизия
 """
@@ -248,5 +248,5 @@ def upgrade() -> None:
 
 def helper() -> None:
     pass
-''')
+'''
     assert find_problems(source, is_migration=True) == ['helper (line 11): no docstring']

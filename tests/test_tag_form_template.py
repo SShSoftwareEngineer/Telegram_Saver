@@ -1,7 +1,7 @@
 """
-Tests of the tag form of the database tab (`db_detail_tags.html`): the "Message Tags" list is filled automatically and has
-no clear button, the other clear buttons and the "Update tag" buttons also clear the hidden old tag name, so a stale old
-name is never renamed.
+Tests of the tag form of the database tab (`db_detail_tags.html`): the "Message Tags" list is filled automatically and
+has no clear button, the other clear buttons and the "Update tag" buttons also clear the hidden old tag name, so a stale
+old name is never renamed.
 Тесты формы тегов вкладки БД (`db_detail_tags.html`): список «Message Tags» заполняется автоматически и не имеет кнопки
 очистки, остальные кнопки очистки и кнопки «Update tag» очищают и скрытое старое имя тега, поэтому устаревшее старое имя
 не переименовывается.
@@ -17,12 +17,18 @@ CLEAR_CALL = re.compile(r'onclick="((?:(?!onclick=)[^"])*?clearFormFields\(\[([^
 
 
 def page_text(client: TestClient) -> str:
-    """The page with the HTML entities in attributes decoded like a browser does / Страница с декодированными сущностями"""
+    """
+    The page with the HTML entities in attributes decoded like a browser does
+    Страница с декодированными сущностями
+    """
     return html.unescape(client.get('/').text)
 
 
 def all_clear_calls(page: str) -> list[list[str]]:
-    """The ID lists of all `clearFormFields([...])` calls of the tag form / Списки ID всех вызовов очистки формы тегов"""
+    """
+    The ID lists of all `clearFormFields([...])` calls of the tag form
+    Списки ID всех вызовов очистки формы тегов
+    """
     start = page.index(f'id="{CFG.old_tag_name}"')
     return [re.findall(r"'([^']+)'", ids) for _, ids in CLEAR_CALL.findall(page[start:])]
 

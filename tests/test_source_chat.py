@@ -1,6 +1,6 @@
 """
-Tests of the source chat of the messages of "Saved Messages" (F12): the search of the chat in `fwd_from`, the titles, the
-filter on the Telegram tab and on the database tab, saving to the database. Telegram is a fake object.
+Tests of the source chat of the messages of "Saved Messages" (F12): the search of the chat in `fwd_from`, the titles,
+the filter on the Telegram tab and on the database tab, saving to the database. Telegram is a fake object.
 Тесты чата-источника сообщений «Избранного» (F12): определение чата по `fwd_from`, названия, фильтр на вкладке
 Telegram и на вкладке БД, сохранение в БД. Telegram - заглушка.
 """
@@ -118,8 +118,8 @@ def make_handler(messages: list, entity_titles: dict[int, str] | None = None) ->
     return handler
 
 
-@pytest.fixture
-def forwarded_messages() -> list:
+@pytest.fixture(name='forwarded_messages')
+def fixture_forwarded_messages() -> list:
     """Saved messages: from a known group, twice from a channel, from an unknown user, hidden author, own"""
     return [make_message(1, fwd(saved_from_peer=PeerChat(chat_id=555))),
             make_message(2, fwd(saved_from_peer=PeerChannel(channel_id=1234567891))),
@@ -246,8 +246,8 @@ def add_forwarded(db_handler: DatabaseHandler, number: int, chat_id: int | None,
     return grouped_id
 
 
-@pytest.fixture
-def forwarded_in_db(db_handler: DatabaseHandler, tg_handler: SimpleNamespace) -> list[str]:
+@pytest.fixture(name='forwarded_in_db')
+def fixture_forwarded_in_db(db_handler: DatabaseHandler, tg_handler: SimpleNamespace) -> list[str]:
     """The groups: two of the channel (renamed), one of a hidden author, one of an unknown chat, one own; the account
     of the user is the owner of "Saved Messages" (the source filter works only for it)"""
     tg_handler.me.id = ME
@@ -258,7 +258,8 @@ def forwarded_in_db(db_handler: DatabaseHandler, tg_handler: SimpleNamespace) ->
             add_forwarded(db_handler, 5, None, None)]
 
 
-def test_database_lists_the_sources(db_handler: DatabaseHandler, forwarded_in_db: list[str]):
+@pytest.mark.usefixtures('forwarded_in_db')
+def test_database_lists_the_sources(db_handler: DatabaseHandler):
     """Every source once, the newest title of a renamed chat, an unknown title shows the ID, own messages are not a
     source; the HTML options are escaped"""
     assert [(source.chat_id, source.title) for source in db_handler.get_source_list()] == [
@@ -266,7 +267,8 @@ def test_database_lists_the_sources(db_handler: DatabaseHandler, forwarded_in_db
     assert [source.label for source in db_handler.get_source_list()] == ['Chat 77', 'Hidden Bob', 'News']
 
 
-def test_database_sources_go_by_the_newest_forwarding(db_handler: DatabaseHandler, forwarded_in_db: list[str]):
+@pytest.mark.usefixtures('forwarded_in_db')
+def test_database_sources_go_by_the_newest_forwarding(db_handler: DatabaseHandler):
     """A chat forwarded from again moves to the top of the list (as in Telegram), the order is not by title"""
     add_forwarded(db_handler, 9, CHANNEL, 'News')
     assert [source.label for source in db_handler.get_source_list()] == ['News', 'Chat 77', 'Hidden Bob']
@@ -294,8 +296,8 @@ def test_database_details_show_the_source(db_handler: DatabaseHandler, forwarded
     assert db_handler.get_message_detail(forwarded_in_db[4])['source_title'] == ''
 
 
-def test_database_source_filter_works_only_for_saved_messages_alone(client: TestClient, db_handler: DatabaseHandler,
-                                                                     forwarded_in_db: list[str]):
+@pytest.mark.usefixtures('forwarded_in_db')
+def test_database_source_filter_works_only_for_saved_messages_alone(client: TestClient, db_handler: DatabaseHandler):
     """The source exists only in "Saved Messages": with no chat chosen, or with other chats too, a stale choice of the
     hidden select is ignored (it must not hide the messages of the other chats)"""
     dialog_select = forms.db_message_filter.dialog_select
@@ -322,7 +324,8 @@ def test_database_details_header_shows_the_source_instead_of_the_dialog(client: 
     assert 'Saved' in ui(client.get(f'/db_details/{forwarded_in_db[4]}'))['db_details']
 
 
-def test_telegram_details_header_shows_the_source_instead_of_the_dialog(client: TestClient, tg_handler: SimpleNamespace):
+def test_telegram_details_header_shows_the_source_instead_of_the_dialog(client: TestClient,
+                                                                        tg_handler: SimpleNamespace):
     """The same in the Telegram details: the source, else the dialog"""
     details = {'dialog_id': ME, 'dialog_title': 'Saved Messages', 'message_group_id': f'{ME}_1',
                'date': datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc), 'html': 'Hi', 'files': [],
@@ -335,8 +338,8 @@ def test_telegram_details_header_shows_the_source_instead_of_the_dialog(client: 
     assert 'Saved Messages' in ui(client.get(f'/tg_details/{ME}/{ME}_1'))['tg_details']
 
 
-def test_database_source_filter_is_one_line_and_keeps_the_choice(client: TestClient, db_handler: DatabaseHandler,
-                                                                  forwarded_in_db: list[str]):
+@pytest.mark.usefixtures('forwarded_in_db')
+def test_database_source_filter_is_one_line_and_keeps_the_choice(client: TestClient, db_handler: DatabaseHandler):
     """The filter above the list is a single select with the "all" item, newest forwarding first, applying at once;
     the chosen source stays chosen when the page is drawn again; no sources, no filter"""
     page = client.get('/').text

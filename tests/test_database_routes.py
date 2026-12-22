@@ -30,8 +30,8 @@ ALL_TAGS = forms.db_detail_tags.all_detail_tags
 CHECKBOX = forms.db_checkbox_list.db_checkbox_list
 
 
-@pytest.fixture(autouse=True)
-def fresh_state(db_handler: DatabaseHandler) -> None:
+@pytest.fixture(name='fresh_state', autouse=True)
+def fixture_fresh_state(db_handler: DatabaseHandler) -> None:
     """
     The filter and the current state are class attributes of the handler (shared between tests): give this test its own
     Фильтр и текущее состояние - атрибуты класса обработчика (общие для тестов): даем этому тесту собственные
@@ -258,7 +258,8 @@ def test_export_json_without_source_has_nulls(client: TestClient, db_handler: Da
     add_dialog(db_handler.session, 1, 'First chat')
     grouped_id = add_group(db_handler.session, 1, 1, 'Text')
     client.post('/db_export_selected_messages', data=checkbox(grouped_id))
-    message = json.loads(next((work_dir / ProjectDirs.export_dir).glob('*.json')).read_text(encoding='utf-8'))['messages'][0]
+    export_file = next((work_dir / ProjectDirs.export_dir).glob('*.json'))
+    message = json.loads(export_file.read_text(encoding='utf-8'))['messages'][0]
     assert message['source_chat_id'] is None and message['source_chat_title'] is None and message['files'] == []
 
 
@@ -303,8 +304,8 @@ def test_export_and_delete_nothing_selected(client: TestClient, work_dir: Path):
 # Deletion / Удаление
 # ----------------------------------------------------------------------------------------------------------------------
 
-@pytest.fixture
-def two_groups(db_handler: DatabaseHandler) -> tuple[str, str]:
+@pytest.fixture(name='two_groups')
+def fixture_two_groups(db_handler: DatabaseHandler) -> tuple[str, str]:
     """The first group (dialog 1) has the tags 'only-first' and 'shared' and a file, the second (dialog 2) has the
     tag 'shared' / Первая группа (диалог 1): теги 'only-first' и 'shared' и файл, вторая (диалог 2): тег 'shared'"""
     session = db_handler.session
@@ -347,7 +348,8 @@ def test_delete_selected_group_with_tags(client: TestClient, db_handler: Databas
     assert db_handler.current_state.selected_message_group_id == ''
 
 
-def test_delete_nothing_selected(client: TestClient, db_handler: DatabaseHandler, two_groups: tuple[str, str]):
+@pytest.mark.usefixtures('two_groups')
+def test_delete_nothing_selected(client: TestClient, db_handler: DatabaseHandler):
     """Without marked messages nothing is deleted"""
     response = client.post('/db_delete_selected_from_database')
     assert response.status_code == 200
@@ -403,8 +405,8 @@ def make_media_file(work_dir: Path, file_path: str) -> Path:
     return path
 
 
-@pytest.fixture
-def three_groups_with_files(db_handler: DatabaseHandler, work_dir: Path) -> tuple[str, str, str]:
+@pytest.fixture(name='three_groups_with_files')
+def fixture_three_groups_with_files(db_handler: DatabaseHandler, work_dir: Path) -> tuple[str, str, str]:
     """Dialog 'chat': the groups 1 and 2 are of the same date (one directory), the group 3 is of another date"""
     session = db_handler.session
     add_dialog(session, 1, 'chat')
@@ -430,7 +432,7 @@ def test_delete_removes_files_and_empty_directories(client: TestClient, three_gr
     assert not (media / 'chat' / '2026-01-02').exists()
 
     assert client.post('/db_delete_selected_from_database', data=checkbox(second)).status_code == 200
-    assert media.is_dir() and list(media.iterdir()) == []
+    assert media.is_dir() and not list(media.iterdir())
 
 
 def test_delete_reports_deleted_files_in_status_bar(client: TestClient, three_groups_with_files: tuple[str, str, str]):
@@ -461,7 +463,8 @@ def test_delete_file_error_does_not_fail_the_request(client: TestClient, db_hand
     assert response.status_code == 200
     assert db_handler.session.query(DbMessageGroup).filter_by(grouped_id=first).count() == 0
     assert (work_dir / ProjectDirs.media_dir / 'chat' / '2026-01-01' / 'a.jpg').is_file()
-    assert any('File was not deleted: chat/2026-01-01/a.jpg: busy' in line for line in status_messages.report_list or [])
+    expected = 'File was not deleted: chat/2026-01-01/a.jpg: busy'
+    assert any(expected in line for line in status_messages.report_list or [])
 
 
 def test_delete_without_files_reports_nothing_about_files(client: TestClient, db_handler: DatabaseHandler):

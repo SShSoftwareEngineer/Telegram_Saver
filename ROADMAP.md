@@ -944,6 +944,17 @@ _Перенесено из этапа 10 механически, номера и
   `DbDialog.message_groups` и `DbDialogType.dialogs` были объявлены одиночными связями, и прочтение их перед
   добавлением записи приводило к ошибке `NOT NULL`; теперь это списки, тест - `tests/test_db_relationships.py`.
   Замечания `pylint` по тестам - отдельным шагом.
+  (9) Замечания `pylint` в тестах (268, из них 155 - из-за устройства фикстур pytest). Решение пользователя:
+  `redefined-outer-name` - фикстуры объявляются как `@pytest.fixture(name='x')` с функцией `fixture_x`;
+  `unused-argument` - фикстура ради действия подключается через `pytest.mark.usefixtures` (в фикстурах -
+  `request.getfixturevalue`), а не параметром; нет docstring - дописать двуязычные (а не `no-docstring-rgx`); ошибки
+  E1101/E1120/E1123 (pylint считает `date_from` строкой из-за setter) - `assert isinstance(..., datetime)`; остальное
+  правится кодом; `disable` только у помощника `add_message` в `test_maintenance_route.py`, с пояснением.
+  ВЫПОЛНЕНО. `pylint` по тестам без замечаний (10.00/10), 634 теста проходят. Отличия от решения: у фикстур, уже
+  включенных через `autouse` (например `work_dir`), параметр просто убран; `assert isinstance` для E1101/E1120/E1123 не
+  помог (`pylint` не сужает тип), поэтому в `test_date_filters.py` и `test_dates_utc.py` методы вызываются у класса
+  (`datetime.utcoffset(value)`, `datetime.time(value)`) с комментарием. В F24 остался только `get_message_file_info`
+  (до F25).
   Не выбрано: пороги `max-locals` и т. п. в `pyproject.toml` (это те же отключения).
 
 - [ ] F25. Определение типа вложения Telegram через готовые свойства Telethon (идея из обсуждения шага 6 прохода 2 F21).

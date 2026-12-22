@@ -84,14 +84,15 @@ def seed_old_database(database_file: Path) -> None:
         connection.commit()
 
 
-def test_migrations_agree_with_the_models(work_dir: Path):
+def test_migrations_agree_with_the_models():
     """All the migrations from scratch give exactly the schema of the models (a model change needs a migration)"""
     database_file = Path(ProjectDirs.data_base_file)
     migrate_to(database_file, 'head')
     assert schema_differences(database_file) == []
 
 
-def test_new_database_gets_the_latest_revision(db_handler: DatabaseHandler):
+@pytest.mark.usefixtures('db_handler')
+def test_new_database_gets_the_latest_revision():
     """A new database is created from the models, marked as the latest revision and equal to the migrations' schema"""
     database_file = Path(ProjectDirs.data_base_file)
     assert read_revision(database_file) == head_revision()
@@ -100,7 +101,7 @@ def test_new_database_gets_the_latest_revision(db_handler: DatabaseHandler):
     assert not list((Path(ProjectDirs.data_base_dir) / 'backup').glob('*before_migration*'))
 
 
-def test_old_database_is_marked_and_migrated_with_a_backup(work_dir: Path):
+def test_old_database_is_marked_and_migrated_with_a_backup():
     """A database of the time before the migrations (no `alembic_version`) is migrated: data stays, backup is made"""
     database_file = Path(ProjectDirs.data_base_file)
     migrate_to(database_file, BASELINE_REVISION)
@@ -138,7 +139,7 @@ def test_old_database_is_marked_and_migrated_with_a_backup(work_dir: Path):
         assert 'unavailable_reason' not in [row[1] for row in connection.execute('PRAGMA table_info(files)')]
 
 
-def test_latest_revision_is_not_touched(work_dir: Path):
+def test_latest_revision_is_not_touched():
     """A database already at the latest revision is neither migrated nor backed up at the start"""
     DatabaseHandler().engine.dispose()  # Creates the database / Создает базу данных
     database_file = Path(ProjectDirs.data_base_file)
@@ -151,7 +152,7 @@ def test_latest_revision_is_not_touched(work_dir: Path):
     assert modified <= database_file.stat().st_mtime_ns
 
 
-def test_unknown_revision_stops_the_start(work_dir: Path):
+def test_unknown_revision_stops_the_start():
     """A database of a newer application version (an unknown revision) is not touched: the start fails with an error"""
     DatabaseHandler().engine.dispose()
     with closing(sqlite3.connect(ProjectDirs.data_base_file)) as connection:

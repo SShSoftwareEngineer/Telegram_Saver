@@ -45,8 +45,8 @@ def _static_files(mount_name: str) -> StaticFiles:
     raise LookupError(f'No static files mount named {mount_name}')
 
 
-@pytest.fixture(autouse=True)
-def work_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+@pytest.fixture(name='work_dir', autouse=True)
+def fixture_work_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """
     Temporary working directory with the folders the application expects.
     Временная рабочая директория с папками, которые ожидает приложение.
@@ -79,8 +79,8 @@ def work_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path
 
 
-@pytest.fixture
-def tg_handler() -> Iterator[SimpleNamespace]:
+@pytest.fixture(name='tg_handler')
+def fixture_tg_handler() -> Iterator[SimpleNamespace]:
     """
     Fake TelegramHandler with the attributes the templates and lifespan use. It replaces the cached handler, so
     `get_tg_handler()` returns it and never creates a real client.
@@ -110,8 +110,8 @@ def tg_handler() -> Iterator[SimpleNamespace]:
     telegram_handler.TG_HANDLER_HOLDER.reset()
 
 
-@pytest.fixture
-def db_handler(work_dir: Path) -> Iterator[DatabaseHandler]:
+@pytest.fixture(name='db_handler')
+def fixture_db_handler() -> Iterator[DatabaseHandler]:
     """
     Real DatabaseHandler on a temporary SQLite file (created relative to the temporary working directory).
     Настоящий DatabaseHandler на временном файле SQLite (создается относительно временной рабочей директории).
@@ -126,21 +126,25 @@ def db_handler(work_dir: Path) -> Iterator[DatabaseHandler]:
     handler.engine.dispose()
 
 
-@pytest.fixture
-def client(tg_handler: SimpleNamespace, db_handler: DatabaseHandler) -> Iterator[TestClient]:
+@pytest.fixture(name='client')
+def fixture_client(request: pytest.FixtureRequest) -> Iterator[TestClient]:
     """
     TestClient inside `with`: the application lifespan runs. Server exceptions are re-raised into the test.
     TestClient внутри `with`: выполняется lifespan приложения. Исключения сервера пробрасываются в тест.
     """
+    request.getfixturevalue('tg_handler')
+    request.getfixturevalue('db_handler')
     with TestClient(app, base_url=BASE_URL) as test_client:
         yield test_client
 
 
-@pytest.fixture
-def error_client(tg_handler: SimpleNamespace, db_handler: DatabaseHandler) -> Iterator[TestClient]:
+@pytest.fixture(name='error_client')
+def fixture_error_client(request: pytest.FixtureRequest) -> Iterator[TestClient]:
     """
     TestClient that returns the 500 response instead of re-raising the exception (to test the error handlers).
     TestClient, который возвращает ответ 500 вместо повторного выброса исключения (для проверки обработчиков ошибок).
     """
+    request.getfixturevalue('tg_handler')
+    request.getfixturevalue('db_handler')
     with TestClient(app, base_url=BASE_URL, raise_server_exceptions=False) as test_client:
         yield test_client

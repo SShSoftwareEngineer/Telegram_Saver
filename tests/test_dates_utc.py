@@ -168,7 +168,9 @@ def test_filter_dates_are_aware():
     message_filter = TgMessageSortFilter()
     message_filter.set_default_filters()
     date_from = message_filter.date_from
-    assert date_from is not None and date_from.tzinfo is not None
+    # The methods are called on the class: pylint takes the value for a string, as the setter of the property takes one
+    # Методы вызываются у класса: pylint считает значение строкой, так как сеттер свойства принимает строку
+    assert isinstance(date_from, datetime) and datetime.utcoffset(date_from) is not None
     parsed = parse_date_string('2026-01-15')
     assert parsed is not None and parsed.tzinfo is not None
     assert parsed.replace(tzinfo=None) == datetime(2026, 1, 15)  # local midnight / локальная полночь
