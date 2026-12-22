@@ -10,7 +10,6 @@ Work with Telegram (Telethon): the handler of the client (the models are in `tg_
 import logging
 import shutil
 from asyncio import Semaphore, gather, new_event_loop, run_coroutine_threadsafe
-from mimetypes import guess_extension
 from sys import maxsize
 from threading import Event, Thread, current_thread
 from typing import Any, Callable, Coroutine, cast
@@ -19,9 +18,8 @@ from pathlib import Path
 from telethon.errors import RPCError
 from telethon.tl.custom import Message
 from telethon.tl.functions.messages import GetDialogFiltersRequest
-from telethon.tl.types import (MessageMediaPhoto, MessageMediaDocument, PhotoSize, PhotoCachedSize, PhotoStrippedSize,
-                               PhotoSizeProgressive, MessageMediaWebPage, Document, Photo, DialogFilter,
-                               DialogFilterChatlist)
+from telethon.tl.types import (MessageMediaPhoto, PhotoSize, PhotoCachedSize, PhotoStrippedSize, PhotoSizeProgressive,
+                               MessageMediaWebPage, DialogFilter, DialogFilterChatlist)
 from telethon import TelegramClient
 from telethon.utils import get_display_name
 from dotenv import dotenv_values
@@ -61,6 +59,101 @@ def make_progress_reporter(operation: str) -> Callable[[int, int], None]:
             status_messages.mess_update(operation, '', progress=f'{percent}%')
 
     return show_progress
+
+
+# The types of the documents by the first part of their MIME type, the others are unknown. A new type is a line here and
+# a member of `MessageFileTypes`
+# Типы документов по первой части MIME-типа, остальные неизвестны. Новый тип - это строка здесь и член
+# `MessageFileTypes`
+_DOCUMENT_TYPES = {'image': MessageFileTypes.IMAGE, 'audio': MessageFileTypes.AUDIO, 'video': MessageFileTypes.VIDEO}
+# The MIME type that says nothing about the content: the extension is taken from the file name
+# MIME-тип, который ничего не говорит о содержимом: расширение берется из имени файла
+_GENERIC_MIME_TYPE = 'application/octet-stream'
+
+
+def _get_file_type(message: Message, thumbnail: bool) -> MessageFileTypes | None:
+    """
+    The type of the file of a message. The photo of a web preview is a `WEBPAGE` picture; a web preview with a document
+    only has the type of the document.
+    Тип файла сообщения. Фото веб-превью - картинка `WEBPAGE`; у веб-превью только с документом - тип документа.
+
+    Args:
+        message: Telegram message that has a file
+        thumbnail: the type of the thumbnail of the document is asked for
+    Returns:
+        the file type, or None if the thumbnail is asked for and the message has none
+    """
+    document = message.document
+    if thumbnail:
+        return MessageFileTypes.THUMBNAIL if document and document.thumbs else None
+    if isinstance(message.media, MessageMediaPhoto):
+        return MessageFileTypes.PHOTO
+    if isinstance(message.media, MessageMediaWebPage) and message.photo:
+        return MessageFileTypes.WEBPAGE
+    if document:
+        return _DOCUMENT_TYPES.get(document.mime_type.split('/')[0], MessageFileTypes.UNKNOWN)
+    return MessageFileTypes.UNKNOWN
+
+
+def _get_file_extension(message: Message, file_type: MessageFileTypes) -> str:
+    """
+    The extension of the file: by its MIME type, else from its name, else the default one of the type
+    Расширение файла: по MIME-типу, иначе из имени файла, иначе расширение типа по умолчанию
+
+    Args:
+        message: Telegram message that has a file
+        file_type: the type of the file
+    Returns:
+        the extension with the dot
+    """
+    # The thumbnail is a JPEG picture whatever the document is / Миниатюра - картинка JPEG, каким бы ни был документ
+    if file_type == MessageFileTypes.THUMBNAIL:
+        return file_type.default_ext
+    extension = message.file.ext
+    if message.file.mime_type == _GENERIC_MIME_TYPE:
+        extension = Path(message.file.name or '').suffix or extension
+    return extension or file_type.default_ext
+
+
+def _get_image_size(images: list) -> int:
+    """
+    Defines the maximum possible image size in a list of the sizes of a thumbnail
+    Определяет максимальный из возможных размер изображения в списке размеров миниатюры
+
+    Args:
+        images: specified image list
+    Returns:
+        maximum image size
+    """
+    max_image_size = 0
+    for image in images:
+        if isinstance(image, PhotoSize):
+            max_image_size = max(image.size, max_image_size)
+        elif isinstance(image, (PhotoCachedSize, PhotoStrippedSize)):
+            max_image_size = max(len(image.bytes), max_image_size)
+        elif isinstance(image, PhotoSizeProgressive):
+            max_image_size = max([*image.sizes, max_image_size])
+    return max_image_size
+
+
+def _get_file_size(message: Message, file_type: MessageFileTypes) -> int:
+    """
+    The size of the file in bytes, 0 if it is unknown (such a file is not downloaded)
+    Размер файла в байтах, 0 если он неизвестен (такой файл не загружается)
+
+    Args:
+        message: Telegram message that has a file
+        file_type: the type of the file
+    Returns:
+        the size of the file
+    """
+    if file_type == MessageFileTypes.THUMBNAIL:
+        return _get_image_size(message.document.thumbs)
+    # A service message (a new photo of the chat) has a file, but `download_media` cannot download it
+    # У служебного сообщения (новое фото чата) есть файл, но `download_media` не может его загрузить
+    if message.media is None:
+        return 0
+    return message.file.size or 0
 
 
 class ProfileAccountError(RuntimeError):
@@ -699,9 +792,8 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         status_messages.mess_update(operation, 'Downloaded')
         return details
 
-    def get_message_file_info(self, dialog_id: int, message_group: TgMessageGroup,
-                              # pylint: disable=too-many-statements, too-many-branches
-                              message: Message, thumbnail: bool) -> TgFile | None:
+    def get_message_file_info(self, dialog_id: int, message_group: TgMessageGroup, message: Message,
+                              thumbnail: bool) -> TgFile | None:
         """
         Defining the message file type, its extension and size, creating a path to the file
         Определение типа файла сообщения, его расширения и размера, формирование пути к файлу
@@ -712,76 +804,23 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
             message: Telegram message object
             thumbnail: flag for getting thumbnail information
         Returns:
-            message file object
+            message file object, or None if there is no file (or no thumbnail of it, if `thumbnail`)
         """
-        def get_image_size(images: list) -> int:
-            """
-            Defines the maximum possible image size in a message
-            Определяет максимальный из возможных размер изображения в сообщении
-
-            Args:
-                images: specified image list
-            Returns:
-                maximum image size
-            """
-            max_image_size = 0
-            for image in images:
-                if isinstance(image, PhotoSize):
-                    max_image_size = max(image.size, max_image_size)
-                elif isinstance(image, (PhotoCachedSize, PhotoStrippedSize)):
-                    max_image_size = max(len(image.bytes), max_image_size)
-                elif isinstance(image, PhotoSizeProgressive):
-                    max_image_size = max([*image.sizes, max_image_size])
-            return max_image_size
-
         if not message.file:
             return None
-        mess_doc = message.media.document if isinstance(message.media, MessageMediaDocument) else None
-        # Define the file type from MessageFileTypes / Определяем тип файла из MessageFileTypes
-        file_type = MessageFileTypes.UNKNOWN
-        if isinstance(message.media, MessageMediaPhoto):
-            file_type = MessageFileTypes.PHOTO
-        elif isinstance(message.media, MessageMediaWebPage):
-            file_type = MessageFileTypes.WEBPAGE
-        elif isinstance(mess_doc, Document):
-            if mess_doc.mime_type.startswith('image/'):
-                file_type = MessageFileTypes.IMAGE
-            elif mess_doc.mime_type.startswith('audio/'):
-                file_type = MessageFileTypes.AUDIO
-            elif mess_doc.mime_type.startswith('video/') and not thumbnail:
-                file_type = MessageFileTypes.VIDEO
-            elif thumbnail and mess_doc.thumbs:
-                file_type = MessageFileTypes.THUMBNAIL
-        # Define file extension / Определяем расширение файла
-        if file_type == MessageFileTypes.UNKNOWN:
-            file_ext = getattr(message.file, 'ext', None)
-            if file_ext is None and isinstance(mess_doc, Document):
-                file_ext = guess_extension(mess_doc.mime_type)
-            if file_ext is None:
-                file_ext = MessageFileTypes.UNKNOWN.default_ext
-        else:
-            file_ext = file_type.default_ext
-        # Getting file size / Получаем размер файла
-        file_size = 0
-        if isinstance(message.media, MessageMediaPhoto):
-            if isinstance(message.media.photo, Photo):
-                file_size = get_image_size(message.media.photo.sizes)
-        elif isinstance(message.media, MessageMediaWebPage):
-            web_photo = getattr(message.media.webpage, 'photo', None)
-            if isinstance(web_photo, Photo):
-                file_size = get_image_size(web_photo.sizes)
-        elif isinstance(message.media, MessageMediaDocument):
-            if isinstance(message.media.document, Document):
-                if thumbnail and message.media.document.thumbs:
-                    file_size = get_image_size(message.media.document.thumbs)
-                else:
-                    file_size = message.media.document.size
+        file_type = _get_file_type(message, thumbnail)
+        if file_type is None:
+            return None
+        file_ext = _get_file_extension(message, file_type)
+        file_size = _get_file_size(message, file_type)
         # Get the file description / Получаем описание файла
         # The description is kept as plain text and as safe HTML (escaped text, a link with a checked address)
         # Описание хранится как обычный текст и как безопасный HTML (экранированный текст, ссылка с проверенным адресом)
         # The same builder as for the media without a file (`TgMessageGroup.add_message`)
         # Тот же построитель, что и для медиа без файла (`TgMessageGroup.add_message`)
-        description, description_html = describe_media(message.media) or ('', '')
+        # The thumbnail is the second file of the same message: its description is in the group already
+        # Миниатюра - второй файл того же сообщения: его описание в группе уже есть
+        description, description_html = ('', '') if thumbnail else describe_media(message.media) or ('', '')
         # Creating TgFile object / Создаем объект TgFile
         tg_file = TgFile(dialog_id=dialog_id, message_grouped_id=message_group.grouped_id,
                          message=message, message_id=message.id,
@@ -843,7 +882,10 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
             # Create the appropriate directories, if necessary, and download the file
             # Создаем соответствующие директории, при необходимости, и загружаем файл
             target_path.parent.mkdir(parents=True, exist_ok=True)
-            downloading_param['message'] = tg_file.message
+            # `download_media` takes the document of a web page rather than its photo: the photo is given itself
+            # Из веб-страницы `download_media` берет документ, а не фото: передаем само фото
+            downloading_param['message'] = (tg_file.message.photo if tg_file.file_type == MessageFileTypes.WEBPAGE
+                                            else tg_file.message)
             downloading_param['file'] = target_path
             if tg_file.file_type == MessageFileTypes.THUMBNAIL:
                 downloading_param['thumb'] = -1

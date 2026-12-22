@@ -458,19 +458,15 @@ class DatabaseHandler:
         query_result = bool(self.session.execute(stmt).scalars().first())
         return query_result
 
-    def get_file_list_by_extension(self, file_ext: list) -> list[str]:
+    def get_file_paths(self) -> list[str]:
         """
-        Gets a list of files with specified extensions from the database
-        Получает из базы данных список файлов с заданными расширениями
+        Gets the paths of all files of the database
+        Получает из базы данных пути всех файлов
 
-        Args:
-            file_ext: list of file extensions
         Returns:
             list of file paths
         """
-        stmt = select(DbFile.file_path).filter(or_(*[DbFile.file_path.endswith(ext) for ext in file_ext]))
-        query_result = self.session.execute(stmt).scalars().all()
-        return list(query_result)
+        return list(self.session.execute(select(DbFile.file_path)).scalars().all())
 
     def get_file_by_local_path(self, local_path: str) -> dict[str, Any] | None:
         """

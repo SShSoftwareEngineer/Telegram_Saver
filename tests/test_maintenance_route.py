@@ -252,8 +252,8 @@ def test_maintenance_reports_files_without_records_and_deletes_nothing(client: T
     kept = make_media_file(work_dir, 'chat/2026-01-01/kept.jpg')
     orphan = make_media_file(work_dir, 'chat/2026-01-01/a&b.jpg', size=2048)
     video = make_media_file(work_dir, 'old/clip.mp4', size=3 * 2 ** 20)
-    # not a synchronized extension
-    # расширение не синхронизируется
+    # A file of any extension is synchronized
+    # Сверяется файл с любым расширением
     other = make_media_file(work_dir, 'chat/2026-01-01/notes.txt')
     empty_dir = work_dir / ProjectDirs.media_dir / 'empty'
     empty_dir.mkdir()
@@ -261,11 +261,21 @@ def test_maintenance_reports_files_without_records_and_deletes_nothing(client: T
     assert client.post('/db_database_maintenance').status_code == 200
 
     lines = report()
-    assert any('Local files without a record in the database: 2 (3.00 MB)' in line for line in lines)
+    assert any('Local files without a record in the database: 3 (3.00 MB)' in line for line in lines)
     assert any('chat/2026-01-01/a&b.jpg (2.0 KB)' in line for line in lines)
     assert any('old/clip.mp4 (3.00 MB)' in line for line in lines)
-    assert not any('kept.jpg' in line or 'notes.txt' in line for line in lines)
+    assert any('chat/2026-01-01/notes.txt' in line for line in lines)
+    assert not any('kept.jpg' in line for line in lines)
     assert all(path.exists() for path in (kept, orphan, video, other, empty_dir))
+
+
+def test_maintenance_downloads_a_missing_file_of_any_extension(client: TestClient, db_handler: DatabaseHandler,
+                                                              download_mock: MagicMock):
+    """The extension of an attachment depends on its content: a lost audio file or document is downloaded too"""
+    add_message(db_handler, 1, 'chat', ('chat/2026-01-01/voice.ogg', 'chat/2026-01-01/book.fb2'))
+    client.post('/db_database_maintenance')
+    paths = [file['file_path'] for file in download_mock.call_args.args[0]]
+    assert sorted(paths) == ['chat/2026-01-01/book.fb2', 'chat/2026-01-01/voice.ogg']
 
 
 def test_maintenance_without_orphan_files_reports_zero(client: TestClient, db_handler: DatabaseHandler,

@@ -73,17 +73,6 @@ def _format_size(size: int) -> str:
     return f'{size / 2 ** 20:.2f} MB' if size >= 2 ** 20 else f'{size / 2 ** 10:.1f} KB'
 
 
-# The extensions of the files that maintenance synchronizes: the database stores the paths relative to the media
-# directory
-# Расширения файлов, которые синхронизирует сервисное обслуживание: в базе данных пути хранятся относительно директории
-# медиа
-_SYNC_EXTENSIONS = [
-    MessageFileTypes.IMAGE.default_ext,  # '.jpg'
-    MessageFileTypes.VIDEO.default_ext,  # '.mp4'
-    MessageFileTypes.CONTENT.default_ext  # '.html'
-]
-
-
 def _sync_local_files(request: Request, db_handler: DatabaseHandler, media_dir: Path) -> list[str]:
     """
     Steps 1 and 1a of the maintenance: compares the files of the database with the local files, reports the local files
@@ -99,9 +88,10 @@ def _sync_local_files(request: Request, db_handler: DatabaseHandler, media_dir: 
         The sorted paths of the files that are in the database but not in the local file system (the HTML files that
         could not be restored are among them)
     """
-    database_files = set(db_handler.get_file_list_by_extension(_SYNC_EXTENSIONS))
-    local_files = {path.relative_to(media_dir).as_posix() for ext in _SYNC_EXTENSIONS
-                   for path in media_dir.rglob(f'*{ext}') if path.is_file()}
+    # All files, whatever the extension is: it depends on the content of the attachment
+    # Все файлы с любым расширением: оно зависит от содержимого вложения
+    database_files = set(db_handler.get_file_paths())
+    local_files = {path.relative_to(media_dir).as_posix() for path in media_dir.rglob('*') if path.is_file()}
     # 1. Local files without a record in the database: only report them, with sizes, to delete manually
     # 1. Локальные файлы без записи в базе данных: только сообщаем о них с размерами, для ручного удаления
     orphan_files = sorted(local_files - database_files)
