@@ -76,6 +76,12 @@ disallow_untyped_defs = false
 module = "telethon.*"
 ignore_missing_imports = true
 
+# The optional library of `tools/telegram_qr_login.py`: it is not a dependency of the project, neither are its stubs
+# Необязательная библиотека `tools/telegram_qr_login.py`: она не входит в зависимости проекта, как и ее аннотации
+[[tool.mypy.overrides]]
+module = "qrcode"
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Project modules (config, web, telegram_handler...) are in the repository root
