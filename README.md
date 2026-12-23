@@ -43,7 +43,10 @@ The data is invented.
 - **Clean up "Saved Messages"**: delete the checked messages from Telegram, or save them first and then delete
 - **Tags**: add, remove and rename tags for the checked messages, rename a tag in all messages, sort the tag list,
   pick several tags at once for the tag filter
-- **Export**: selected messages to a standalone HTML page and a JSON file with copied media files
+- **Export**: selected messages to one HTML page and a JSON file with copied media files
+- **Read without the application**: every saved message gets its own HTML page, and an export makes one too; copy a page
+  together with its media files (the folder of a saved message; for an export, the HTML file and the folder with the
+  date) and open it in a browser on another device
 - **Maintenance**: report of media files without database records, recreation of lost message HTML files, re-download
   of missing files (up to 100 per run), database backup (also made at the start if the newest copy is older than 14
   days; the latest 10 copies are kept)
