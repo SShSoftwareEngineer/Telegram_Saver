@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from config import DialogTypes, GlobalConst, MessageFileTypes, ProjectDirs
 from telegram_handler import TelegramHandler
 from tg_models import DOWNLOAD_AUTO, DOWNLOAD_BUTTON, DOWNLOAD_CONFIRM, DOWNLOAD_NONE, TgFile
-from utils import status_messages
+from utils import format_file_size, status_messages
 from tests.helpers import ui
 from tests.test_save_route import CHECKBOX, DIALOG_ID, make_group
 from tests.test_telegram_routes import CHANNEL_ID, make_details
@@ -273,3 +273,6 @@ def test_saving_skips_a_big_file_unless_it_is_in_the_cache(client: TestClient, t
     report = '\n'.join(status_messages.report_list or [])
     assert 'chat/big.zip skipped' in report and 'Download anyway' in report
     assert 'chat/cached.zip skipped' not in report
+    # Where each file came from and its size / Откуда взят каждый файл и его размер
+    assert f'{small.file_path} ({format_file_size(small.size)}) downloaded from Telegram' in report
+    assert f'chat/cached.zip ({format_file_size(cached.size)}) taken from the cache' in report

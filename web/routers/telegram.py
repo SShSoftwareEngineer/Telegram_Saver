@@ -258,9 +258,17 @@ def _download_group_files(tg_handler: TelegramHandler, tg_message_group: TgMessa
                           f'limit of {format_file_size(GlobalConst.button_download_size)} '
                           f'(use "Download anyway" before saving)')
         else:
+            # Where the file is taken from: it is asked before the download, which changes the answer
+            # Откуда берется файл: спрашиваем до загрузки, после нее ответ будет другим
+            if tg_file.is_exists():
+                source = 'already in the media directory'
+            elif tg_file.is_cached():
+                source = 'taken from the cache'
+            else:
+                source = 'downloaded from Telegram'
             downloading_result = tg_handler.download_message_file(
                 tg_file, progress_callback=make_progress_reporter('Downloading files'))
-            report_msg = f'{tg_file.file_path} downloaded successfully' \
+            report_msg = f'{tg_file.file_path} ({format_file_size(tg_file.size)}) {source}' \
                 if downloading_result else f'Failed to download file {tg_file.file_path}'
         status_messages.mess_update('Downloading files', report_msg)
 
