@@ -1073,7 +1073,7 @@ _Перенесено из этапа 10 механически, номера и
   вверху перевода - ссылка на английский README; расхождение ловят правило в `CLAUDE.md` и тест.
   Сделано: `docs/README.ru.md`, `tests/test_readme_translation.py`, правило в `CLAUDE.md`.
 
-- [ ] F30. Портфолио, часть 4: раздел About репозитория на GitHub (решение пользователя: обновить): description (до 350
+- [x] F30. Портфолио, часть 4: раздел About репозитория на GitHub (решение пользователя: обновить): description (до 350
   символов), website (если есть что указать), topics. Это настройки на GitHub, не файлы: текст предлагает Claude,
   меняет пользователь. Делается после адаптации README (F27).
   Картинка для социальных сетей (social preview: Settings → General → Social preview; PNG или JPG, рекомендуемо
@@ -1086,7 +1086,7 @@ _Перенесено из этапа 10 механически, номера и
   description - `Personal archive of Telegram messages and media: pick what to keep, search and tag it in a local web
   interface, and export it to standalone HTML and JSON. Python, Telethon, FastAPI, SQLAlchemy.`; website пустой;
   topics - `telegram telethon telegram-backup archive python fastapi sqlalchemy sqlite alembic jinja2 web-app
-  self-hosted`. Осталось (пользователь): внести тексты в About, снять Packages и Deployments, загрузить картинку.
+  self-hosted`. Пользователь внес тексты в About и загрузил картинку на GitHub.
 
 - [ ] F31. Портфолио, часть 5: текст для профиля GitHub `SShSoftwareEngineer/README.md` (отдельный репозиторий, не этот;
   в этом репозитории его нет). Черновик пишется в `Notes/` (в git не попадает, каталог в `.gitignore`), пользователь
