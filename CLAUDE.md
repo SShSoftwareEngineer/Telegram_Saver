@@ -2,7 +2,7 @@
 
 Личный архиватор Telegram: Telethon (asyncio) → SQLAlchemy (SQLite, схема под PostgreSQL) → веб-интерфейс
 (Jinja2 + vanilla JS, ответы JSON с HTML-фрагментами). Однопользовательское приложение, состояние глобальное.
-Подробности - в `README.md`.
+Подробности - в `README.md` и `docs/`.
 
 ## Текущая задача
 Миграция веб-слоя с Flask на FastAPI (шаги 0-13) и исправления после нее (P1-P24, кроме P12, P21, P22) выполнены,
@@ -90,7 +90,7 @@
   в браузере на тестовой странице без Telegram. После правок: статика - `Ctrl+F5`, шаблоны - `F5`, Python - перезапуск.
 - PyCharm: файл `telethon/tl/types/__init__.py` (около 2.9 МБ) больше лимита анализа (2.5 МБ), поэтому имена Telethon
   не распознаются, а значения из Telethon выглядят как `Any | None`. Лечится в IDE: *Help -> Edit Custom Properties*,
-  строка `idea.max.intellisense.filesize=5000`, перезапуск (описано в `README.md`, «Development notes»).
+  строка `idea.max.intellisense.filesize=5000`, перезапуск (описано в `docs/development.md`, «IDE notes»).
 - Репозиторий публичный: не добавлять в git `.env*`, `*.db`, `*.session`, `media_storage/`.
 - Комментарии и docstring в коде двуязычные (EN / RU), правила - `docs/docstring-style.md`; их проверяет
   `tests/test_docstring_style.py` (файлы, еще не приведенные к стилю, в `PENDING`, см. F21). Стиль PEP 8, длина
