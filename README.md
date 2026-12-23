@@ -7,6 +7,18 @@ then browse, search, tag and export them in a web interface.
 A single-user application that runs on your computer. It logs in to your Telegram account (Telethon), shows your chats
 and messages, and saves the ones you choose to an SQLite database and to a local media directory.
 
+## Screenshots
+
+The data is invented.
+
+**Telegram tab**: chats, messages with the saved ones marked, message details.
+
+![Telegram tab](docs/images/telegram.png)
+
+**Database tab**: the archive with filters and tags.
+
+![Database tab](docs/images/database.png)
+
 ## Features
 - **Selective saving**: pick messages from any chat (including "Saved Messages") and save them with their media files
 - **Multi-type content**: text, photos, video, audio, documents, link previews, polls, locations, contacts, forwarded
