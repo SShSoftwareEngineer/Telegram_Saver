@@ -160,6 +160,10 @@ pytest
 GitHub Actions runs `mypy`, `pylint` and the tests (on Ubuntu and Windows) on every pull request and push to `master`
 (`.github/workflows/tests.yml`).
 
+A release: raise `version` in `pyproject.toml`, merge it into `master`, then push a tag with the same number
+(`git tag v1.2.3`, `git push origin v1.2.3`). `.github/workflows/release.yml` repeats the checks and creates the GitHub
+Release; started by hand, it is a dry run without a release.
+
 ### Development notes
 
 **PyCharm shows the Telethon classes as unresolved.** PyCharm does not analyze files larger than 2.5 MB, and

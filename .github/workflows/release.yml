@@ -1,0 +1,52 @@
+# Release: a tag `vX.Y.Z` runs all the checks of `tests.yml` and then creates a GitHub Release with automatic notes
+# (GitHub attaches the source archives itself). The tag must equal the version of pyproject.toml and be on a commit of
+# `master`. A manual start (Actions -> Release -> Run workflow) is a dry run: the same checks, no release.
+# Релиз: тег `vX.Y.Z` запускает все проверки `tests.yml` и затем создает GitHub Release с автоматическими заметками
+# (архивы исходников GitHub прикладывает сам). Тег должен совпадать с версией из pyproject.toml и стоять на коммите из
+# `master`. Ручной запуск (Actions -> Release -> Run workflow) - пробный: те же проверки, релиз не создается.
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  release:
+    needs: tests
+    runs-on: ubuntu-latest
+    # Only this job may create a release / Создавать релиз может только это задание
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The whole history: to see whether the commit is in `master`
+          # Вся история: чтобы проверить, что коммит есть в `master`
+          fetch-depth: 0
+      - name: Check the tag
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          if [ "$GITHUB_EVENT_NAME" != "push" ]; then
+            echo "Dry run: the release tag for this code would be v$version"
+            exit 0
+          fi
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME does not match the version $version of pyproject.toml"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "::error::The tagged commit is not in master"
+            exit 1
+          fi
+      - name: Create the release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes

@@ -1,11 +1,12 @@
-# CI: static checks and tests on every push to `master`, on every pull request and by hand (Actions -> Tests -> Run
-# workflow). The settings of mypy, pylint and pytest are in pyproject.toml.
-# CI: статические проверки и тесты при каждом push в `master`, при каждом pull request и вручную (Actions -> Tests ->
-# Run workflow). Настройки mypy, pylint и pytest - в pyproject.toml.
+# CI: static checks and tests on every push to `master`, on every pull request, by hand (Actions -> Tests -> Run
+# workflow) and before a release (`release.yml`). The settings of mypy, pylint and pytest are in pyproject.toml.
+# CI: статические проверки и тесты при каждом push в `master`, при каждом pull request, вручную (Actions -> Tests ->
+# Run workflow) и перед релизом (`release.yml`). Настройки mypy, pylint и pytest - в pyproject.toml.
 name: Tests
 
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     branches: [master]
   pull_request:
