@@ -1,5 +1,18 @@
 # Telegram Saver - Content Archive System
 
+[![Checks](https://github.com/SShSoftwareEngineer/Telegram_Saver/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/SShSoftwareEngineer/Telegram_Saver/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+
+![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
+![Telethon](https://img.shields.io/badge/Telethon-26A5E4?logo=telegram&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-D71F00?logo=sqlalchemy&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+![Jinja](https://img.shields.io/badge/Jinja-B41717?logo=jinja&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
+![pytest](https://img.shields.io/badge/pytest-0A9EDC?logo=pytest&logoColor=white)
+![Poetry](https://img.shields.io/badge/Poetry-60A5FA?logo=poetry&logoColor=white)
+
 Personal archive of Telegram content: select messages in Telegram, save them (with media) to a local database,
 then browse, search, tag and export them in a web interface.
 
@@ -166,7 +179,7 @@ The detailed plan (in Russian) is in [`ROADMAP.md`](ROADMAP.md).
 
 ## License
 
-This project is licensed under the MIT License.
+This project is licensed under the [MIT License](LICENSE).
 
 ## Contact
 
