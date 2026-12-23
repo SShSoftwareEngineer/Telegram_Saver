@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<!--
+The source of social-preview.png (1280x640, the picture GitHub shows for a link to the repository). To rebuild it, run
+in this directory (Edge or Chrome):
+    msedge --headless=new --hide-scrollbars --window-size=1280,640 --screenshot=<full path>\social-preview.png <full path>\social-preview.html
+Исходник social-preview.png (1280x640, картинка, которую GitHub показывает для ссылки на репозиторий). Чтобы собрать ее
+заново, выполните команду выше (Edge или Chrome); пути нужны полные.
+-->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Telegram Saver: social preview</title>
+    <style>
+        body {
+            position: relative;
+            width: 1280px;
+            height: 640px;
+            margin: 0;
+            overflow: hidden;
+            background: linear-gradient(135deg, #10283c, #1d4e6e);
+            color: #ffffff;
+            font-family: "Segoe UI", Arial, sans-serif;
+        }
+        .text {
+            position: absolute;
+            left: 64px;
+            top: 150px;
+            width: 520px;
+        }
+        h1 {
+            margin: 0 0 24px;
+            font-size: 76px;
+            line-height: 1.1;
+            white-space: nowrap;
+        }
+        p {
+            margin: 0;
+            font-size: 36px;
+            line-height: 1.35;
+            color: #cfe6f5;
+        }
+        .stack {
+            margin-top: 48px;
+            font-size: 24px;
+            color: #8fc3e3;
+        }
+        /* The screenshot is cut by the edges of the picture / Скриншот обрезан краями картинки */
+        img {
+            position: absolute;
+            left: 640px;
+            top: 80px;
+            width: 1050px;
+            border-radius: 12px;
+            box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+        }
+    </style>
+</head>
+<body>
+<div class="text">
+    <h1>Telegram Saver</h1>
+    <p>Keep what matters<br>from your Telegram</p>
+    <p class="stack">Python · Telethon · FastAPI · SQLite</p>
+</div>
+<img src="telegram.png" alt="The Telegram tab of the application">
+</body>
+</html>

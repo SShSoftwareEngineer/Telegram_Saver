@@ -1081,6 +1081,12 @@ _Перенесено из этапа 10 механически, номера и
   короткий слоган, скриншот интерфейса, логотип), как делать (HTML-страница, снимок встроенным браузером, или
   графический редактор). Исходник положить в репозиторий (например `docs/images/social-preview.png`), загрузку на
   GitHub делает пользователь. Эту же картинку можно использовать в README (F27) и в профиле (F31).
+  Решения пользователя: картинка - HTML-страница со скриншотом, без логотипа Telegram, в README не добавляется.
+  Сделано: `docs/images/social-preview.html` (исходник) и `social-preview.png` (1280x640). Тексты для About:
+  description - `Personal archive of Telegram messages and media: pick what to keep, search and tag it in a local web
+  interface, and export it to standalone HTML and JSON. Python, Telethon, FastAPI, SQLAlchemy.`; website пустой;
+  topics - `telegram telethon telegram-backup archive python fastapi sqlalchemy sqlite alembic jinja2 web-app
+  self-hosted`. Осталось (пользователь): внести тексты в About, снять Packages и Deployments, загрузить картинку.
 
 - [ ] F31. Портфолио, часть 5: текст для профиля GitHub `SShSoftwareEngineer/README.md` (отдельный репозиторий, не этот;
   в этом репозитории его нет). Черновик пишется в `Notes/` (в git не попадает, каталог в `.gitignore`), пользователь
