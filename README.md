@@ -157,6 +157,9 @@ supported yet (see the roadmap).
 pytest
 ```
 
+GitHub Actions runs `mypy`, `pylint` and the tests (on Ubuntu and Windows) on every pull request and push to `master`
+(`.github/workflows/tests.yml`).
+
 ### Development notes
 
 **PyCharm shows the Telethon classes as unresolved.** PyCharm does not analyze files larger than 2.5 MB, and
@@ -182,7 +185,7 @@ The detailed plan (in Russian, with the order of work) is in [`ROADMAP.md`](ROAD
 - [ ] Alembic migrations (`BigInteger` ID columns), source chats of "Saved Messages" (list of chats and a filter),
   deleting messages from "Saved Messages" in Telegram itself
 - [x] Export to HTML and JSON; Export / Delete / Export & Delete actions of the database tab
-- [x] Database backup at the start if the newest one is older than 14 days; CI (pytest, disabled for now)
+- [x] Database backup at the start if the newest one is older than 14 days; CI (pytest)
 - [ ] Interface: the window fits the browser window, a draggable divider between the list and the details, cross-browser check
 - [x] Telegram: a filter of the chat list by a Telegram folder, a cache of the chat list
 - [ ] CI and releases
