@@ -61,6 +61,8 @@ def inject_field_names(_request: Request) -> dict[str, Any]:
         'tg_mess_date_from': filter_date(tg_handler.message_sort_filter.date_from),
         'tg_mess_date_to': filter_date(tg_handler.message_sort_filter.date_to),
         'tg_dialogs': tg_handler.current_state.dialog_list,
+        'tg_folders': tg_handler.folder_list,
+        'tg_folder_selected': tg_handler.dialog_sort_filter.folder_value,
         'tg_messages': tg_handler.current_state.message_group_list,
         'tg_details': tg_handler.current_state.message_details,
         'db_mess_date_from': filter_date(db_handler.message_sort_filter.date_from),

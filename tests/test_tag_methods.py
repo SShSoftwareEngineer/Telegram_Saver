@@ -11,11 +11,13 @@ from datetime import datetime
 import pytest
 from sqlalchemy import func, select
 from config import DialogTypes
-from database_handler import DatabaseHandler, DbCurrentState, DbDialog, DbMessageGroup, DbTag, message_group_tag_links
+from database_handler import DatabaseHandler
+from db_models import DbDialog, DbMessageGroup, DbTag, message_group_tag_links
+from db_state import DbCurrentState
 
 
-@pytest.fixture(autouse=True)
-def fresh_state(db_handler: DatabaseHandler) -> None:
+@pytest.fixture(name='fresh_state', autouse=True)
+def fixture_fresh_state(db_handler: DatabaseHandler) -> None:
     """
     The current state is a class attribute of the handler (shared between tests): give this test its own
     Текущее состояние - атрибут класса обработчика (общий для тестов): даем этому тесту собственное

@@ -1,33 +1,69 @@
-# CI: runs the tests (pytest). DISABLED for now: it starts only by hand (Actions -> Tests -> Run workflow), because the
-# code still has warnings and failures. To enable it on every push and pull request, uncomment `push` and `pull_request`.
-# CI: запускает тесты (pytest). ПОКА ОТКЛЮЧЕН: стартует только вручную (Actions -> Tests -> Run workflow), потому что в
-# коде еще есть предупреждения и ошибки. Чтобы включить на каждый push и pull request, раскомментируйте `push` и
-# `pull_request`.
+# CI: static checks and tests on every push to `master`, on every pull request, by hand (Actions -> Tests -> Run
+# workflow) and before a release (`release.yml`). The settings of mypy, pylint and pytest are in pyproject.toml.
+# CI: статические проверки и тесты при каждом push в `master`, при каждом pull request, вручную (Actions -> Tests ->
+# Run workflow) и перед релизом (`release.yml`). Настройки mypy, pylint и pytest - в pyproject.toml.
 name: Tests
 
 on:
   workflow_dispatch:
-  # push:
-  #   branches: [master]
-  # pull_request:
+  workflow_call:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A new push to the same branch or pull request cancels the previous run
+# Новый push в ту же ветку или pull request отменяет предыдущий запуск
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  POETRY_VERSION: '2.5.1'
 
 jobs:
-  pytest:
+  # The checks do not depend on the operating system, one is enough
+  # Проверки не зависят от операционной системы, достаточно одной
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      # Poetry goes first: `setup-python` needs it to cache the dependencies
+      # Сначала Poetry: он нужен `setup-python` для кэширования зависимостей
+      - name: Install Poetry
+        run: pipx install poetry==${{ env.POETRY_VERSION }}
       - uses: actions/setup-python@v6
         with:
           python-version: '3.14'
-      - name: Install Poetry and dependencies
-        run: |
-          python -m pip install poetry
-          poetry install --no-root
+          cache: poetry
+      - name: Check that the lock file matches pyproject.toml
+        run: poetry check --lock
+      - name: Install the dependencies
+        run: poetry install --no-root
+      - name: Run mypy
+        run: poetry run mypy
+      - name: Run pylint
+        run: poetry run pylint $(git ls-files '*.py')
+
+  # The application is run on Windows, the other developers may use Linux
+  # Приложение запускают на Windows, у других разработчиков может быть Linux
+  pytest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Poetry
+        run: pipx install poetry==${{ env.POETRY_VERSION }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+          cache: poetry
+      - name: Install the dependencies
+        run: poetry install --no-root
       - name: Run pytest
         run: poetry run pytest -q
-      # Static checks: DISABLED until the warnings are fixed. Uncomment to enable (settings are in pyproject.toml).
-      # Статические проверки: ОТКЛЮЧЕНЫ, пока не исправлены замечания. Раскомментируйте, чтобы включить.
-      # - name: Run mypy
-      #   run: poetry run mypy .
-      # - name: Run pylint
-      #   run: poetry run pylint $(git ls-files '*.py')

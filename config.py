@@ -96,10 +96,10 @@ class GlobalConst:
     Константы проекта (лимиты, форматы, подписи, имена ключей)
     """
 
-    # Download of the message files by size (see `telegram_handler.download_level`): up to `auto_preview_size` the file
+    # Download of the message files by size (see `tg_models.TgFile.download_level`): up to `auto_preview_size` the file
     # is downloaded to the cache when the details are opened; up to `button_download_size` - by the button, and
     # automatically when the message is saved; a bigger one - only by the button "Download anyway"
-    # Скачивание файлов сообщений по размеру (см. `telegram_handler.download_level`): файл до `auto_preview_size`
+    # Скачивание файлов сообщений по размеру (см. `tg_models.TgFile.download_level`): файл до `auto_preview_size`
     # скачивается в кэш при открытии деталей; до `button_download_size` - по кнопке и автоматически при сохранении
     # сообщения; больший - только по кнопке «Download anyway»
     auto_preview_size = 2 * 2 ** 20  # 2 MB (about 2 s at 1 MB/s) / около 2 с при 1 МБ/с
@@ -116,6 +116,9 @@ class GlobalConst:
     # Default number of last days for the messages filter of the Telegram tab
     # Число последних дней по умолчанию для фильтра сообщений вкладки Telegram
     tg_last_days_by_default = 30
+    # Value of the folder filter of the Telegram chats for "Not in any folder" ('' is all chats, a number is a folder)
+    # Значение фильтра чатов Telegram по папке для «Not in any folder» ('' - все чаты, число - папка)
+    tg_folder_none = 'none'
     # Default number of last days for the messages filter of the database tab
     # Число последних дней по умолчанию для фильтра сообщений вкладки БД
     db_last_days_by_default = 30

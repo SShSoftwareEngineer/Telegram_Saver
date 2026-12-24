@@ -15,7 +15,9 @@ from fastapi.responses import JSONResponse
 from starlette.datastructures import FormData
 from config import GlobalConst, TagsSorting
 from utils import status_messages
-from database_handler import DatabaseHandler, TagChange, get_db_handler, is_no_tags_name
+from database_handler import DatabaseHandler, get_db_handler
+from db_models import is_no_tags_name
+from db_state import TagChange
 from web import forms
 from web.deps import FormDep, form_list, form_str, state_lock
 from web.ui import ui_update
@@ -36,6 +38,30 @@ def message_group_id(checkbox_value: str) -> str:
     ID группы сообщений из значения ее чек-бокса (значение несет префикс, как при экспорте)
     """
     return checkbox_value.replace(GlobalConst.select_in_database, '').strip()
+
+
+def _tag_names(form: FormData, rename: bool) -> tuple[str, ...]:
+    """
+    The tag names of the action from the form: the old and the new name for a rename (only if both are given and they
+    differ), otherwise the one name of the edit field; an empty tuple if there is nothing to do.
+    Имена тегов действия из формы: старое и новое имя для переименования (только если оба заданы и различаются), иначе
+    одно имя из поля правки; пустой кортеж, если делать нечего.
+
+    Args:
+        form: submitted form
+        rename: the action changes a tag (old and new names are needed)
+    Returns:
+        the tag names, in the order the handler method takes them
+    """
+    form_cfg = forms.db_detail_tags
+    edit_tag_name = form_str(form, form_cfg.edit_tag_name)
+    if rename:
+        old_tag_name = form_str(form, form_cfg.old_tag_name)
+        if old_tag_name and edit_tag_name and edit_tag_name != old_tag_name:
+            return old_tag_name, edit_tag_name
+    elif edit_tag_name:
+        return (edit_tag_name,)
+    return ()
 
 
 def run_tag_action(form: FormData, method: TagMethod, *, rename: bool, report: str,
@@ -60,14 +86,9 @@ def run_tag_action(form: FormData, method: TagMethod, *, rename: bool, report: s
         everywhere (bool): the method does not depend on the checked messages / метод не зависит от отмеченных сообщений
     """
     form_cfg = forms.db_detail_tags
-    edit_tag_name = form_str(form, form_cfg.edit_tag_name)
-    tag_names: tuple[str, ...] = ()
-    if rename:
-        old_tag_name = form_str(form, form_cfg.old_tag_name)
-        if old_tag_name and edit_tag_name and edit_tag_name != old_tag_name:
-            tag_names = (old_tag_name, edit_tag_name)
-    elif edit_tag_name:
-        tag_names = (edit_tag_name,)
+    # Reading the tag names is its own function: this one keeps only the checks of the request and the handler call
+    # Чтение имен тегов вынесено в отдельную функцию: здесь остаются только проверки запроса и вызов обработчика
+    tag_names = _tag_names(form, rename)
     checked_values = form_list(form, forms.db_checkbox_list.db_checkbox_list)
     checked_ids = [message_group_id(value) for value in checked_values]
     current_tags_select = all_tags_select = None
@@ -86,8 +107,11 @@ def run_tag_action(form: FormData, method: TagMethod, *, rename: bool, report: s
         elif tag_names:
             # One transaction for all the checked messages; get the lists of the open message tags and of all tags
             # Одна транзакция на все отмеченные сообщения; получаем списки тегов открытого сообщения и всех тегов
-            arguments = (*tag_names, open_message_id) if everywhere else (*tag_names, checked_ids, open_message_id)
-            change = method(db_handler, *arguments)
+            # The arguments: the tag names, the checked messages (only for the methods that depend on them), the
+            # open message
+            # Аргументы: имена тегов, отмеченные сообщения (только у методов, которые от них зависят), открытое
+            # сообщение
+            change = method(db_handler, *tag_names, *(() if everywhere else (checked_ids,)), open_message_id)
             status_messages.mess_update('Changing message tags', report.format(
                 tag=tag_names[0], new=tag_names[-1], changed=change.changed, total=len(checked_ids)), new_list=True)
             current_tags_select, all_tags_select = change.current_tags_select, change.all_tags_select

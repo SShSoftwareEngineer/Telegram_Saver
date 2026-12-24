@@ -8,7 +8,7 @@ object (SQLite cannot store it: "type 'PeerUser' is not supported"). Telethon me
 from datetime import datetime
 from types import SimpleNamespace
 from telethon.tl.types import PeerChannel, PeerUser
-from telegram_handler import TgMessageGroup
+from tg_models import TgMessageGroup
 
 
 def make_message(message_id: int, sender_id: int | None, from_id=None, text: str = 'Hello') -> SimpleNamespace:

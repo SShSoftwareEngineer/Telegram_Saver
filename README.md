@@ -1,5 +1,18 @@
 # Telegram Saver - Content Archive System
 
+[![Checks](https://github.com/SShSoftwareEngineer/Telegram_Saver/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/SShSoftwareEngineer/Telegram_Saver/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+
+![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
+![Telethon](https://img.shields.io/badge/Telethon-26A5E4?logo=telegram&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-D71F00?logo=sqlalchemy&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+![Jinja](https://img.shields.io/badge/Jinja-B41717?logo=jinja&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
+![pytest](https://img.shields.io/badge/pytest-0A9EDC?logo=pytest&logoColor=white)
+![Poetry](https://img.shields.io/badge/Poetry-60A5FA?logo=poetry&logoColor=white)
+
 Personal archive of Telegram content: select messages in Telegram, save them (with media) to a local database,
 then browse, search, tag and export them in a web interface.
 
@@ -7,25 +20,87 @@ then browse, search, tag and export them in a web interface.
 A single-user application that runs on your computer. It logs in to your Telegram account (Telethon), shows your chats
 and messages, and saves the ones you choose to an SQLite database and to a local media directory.
 
+## Screenshots
+
+The data is invented.
+
+**Telegram tab**: chats, messages with the saved ones marked, message details.
+
+![Telegram tab](docs/images/telegram.png)
+
+**Database tab**: the archive with filters and tags.
+
+![Database tab](docs/images/database.png)
+
 ## Features
 - **Selective saving**: pick messages from any chat (including "Saved Messages") and save them with their media files
-- **Multi-type content**: text, photos, video, audio, documents, link previews, forwarded messages, sender metadata
-- **Search and filters**: by chat, date, text and tags (any or all of the tags), both in Telegram and in the archive
+- **Multi-type content**: text, photos, video, audio, documents, link previews, polls, locations, contacts, forwarded
+  messages, sender metadata
+- **Preview before saving**: small files are shown when a message is opened, bigger ones are downloaded by a button
+- **Search and filters**: in Telegram by chat type, Telegram folder, chat name, date and message text; in the archive by
+  chat, date, text and tags (any or all of them, messages without tags too); both by the source chat of the messages of
+  "Saved Messages"
+- **Clean up "Saved Messages"**: delete the checked messages from Telegram, or save them first and then delete
 - **Tags**: add, remove and rename tags for the checked messages, rename a tag in all messages, sort the tag list,
   pick several tags at once for the tag filter
-- **Export**: selected messages to a standalone HTML page and a JSON file with copied media files
+- **Export**: selected messages to one HTML page and a JSON file with copied media files
+- **Read without the application**: every saved message gets its own HTML page, and an export makes one too; copy a page
+  together with its media files (the folder of a saved message; for an export, the HTML file and the folder with the
+  date) and open it in a browser on another device
 - **Maintenance**: report of media files without database records, recreation of lost message HTML files, re-download
-  of missing files (up to 100 per run), database backup (also made at the start if the newest copy is older than 14 days)
+  of missing files (up to 100 per run), database backup (also made at the start if the newest copy is older than 14
+  days; the latest 10 copies are kept)
 - **Database abstraction**: SQLAlchemy ORM with SQLite (the schema is designed to be portable to PostgreSQL); the schema
   is versioned with Alembic migrations that are applied at the start (a backup copy of the database is made first)
 
+## Tech stack
+
+| Area     | Tools                                                     |
+|----------|-----------------------------------------------------------|
+| Language | Python 3.14, type annotations checked by mypy             |
+| Telegram | Telethon (MTProto client, a user account, not a bot)      |
+| Web      | FastAPI, Uvicorn, Jinja2, vanilla JavaScript and CSS      |
+| Database | SQLite, SQLAlchemy 2 ORM, Alembic migrations              |
+| Quality  | pytest (more than 600 tests), pylint, mypy                |
+| Delivery | Poetry, GitHub Actions (checks, release by a version tag) |
+
 ## Architecture
+
+```mermaid
+flowchart LR
+    TG[Telegram] <--> TH[TelegramHandler]
+    B[Browser] <--> W[FastAPI routes]
+    W <--> TH
+    W <--> DH[DatabaseHandler]
+    DH <--> DB[(SQLite)]
+    TH -- attachments --> M[media_storage]
+    W -- HTML copies --> M
+    DB -. file paths .-> M
+```
+
 - **Telegram**: Telethon; its asyncio event loop runs in a background thread
 - **Database**: SQLite via SQLAlchemy ORM
 - **Web layer**: FastAPI + Jinja2 templates + Vanilla JavaScript; routes return JSON with HTML fragments
 - **Concurrency**: regular `def` routes (run by Starlette in a thread pool) and one global lock around the
   application state; the app is single-user and runs with one worker
-- **Data flow**: Telegram API → Telethon handler → SQLAlchemy → SQLite → FastAPI routes → browser
+
+## Project structure
+
+```text
+telegram_saver.py      the launcher (chooses the profile, starts Uvicorn)
+config.py, profiles.py settings and profiles
+telegram_handler.py    Telegram client; models in tg_models.py, filters and state in tg_state.py
+database_handler.py    database access; models in db_models.py, filters and state in db_state.py
+media_text.py          text of link previews, polls, locations and contacts
+message_renderer.py    safe HTML from the Telegram text formatting
+web/                   FastAPI application: routers, forms, error handling, request protection
+templates/, static/    Jinja2 templates, JavaScript and CSS
+migrations/            Alembic revisions of the database schema
+tools/                 login by QR code
+tests/                 pytest tests, Telegram is mocked
+docs/                  documentation
+profiles/              the data of the accounts (not in git)
+```
 
 ## Requirements
 - Python 3.14 or newer
@@ -34,39 +109,22 @@ and messages, and saves the ones you choose to an SQLite database and to a local
 - A current browser: Chrome and Edge are the tested ones; Firefox works (the font is a little smaller); Safari is not
   tested. The interface needs a window of at least 1100 x 600 px (below that the page scrolls)
 
-## Installation
+## Quick start
 
-1. **Clone the repository:**
+1. **Clone the repository and install the dependencies** ([Poetry](https://python-poetry.org/docs/#installation)):
    ```bash
    git clone https://github.com/SShSoftwareEngineer/Telegram_Saver.git
    cd Telegram_Saver
-   ```
-2. **Install Poetry (if not already installed):**
-   - Linux/macOS:
-     ```bash
-     curl -sSL https://install.python-poetry.org | python3 -
-     ```
-   - Windows (PowerShell):
-     ```powershell
-     (Invoke-WebRequest -Uri https://install.python-poetry.org -UseBasicParsing).Content | py -
-     ```
-3. **Install the dependencies:**
-   ```bash
    poetry install
-   poetry shell
    ```
-4. **Get your Telegram API parameters** (`API_ID` and `API_HASH`):
-   1. Open [my.telegram.org](https://my.telegram.org) and log in with your phone number (a code arrives in Telegram).
-   2. Open **API development tools**.
-   3. Create an application: any *App title* and *Short name*; the platform and description do not matter.
-   4. Copy **App api_id** and **App api_hash** from the page. Keep them private: they identify your application and
-      belong to your account.
-5. **Create a profile.** A profile is a directory `profiles/<profile name>/` with all the data of one Telegram account:
-   `.env` (settings), `telegram.session`, `profile.json` (ID and name of the account), `database/` (the database and
-   its backups), `media_storage/`, `exported_messages/` and `cache/` (previews, chat avatars). The profile name is any name
-   you choose (letters, digits, `_` and `-`), it is the directory name and is stored nowhere else. The directory is
-   excluded from git. The easiest way is to start the application (step 6): with no profiles it offers to create one
-   (the file `.env` is copied from the template `.env.example`). Fill in `profiles/<profile name>/.env`:
+2. **Get `API_ID` and `API_HASH`** of your account at [my.telegram.org](https://my.telegram.org) → **API development
+   tools** (any app title and short name).
+3. **Start the application:**
+   ```bash
+   poetry run python telegram_saver.py
+   ```
+   On the first start it offers to create a profile (`profiles/<profile name>/`, all the data of one account). Fill in
+   `profiles/<profile name>/.env` and start again:
 
    | Variable   | Description                                                                             |
    |------------|-----------------------------------------------------------------------------------------|
@@ -75,122 +133,56 @@ and messages, and saves the ones you choose to an SQLite database and to a local
    | `API_ID`   | `App api_id` from my.telegram.org                                                       |
    | `API_HASH` | `App api_hash` from my.telegram.org                                                     |
 
-   **A second profile** (another account) is created by hand: create the directory `profiles/<second name>/`, copy
-   `.env` from the first profile into it and change the settings (at least `PHONE`). Do not copy `telegram.session`,
-   `profile.json` and `database/`: they belong to the first account. The other directories are created by the
-   application at the first start. With one profile the application takes it without asking, so nothing hints at
-   this; with two or more profiles the console menu appears at the start (its item `0` creates a profile too).
+4. **Log in:** Telegram sends a login code, enter it in the console. Then open `http://localhost:5000` in your browser.
 
-   Which profile runs: `python telegram_saver.py --profile <profile name>`; without the argument the environment variable
-   `TELEGRAM_SAVER_PROFILE` (the launcher sets it itself; set it by hand only to start `uvicorn web.main:app`
-   directly); without it the only existing profile; with several profiles a numbered menu in the console (with the
-   account names) that also creates a new profile. To change the profile, restart the application. The first login
-   stores the account ID in `profile.json`; later the application refuses to work if the session belongs to another
-   account. The profile in use is shown in the header of the page.
-6. **Run the application:**
-   ```bash
-   python telegram_saver.py
-   ```
-   or, with the profile in the environment variable:
-   ```bash
-   uvicorn web.main:app --host 127.0.0.1 --port 5000
-   ```
-   On the first start Telegram sends a login code (enter it in the console). If the code does not arrive, use
-   `tools/telegram_qr_login.py [--profile <profile name>]` (login by QR code). Then open `http://localhost:5000` in your browser.
-
-   Run with **one worker and without `--reload`**: every start logs in to Telegram and the application state is global.
-
-   The server listens only on `127.0.0.1:5000` (`HOST` and `PORT` in `config.py`) and rejects with 403 the
-   requests addressed to another host, sent from another site (`Origin`) or marked `Sec-Fetch-Site: cross-site`, so a
-   web page open in your browser cannot control the application. Open it at `http://127.0.0.1:5000` or
-   `http://localhost:5000`; a reverse proxy or another port needs the same values in the config.
-7. **Stop the application:** press `Ctrl+C` in the terminal. In the PyCharm *Run* window `Ctrl+C` does not reach the
-   process: use the **Stop** button.
-
-The directory `profiles/` (the `.env` settings, the session files, the databases and the media) gives access to
-your account and data: never commit or share it.
+Details (a second profile, login by QR code, stopping, network protection): [Installation](docs/installation.md).
 
 ## Usage
 
 The page has two tabs:
 
-- **Telegram**: the list of your chats (with filters by type and title) and the messages of the selected chat
-  (filters by date and text). Check the messages you want and press **Save selection to database**: texts, media
-  files and an HTML copy of the message are saved to the database and to `media_storage/`. Already saved messages are
-  marked. Under each message a line summarizes its files, e.g. `2 Images, Video`.
+- **Telegram**: the list of your chats and the messages of the selected chat. The chats are filtered by type, Telegram
+  folder and name; the list is loaded at the start and by **Refresh chats**. The messages are filtered by date (the last
+  30 days by default) and text. Check the messages, choose **Save** and press **Do it**: texts, media files and an HTML
+  copy of each message are saved to the database and to `media_storage/`. Already saved messages are marked. Under each
+  message a line summarizes its files, e.g. `2 Images, Video`. In "Saved Messages" the actions **Delete** (from Telegram,
+  the copies in the database stay) and **Save & Delete** are available too.
 - **Database**: the archive. Filter by chat, date, text and tags; open a message to see its details. Check messages
-  to tag them (the tag buttons act on the checked messages), export them to HTML (`exported_messages/`) or delete
-  them. The buttons that need checked messages are disabled until at least one message is checked.
+  to tag them (the tag buttons act on the checked messages), to export them to HTML and JSON (`exported_messages/`) or
+  to delete them together with their files. The buttons that need checked messages are disabled until at least one
+  message is checked.
 
-The status bar at the bottom shows the progress and the result of every operation. Service operations (report of
-files without records, recreation of lost message HTML files, re-download of missing media, backup) are in the
-database maintenance menu.
+The status bar at the bottom shows the progress and the result of every operation. The button **Database maintenance**
+on the Telegram tab reports the files without records, recreates lost message HTML files, downloads missing media again
+and backs up the database.
 
-## Database
+## Data and privacy
 
-### Current: SQLite
+- Everything is stored on your computer, in the directory of the profile: the database, the media files, the exports and
+  the Telegram session. The application talks only to Telegram; the page loads no external resources.
+- The server listens on the local address only and rejects requests sent from other sites.
+- Messages are deleted from Telegram only in "Saved Messages", only by your action and after a confirmation.
+- The session file and `.env` give access to your account: never share the directory `profiles/`.
 
-- **Pros**: zero configuration, a single file, suitable for personal use
-- **Location**: `profiles/<profile name>/database/telegram_archive.db`
+## Documentation
 
-### Schema migrations
-
-The schema is versioned with Alembic (`migrations/versions/`, the same scripts for all profiles). At the start the
-application brings the database of the selected profile up to date: a new database is created, an old one gets the
-pending migrations after a backup copy `database/backup/telegram_archive_before_migration_<date>.db`. Every profile
-is migrated when it is started. A schema change is always a new revision, never an edit of an old one:
-`alembic revision --autogenerate -m "description"` (PowerShell: `$env:TELEGRAM_SAVER_PROFILE='<profile>'` first).
-
-**The start stops with "the database was migrated by a newer version"** - the database has a schema revision that this
-code does not know (for example, you went back to an older git branch after a newer one had migrated the profile). The
-database is not changed. Either start the newer code (the branch that made the migration), or restore the database
-from the copy `*_before_migration_*` in `database/backup/` (it holds the schema before that migration; the data saved
-after the migration is lost) and start the older code.
-
-### PostgreSQL
-
-The schema is designed with SQLAlchemy ORM to be portable and the Telegram IDs are `BigInteger`, but PostgreSQL is not
-supported yet (see the roadmap).
-
-## Tests
-```bash
-pytest
-```
-
-### Development notes
-
-**PyCharm shows the Telethon classes as unresolved.** PyCharm does not analyze files larger than 2.5 MB, and
-`.venv/Lib/site-packages/telethon/tl/types/__init__.py` (all the Telegram types) is about 2.9 MB, so every
-`from telethon.tl.types import ...` is marked as an unresolved reference and the values taken from Telethon are shown
-as `Any | None`. Raise the limit: *Help -> Edit Custom Properties...*, add the line `idea.max.intellisense.filesize=5000`,
-save the file and restart PyCharm.
-
-**PyCharm spelling and "package is not listed" warnings.** Technical words (`testserver`, `noopener`, `caplog`...) are
-added to the project dictionary (*Alt+Enter -> Save to project dictionary*). If PyCharm says that `alembic` is not
-listed in the requirements, check *Settings -> Project -> Python Interpreter*: it must be `.venv\Scripts\python.exe`.
-
-Telethon is mocked: the tests do not connect to Telegram.
+- [Installation and profiles](docs/installation.md)
+- [Database schema and migrations](docs/database.md)
+- [Development: tests, CI, releases](docs/development.md)
 
 ## Roadmap
 
-The detailed plan (in Russian, with the order of work) is in [`ROADMAP.md`](ROADMAP.md). In short, in this order:
+Next:
 
-- [ ] Backup rotation, filter of archived messages without tags, one style of the controls
-- [x] Data per profile, preview cache, chat avatars
-- [x] Audio, other files, polls, locations and contacts are shown; a video and other files can be downloaded before saving
-- [ ] Frontend optimization (an explicit contract between the routes and the page)
-- [ ] Alembic migrations (`BigInteger` ID columns), source chats of "Saved Messages" (list of chats and a filter),
-  deleting messages from "Saved Messages" in Telegram itself
-- [x] Export to HTML and JSON; Export / Delete / Export & Delete actions of the database tab
-- [x] Database backup at the start if the newest one is older than 14 days; CI (pytest, disabled for now)
-- [ ] Interface: the window fits the browser window, a draggable divider between the list and the details, cross-browser check
-- [ ] Telegram: a filter of the chat list by a Telegram folder, a cache of the chat list, CI and releases
-- [ ] Fully asynchronous `TelegramHandler` and async SQLAlchemy sessions instead of the global lock
-- [ ] Optional: pagination of the archive list, PostgreSQL, multi-user mode (state per session instead of global)
+- Fully asynchronous `TelegramHandler` and async SQLAlchemy sessions instead of the global lock
+- Pagination of the archive list, a "whole tag" mode of the tag filter
+- Optional: PostgreSQL, deleting messages in other chats, multi-user mode
+
+The detailed plan (in Russian) is in [`ROADMAP.md`](ROADMAP.md).
 
 ## License
 
-This project is licensed under the MIT License.
+This project is licensed under the [MIT License](LICENSE).
 
 ## Contact
 

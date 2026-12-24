@@ -8,7 +8,7 @@ HTML файл сохраненного сообщения: строится по
 from pathlib import Path
 from fastapi import Request
 from config import MessageFileTypes, ProjectDirs
-from database_handler import DbMessageGroup
+from db_models import DbMessageGroup
 from utils import avatar_data_uri, format_files_report
 from web.deps import render_fragment
 

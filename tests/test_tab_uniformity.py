@@ -15,9 +15,9 @@ import pytest
 from fastapi.testclient import TestClient
 from config import GlobalConst
 from web import forms
-from database_handler import DbMessageSortFilter
+from db_state import DbMessageSortFilter
 import telegram_handler
-from telegram_handler import TgMessageSortFilter
+from tg_state import TgMessageSortFilter
 from utils import local_day_start
 
 TG_CFG = forms.tg_message_filter
@@ -126,7 +126,7 @@ def test_telegram_page_shows_the_current_filter_dates(client: TestClient, tg_han
 def test_telegram_handler_creates_its_own_default_filter(monkeypatch: pytest.MonkeyPatch):
     """Like the database handler, the Telegram handler creates its own filter with the defaults (not the class
     attribute shared by all instances): changing the filter of one handler does not touch the other"""
-    class FakeClient:  # pylint: disable=too-few-public-methods
+    class FakeClient:
         """No network, no login / Без сети и без входа"""
 
         def __init__(self, *_args, **_kwargs):
@@ -143,6 +143,11 @@ def test_telegram_handler_creates_its_own_default_filter(monkeypatch: pytest.Mon
         @staticmethod
         async def get_dialogs():
             """No dialogs / Нет диалогов"""
+            return []
+
+        @staticmethod
+        async def __call__(_request):
+            """A request to Telegram (the folders): none / Запрос к Telegram (папки): нет"""
             return []
 
         async def disconnect(self):
@@ -165,7 +170,7 @@ def test_telegram_handler_creates_its_own_default_filter(monkeypatch: pytest.Mon
         assert first.message_sort_filter is not telegram_handler.TelegramHandler.message_sort_filter
         first.message_sort_filter.date_from = '2026-01-05'  # type: ignore[assignment]
         assert second.message_sort_filter.date_from == start
-        assert first.current_state.message_group_list == []  # no list until a chat is selected / нет списка до чата
+        assert not first.current_state.message_group_list  # no list until a chat is selected / нет списка до чата
     finally:
         first.close()
         second.close()

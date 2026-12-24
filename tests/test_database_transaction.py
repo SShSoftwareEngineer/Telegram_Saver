@@ -8,7 +8,8 @@ error) and the creation of the database folder.
 from pathlib import Path
 import pytest
 from config import ProjectDirs
-from database_handler import DatabaseHandler, DbDialog
+from database_handler import DatabaseHandler
+from db_models import DbDialog
 
 
 def dialog_titles(db_handler: DatabaseHandler) -> list[str]:
@@ -41,7 +42,7 @@ def test_transaction_rolls_back_and_reraises(db_handler: DatabaseHandler):
 
 def test_transaction_rolls_back_after_database_error(db_handler: DatabaseHandler):
     """A database error (a violated constraint) at commit leaves the session usable (no PendingRollbackError)"""
-    with pytest.raises(Exception):  # pylint: disable=broad-exception-caught
+    with pytest.raises(Exception):
         with db_handler.transaction():
             # `title` is NOT NULL: the flush at commit fails with an IntegrityError
             # `title` NOT NULL: flush при commit падает с IntegrityError

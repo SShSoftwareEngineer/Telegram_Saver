@@ -13,10 +13,11 @@ import pytest
 from fastapi.testclient import TestClient
 from config import GlobalConst
 from web import forms
-from database_handler import DatabaseHandler, DbCurrentState
+from database_handler import DatabaseHandler
+from db_state import DbCurrentState
 from utils import status_messages
-from test_tag_methods import add_group, all_tags, group_tags, option
 from tests.helpers import ui
+from tests.test_tag_methods import add_group, all_tags, group_tags, option
 
 CURR_TAGS = forms.db_detail_tags.curr_message_tags
 ALL_TAGS = forms.db_detail_tags.all_detail_tags
@@ -27,8 +28,8 @@ CHECKBOX = forms.db_checkbox_list.db_checkbox_list
 NO_MESSAGES = 'No messages checked. Check the messages first.'
 
 
-@pytest.fixture(autouse=True)
-def fresh_state(db_handler: DatabaseHandler) -> None:
+@pytest.fixture(name='fresh_state', autouse=True)
+def fixture_fresh_state(db_handler: DatabaseHandler) -> None:
     """
     The current state is a class attribute of the handler (shared between tests): give this test its own
     Текущее состояние - атрибут класса обработчика (общий для тестов): даем этому тесту собственное
@@ -216,7 +217,8 @@ def test_tag_update_everywhere_leaves_the_checks(client: TestClient, db_handler:
     assert set(data) == {CURR_TAGS, ALL_TAGS}
 
 
-def test_checks_stay_when_nothing_was_done(client: TestClient, db_handler: DatabaseHandler, selected: str):
+@pytest.mark.usefixtures('db_handler')
+def test_checks_stay_when_nothing_was_done(client: TestClient, selected: str):
     """No tag name, or an incomplete form: nothing is done, so the checkboxes stay checked (the response has no keys)"""
     cases: tuple[tuple[str, dict], ...] = (
         ('/db_tag_add', {}), ('/db_tag_remove', {'edit_name': ''}), ('/db_tag_update', {'edit_name': 'x'}))
@@ -225,7 +227,8 @@ def test_checks_stay_when_nothing_was_done(client: TestClient, db_handler: Datab
         assert nothing_done(ui(response))
 
 
-def test_tag_update_everywhere_incomplete_form(client: TestClient, selected: str):
+@pytest.mark.usefixtures('selected')
+def test_tag_update_everywhere_incomplete_form(client: TestClient):
     """The same name twice: nothing is done"""
     response = client.post('/db_tag_update_everywhere', data=checked(old_name='old', edit_name='old'))
     assert nothing_done(ui(response))

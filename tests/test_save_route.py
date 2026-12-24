@@ -1,8 +1,8 @@
 """
 Tests of `/tg_save_selected_message_to_db`: saving to the database and the file system, the transaction per message
 group, the repeated form field. The Telegram handler is a fake object, file downloading is a mock, the database is real.
-Тесты `/tg_save_selected_message_to_db`: сохранение в БД и файловую систему, транзакция на группу сообщений, повторяющееся
-поле формы. Обработчик Telegram - заглушка, скачивание файлов - мок, база данных - настоящая.
+Тесты `/tg_save_selected_message_to_db`: сохранение в БД и файловую систему, транзакция на группу сообщений,
+повторяющееся поле формы. Обработчик Telegram - заглушка, скачивание файлов - мок, база данных - настоящая.
 """
 
 from datetime import datetime
@@ -13,8 +13,9 @@ import pytest
 from fastapi.testclient import TestClient
 from config import DialogTypes, GlobalConst, MessageFileTypes, ProjectDirs
 from web import forms
-from database_handler import DatabaseHandler, DbDialog, DbFile, DbMessageGroup
-from telegram_handler import TgFile, TgMessageGroup
+from database_handler import DatabaseHandler
+from db_models import DbDialog, DbFile, DbMessageGroup
+from tg_models import TgFile, TgMessageGroup
 from tests.helpers import ui
 
 DIALOG_ID = -1001234567891
@@ -23,8 +24,8 @@ DIALOG_SELECT = forms.db_message_filter.dialog_select
 SOURCE_SELECT = forms.db_message_filter.source_filter
 
 
-@pytest.fixture
-def tg_dialog(tg_handler: SimpleNamespace) -> SimpleNamespace:
+@pytest.fixture(name='tg_dialog')
+def fixture_tg_dialog(tg_handler: SimpleNamespace) -> SimpleNamespace:
     """Fake Telegram dialog that `get_dialog_by_id` returns / Заглушка диалога, которую возвращает get_dialog_by_id"""
     dialog = SimpleNamespace(dialog_id=DIALOG_ID, title='Test chat', type=DialogTypes.CHANNEL,
                              get_self_dir=lambda: 'Test chat_1001234567891')
@@ -53,7 +54,8 @@ def checkbox(*groups: TgMessageGroup) -> dict:
     return {CHECKBOX: [f'{GlobalConst.select_in_telegram}{group.grouped_id}' for group in groups]}
 
 
-def test_save_selected_groups(client: TestClient, tg_handler: SimpleNamespace, tg_dialog: SimpleNamespace,
+@pytest.mark.usefixtures('tg_dialog')
+def test_save_selected_groups(client: TestClient, tg_handler: SimpleNamespace,
                               db_handler: DatabaseHandler, work_dir: Path):
     """Two of three groups (the repeated field) are saved: database, HTML files, flags, JSON keys"""
     groups = [make_group(1), make_group(2), make_group(3)]
@@ -90,7 +92,8 @@ def test_save_selected_groups(client: TestClient, tg_handler: SimpleNamespace, t
     assert [g.saved_to_db for g in groups] == [True, False, True]
 
 
-def test_save_nothing_selected(client: TestClient, tg_handler: SimpleNamespace, tg_dialog: SimpleNamespace,
+@pytest.mark.usefixtures('tg_dialog')
+def test_save_nothing_selected(client: TestClient, tg_handler: SimpleNamespace,
                                db_handler: DatabaseHandler, monkeypatch: pytest.MonkeyPatch):
     """Without marked groups nothing is saved or downloaded, the database lists and the flags are not touched
     (as in Flask), the response keys are the same / Без отметок ничего не сохраняется и состояние не меняется"""
@@ -118,7 +121,8 @@ def test_save_before_any_dialog_is_opened(client: TestClient, tg_handler: Simple
     assert db_handler.session.query(DbMessageGroup).count() == 0
 
 
-def test_save_refreshes_saved_flags(client: TestClient, tg_handler: SimpleNamespace, tg_dialog: SimpleNamespace):
+@pytest.mark.usefixtures('tg_dialog')
+def test_save_refreshes_saved_flags(client: TestClient, tg_handler: SimpleNamespace):
     """The flags of unmarked groups are re-read from the database, so a group saved earlier is marked as saved"""
     first, second = make_group(1), make_group(2)
     tg_handler.current_state.message_group_list = [first, second]
@@ -131,8 +135,9 @@ def test_save_refreshes_saved_flags(client: TestClient, tg_handler: SimpleNamesp
     assert (first.saved_to_db, second.saved_to_db) == (True, True)
 
 
+@pytest.mark.usefixtures('tg_dialog')
 def test_save_resaves_group_without_duplicates(client: TestClient, tg_handler: SimpleNamespace,
-                                               tg_dialog: SimpleNamespace, db_handler: DatabaseHandler):
+                                               db_handler: DatabaseHandler):
     """Saving the same group again updates the records (upsert), it does not duplicate them / Повтор без дубликатов"""
     group = make_group(1)
     tg_handler.current_state.message_group_list = [group]
@@ -142,8 +147,9 @@ def test_save_resaves_group_without_duplicates(client: TestClient, tg_handler: S
     assert db_handler.session.query(DbFile).count() == 2
 
 
+@pytest.mark.usefixtures('tg_dialog')
 def test_save_error_rolls_back_only_failed_group(error_client: TestClient, tg_handler: SimpleNamespace,
-                                                 tg_dialog: SimpleNamespace, db_handler: DatabaseHandler):
+                                                 db_handler: DatabaseHandler):
     """An error on the second group: 500 in JSON, the first group stays saved, the second is rolled back, the
     session is usable (the lock is free) / Ошибка на второй группе: первая сохранена, вторая откатана"""
     groups = [make_group(1), make_group(2)]
@@ -162,8 +168,9 @@ def test_save_error_rolls_back_only_failed_group(error_client: TestClient, tg_ha
     assert db_handler.session.query(DbMessageGroup).count() == 2
 
 
+@pytest.mark.usefixtures('tg_dialog')
 def test_saved_message_is_deleted_with_its_html_and_empty_directories(
-        client: TestClient, tg_handler: SimpleNamespace, tg_dialog: SimpleNamespace, work_dir: Path):
+        client: TestClient, tg_handler: SimpleNamespace, work_dir: Path):
     """The HTML file path is relative to the media directory, so deleting the message removes the HTML file and the
     directories left empty (the dialog and date directories); the media directory stays
     Путь HTML файла относительный к директории медиа, поэтому удаление сообщения удаляет HTML файл и оставшиеся пустыми
@@ -183,15 +190,19 @@ def test_saved_message_is_deleted_with_its_html_and_empty_directories(
 
 def save_group_and_read_html(client: TestClient, tg_handler: SimpleNamespace, group: TgMessageGroup,
                              work_dir: Path) -> tuple[Path, str]:
-    """Saves the group and returns its HTML file and the text of it / Сохраняет группу, возвращает HTML файл и его текст"""
+    """
+    Saves the group and returns its HTML file and the text of it
+    Сохраняет группу, возвращает HTML файл и его текст
+    """
     tg_handler.current_state.message_group_list = [group]
     assert client.post('/tg_save_selected_message_to_db', data=checkbox(group)).status_code == 200
     html_path = next((work_dir / ProjectDirs.media_dir).rglob('*.html'))
     return html_path, html_path.read_text(encoding='utf-8')
 
 
+@pytest.mark.usefixtures('tg_dialog')
 def test_saved_html_has_attachments_line_and_does_not_list_itself(client: TestClient, tg_handler: SimpleNamespace,
-                                                                  tg_dialog: SimpleNamespace, work_dir: Path):
+                                                                  work_dir: Path):
     """The page of a message shows the summary of the attachments and only the media files; saving the group again
     (its HTML record exists then) gives the same page / Страница сообщения: строка вложений и только медиафайлы"""
     group = make_group(1)
@@ -201,8 +212,9 @@ def test_saved_html_has_attachments_line_and_does_not_list_itself(client: TestCl
     assert save_group_and_read_html(client, tg_handler, group, work_dir) == (html_path, html)
 
 
+@pytest.mark.usefixtures('tg_dialog')
 def test_maintenance_restores_html_identical_to_the_saved_one(client: TestClient, tg_handler: SimpleNamespace,
-                                                              tg_dialog: SimpleNamespace, work_dir: Path):
+                                                              work_dir: Path):
     """A lost HTML file is rendered again from the database and is the same as the file created when saving"""
     # the mocked download left no image
     # подмененная загрузка не оставила изображения

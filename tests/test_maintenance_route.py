@@ -13,7 +13,8 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
 from config import DialogTypes, GlobalConst, MessageFileTypes, ProjectDirs
-from database_handler import DatabaseHandler, DbDialog, DbFile, DbMessageGroup, DbTag
+from database_handler import DatabaseHandler
+from db_models import DbDialog, DbFile, DbMessageGroup, DbTag
 from utils import OPERATION_DONE, status_messages
 from web import forms
 from web.routers import service
@@ -23,8 +24,8 @@ DIALOG_SELECT = forms.db_message_filter.dialog_select
 ALL_TAGS = forms.db_detail_tags.all_detail_tags
 
 
-@pytest.fixture(autouse=True)
-def download_mock(tg_handler: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+@pytest.fixture(name='download_mock', autouse=True)
+def fixture_download_mock(tg_handler: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     """The fake Telegram handler gets the download method; the list of failed files (it lives as long as the process)
     starts empty in every test / Заглушка Telegram получает метод скачивания; список неудачных файлов (живет, пока
     работает процесс) в каждом тесте пуст"""
@@ -33,7 +34,9 @@ def download_mock(tg_handler: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) 
     return tg_handler.download_message_file_from_list
 
 
-def add_message(db_handler: DatabaseHandler, dialog_id: int, title: str, file_paths: tuple[str, ...],
+# The helper takes the fields of a saved message, hence the number of arguments
+# Помощник принимает поля сохраняемого сообщения, отсюда число аргументов
+def add_message(db_handler: DatabaseHandler, dialog_id: int, title: str, file_paths: tuple[str, ...],  # pylint: disable=too-many-arguments,too-many-positional-arguments
                 html_paths: tuple[str, ...] = (), tags: tuple[str, ...] = ()) -> DbMessageGroup:
     """Adds a dialog with one message group that has the given image files, the records of its HTML files (type
     Content) and tags / Диалог с одной группой сообщений, файлами-изображениями, записями HTML файлов и тегами"""
@@ -109,9 +112,12 @@ def test_maintenance_does_not_call_download_when_nothing_is_missing(client: Test
     download_mock.assert_not_called()
 
 
-@pytest.fixture
-def small_limit(monkeypatch: pytest.MonkeyPatch) -> int:
-    """A small download limit, to test it with a few files / Малый лимит докачки, чтобы проверять его на нескольких файлах"""
+@pytest.fixture(name='small_limit')
+def fixture_small_limit(monkeypatch: pytest.MonkeyPatch) -> int:
+    """
+    A small download limit, to test it with a few files
+    Малый лимит докачки, чтобы проверять его на нескольких файлах
+    """
     monkeypatch.setattr(GlobalConst, 'maintenance_max_downloads', 3)
     return 3
 
@@ -220,7 +226,8 @@ def test_maintenance_keeps_existing_html(client: TestClient, db_handler: Databas
 
 def test_maintenance_reports_html_it_cannot_restore(client: TestClient, db_handler: DatabaseHandler, work_dir: Path):
     """A file that cannot be written (the parent of its directory is a file) is reported and does not stop the
-    others; the operation is not an error / Файл, который нельзя записать, попадает в отчет и не останавливает остальные"""
+    others; the operation is not an error / Файл, который нельзя записать, попадает в отчет и не останавливает
+    остальные"""
     # `chat` becomes a file below, so the path is blocked
     # `chat` ниже становится файлом, поэтому путь занят
     add_message(db_handler, 1, 'chat', (), ('chat/a.html',))
@@ -245,8 +252,8 @@ def test_maintenance_reports_files_without_records_and_deletes_nothing(client: T
     kept = make_media_file(work_dir, 'chat/2026-01-01/kept.jpg')
     orphan = make_media_file(work_dir, 'chat/2026-01-01/a&b.jpg', size=2048)
     video = make_media_file(work_dir, 'old/clip.mp4', size=3 * 2 ** 20)
-    # not a synchronized extension
-    # расширение не синхронизируется
+    # A file of any extension is synchronized
+    # Сверяется файл с любым расширением
     other = make_media_file(work_dir, 'chat/2026-01-01/notes.txt')
     empty_dir = work_dir / ProjectDirs.media_dir / 'empty'
     empty_dir.mkdir()
@@ -254,11 +261,21 @@ def test_maintenance_reports_files_without_records_and_deletes_nothing(client: T
     assert client.post('/db_database_maintenance').status_code == 200
 
     lines = report()
-    assert any('Local files without a record in the database: 2 (3.00 MB)' in line for line in lines)
+    assert any('Local files without a record in the database: 3 (3.00 MB)' in line for line in lines)
     assert any('chat/2026-01-01/a&b.jpg (2.0 KB)' in line for line in lines)
     assert any('old/clip.mp4 (3.00 MB)' in line for line in lines)
-    assert not any('kept.jpg' in line or 'notes.txt' in line for line in lines)
+    assert any('chat/2026-01-01/notes.txt' in line for line in lines)
+    assert not any('kept.jpg' in line for line in lines)
     assert all(path.exists() for path in (kept, orphan, video, other, empty_dir))
+
+
+def test_maintenance_downloads_a_missing_file_of_any_extension(client: TestClient, db_handler: DatabaseHandler,
+                                                              download_mock: MagicMock):
+    """The extension of an attachment depends on its content: a lost audio file or document is downloaded too"""
+    add_message(db_handler, 1, 'chat', ('chat/2026-01-01/voice.ogg', 'chat/2026-01-01/book.fb2'))
+    client.post('/db_database_maintenance')
+    paths = [file['file_path'] for file in download_mock.call_args.args[0]]
+    assert sorted(paths) == ['chat/2026-01-01/book.fb2', 'chat/2026-01-01/voice.ogg']
 
 
 def test_maintenance_without_orphan_files_reports_zero(client: TestClient, db_handler: DatabaseHandler,

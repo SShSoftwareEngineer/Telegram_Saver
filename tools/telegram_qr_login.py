@@ -45,7 +45,9 @@ from config import ProjectDirs  # noqa: E402
 # The optional library is imported in try/except to give a hint if it is missing
 # Необязательная библиотека импортируется в try/except, чтобы подсказать, если ее нет
 try:
-    # noinspection PyUnusedImports
+    # The library is needed only by this script and is installed by hand: it is not declared on purpose
+    # Библиотека нужна только этому скрипту и ставится вручную: в зависимости намеренно не включена
+    # noinspection PyUnusedImports,PyPackageRequirements
     import qrcode
 except ImportError:
     sys.exit('Install the QR library first / Сначала установите библиотеку QR:  poetry run pip install qrcode')

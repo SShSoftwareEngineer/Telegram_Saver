@@ -152,8 +152,10 @@ class TgDialogFilter(Form):
 
     sorting_field = Radio('tg_sorting_field')
     sorting_order = Radio('tg_dial_sort_order')
-    dialog_type = Radio('tg_dialog_type')
+    dialog_type = Select('tg_dialog_type')
     dialog_title_query = Input('tg_title_query')
+    folder = Select('tg_folder')
+    folder_filter = Field('tg_folder_filter')
 
 
 class TgMessageFilter(Form):

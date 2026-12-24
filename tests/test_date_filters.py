@@ -12,14 +12,18 @@ import pytest
 from fastapi.testclient import TestClient
 from config import DialogTypes, GlobalConst
 from web import forms
-from database_handler import DatabaseHandler, DbCurrentState, DbDialog, DbMessageGroup, DbMessageSortFilter
-from telegram_handler import TgMessageSortFilter
+from database_handler import DatabaseHandler
+from db_models import DbDialog, DbMessageGroup
+from db_state import DbCurrentState, DbMessageSortFilter
+from tg_state import TgMessageSortFilter
 from utils import local_day_start, parse_date_string
 from tests.helpers import ui
 
 FILTER_CFG = forms.db_message_filter
-def local(year: int, month: int, day: int, hour: int = 0, minute: int = 0, second: int = 0,
-          microsecond: int = 0) -> datetime:  # pylint: disable=too-many-arguments,too-many-positional-arguments
+# A helper that mirrors the `datetime` constructor, so it takes the same number of arguments
+# Помощник повторяет конструктор `datetime`, поэтому принимает столько же аргументов
+def local(year: int, month: int, day: int, hour: int = 0, minute: int = 0, second: int = 0,  # pylint: disable=too-many-arguments,too-many-positional-arguments
+          microsecond: int = 0) -> datetime:
     """Aware datetime built from local wall time / Aware дата-время из локального «настенного» времени"""
     return datetime(year, month, day, hour, minute, second, microsecond).astimezone()
 
@@ -96,7 +100,9 @@ def test_telegram_default_start_is_the_local_day_start():
     message_filter = TgMessageSortFilter()
     message_filter.set_default_filters()
     start = message_filter.date_from
-    assert start is not None and start.tzinfo is not None and start.replace(tzinfo=None).time() == time(0)
+    # The methods are called on the class: pylint takes the value for a string, as the setter of the property takes one
+    # Методы вызываются у класса: pylint считает значение строкой, так как сеттер свойства принимает строку
+    assert isinstance(start, datetime) and datetime.utcoffset(start) is not None and datetime.time(start) == time(0)
     assert start == local_day_start(GlobalConst.tg_last_days_by_default)
 
 
@@ -104,8 +110,8 @@ def test_telegram_default_start_is_the_local_day_start():
 # Boundaries of the period in the database / Границы периода в базе данных
 # ----------------------------------------------------------------------------------------------------------------------
 
-@pytest.fixture
-def boundary_groups(db_handler: DatabaseHandler) -> DatabaseHandler:
+@pytest.fixture(name='boundary_groups')
+def fixture_boundary_groups(db_handler: DatabaseHandler) -> DatabaseHandler:
     """
     Groups around the local day of January 15: the last second before it, its first and last moments, a noon, and the
     first moment of the next day.

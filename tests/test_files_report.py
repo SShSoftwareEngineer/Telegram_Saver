@@ -1,8 +1,10 @@
 """
 Tests of the files summary line of a message group (`2 Images, Video`): the function that forms it, the Telegram group
-that uses it and the database list that forms it at display time from the files of the group, with the files loaded by one query for the whole list.
+that uses it and the database list that forms it at display time from the files of the group, with the files loaded by
+one query for the whole list.
 Тесты строки-резюме файлов группы сообщений (`2 Images, Video`): функция, которая ее формирует, группа Telegram, которая
-ее использует, и список БД, который формирует ее при показе по файлам группы, причем файлы загружаются одним запросом на весь список.
+ее использует, и список БД, который формирует ее при показе по файлам группы, причем файлы загружаются одним запросом на
+весь список.
 """
 
 from datetime import datetime
@@ -11,8 +13,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import event
 from config import DialogTypes, MessageFileTypes
-from database_handler import DatabaseHandler, DbCurrentState, DbDialog, DbFile, DbMessageGroup, DbMessageSortFilter
-from telegram_handler import TgFile, TgMessageGroup
+from database_handler import DatabaseHandler
+from db_models import DbDialog, DbFile, DbMessageGroup
+from db_state import DbCurrentState, DbMessageSortFilter
+from tg_models import TgFile, TgMessageGroup
 from utils import format_files_report
 from tests.helpers import ui
 
@@ -30,8 +34,8 @@ def ids(*file_types: MessageFileTypes) -> list[int]:
     return [file_type.type_id for file_type in file_types]
 
 
-@pytest.fixture(autouse=True)
-def fresh_state(db_handler: DatabaseHandler) -> None:
+@pytest.fixture(name='fresh_state', autouse=True)
+def fixture_fresh_state(db_handler: DatabaseHandler) -> None:
     """The filter and the current state are class attributes of the handler: give the test its own"""
     db_handler.message_sort_filter = DbMessageSortFilter()
     db_handler.current_state = DbCurrentState()

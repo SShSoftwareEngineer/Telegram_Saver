@@ -11,7 +11,9 @@ import pytest
 from fastapi.testclient import TestClient
 from config import DialogTypes
 from web import forms
-from database_handler import DatabaseHandler, DbCurrentState, DbDialog, DbMessageGroup, DbMessageSortFilter, DbTag
+from database_handler import DatabaseHandler
+from db_models import DbDialog, DbMessageGroup, DbTag
+from db_state import DbCurrentState, DbMessageSortFilter
 from tests.helpers import ui
 
 FILTER_CFG = forms.db_message_filter
@@ -21,8 +23,8 @@ TAGS_BY_GROUP = {'g1': ('alpha', 'beta'), 'g2': ('beta',), 'g3': (), 'g4': ('Ð—Ð
 ALL_GROUPS = sorted(TAGS_BY_GROUP)
 
 
-@pytest.fixture
-def tagged(db_handler: DatabaseHandler) -> DatabaseHandler:
+@pytest.fixture(name='tagged')
+def fixture_tagged(db_handler: DatabaseHandler) -> DatabaseHandler:
     """The database with the groups from `TAGS_BY_GROUP` (the same name is the same tag) and a clean filter"""
     session = db_handler.session
     session.add(DbDialog(dialog_id=1, title='Chat', dialog_type_id=DialogTypes.CHANNEL.value))
@@ -114,7 +116,8 @@ def test_special_characters_are_ordinary(tagged: DatabaseHandler):
     assert by_tags(tagged, chr(92)) == ['g7']
 
 
-def test_filter_route_ignores_the_empty_part(client: TestClient, tagged: DatabaseHandler):
+@pytest.mark.usefixtures('tagged')
+def test_filter_route_ignores_the_empty_part(client: TestClient):
     """The same through the route: the counter of the list has only the group with the tag"""
     form = {FILTER_CFG.tag_query: 'alpha; ', FILTER_CFG.sorting_field: '0', FILTER_CFG.sorting_order: '0'}
     response = client.post('/db_message_apply_filters', data=form)
@@ -172,7 +175,8 @@ def test_modes_agree_for_one_keyword_and_no_keywords(tagged: DatabaseHandler):
         assert by_tags(tagged, ' ; ', mode) == ALL_GROUPS
 
 
-def test_filter_route_passes_the_mode(client: TestClient, tagged: DatabaseHandler):
+@pytest.mark.usefixtures('tagged')
+def test_filter_route_passes_the_mode(client: TestClient):
     """The same through the route: the radio value goes to the filter; a missing value is OR"""
     form = {FILTER_CFG.tag_query: 'alpha; beta', FILTER_CFG.sorting_field: '0',
             FILTER_CFG.sorting_order: '0'}

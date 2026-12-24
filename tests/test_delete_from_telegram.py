@@ -14,8 +14,10 @@ from fastapi.testclient import TestClient
 from config import GlobalConst
 from web import forms
 from database_handler import DatabaseHandler
+from db_models import DbDialog, DbMessageGroup
 import web.routers.telegram as telegram_routes
-from telegram_handler import TelegramHandler, TgMessageGroup
+from telegram_handler import TelegramHandler
+from tg_models import TgMessageGroup
 from utils import ChatSource
 from tests.helpers import ui
 
@@ -41,8 +43,8 @@ def form(*groups: TgMessageGroup) -> dict:
     return {CHECKBOX: [f'{GlobalConst.select_in_telegram}{group.grouped_id}' for group in groups]}
 
 
-@pytest.fixture
-def favorites(tg_handler: SimpleNamespace) -> list[TgMessageGroup]:
+@pytest.fixture(name='favorites')
+def fixture_favorites(tg_handler: SimpleNamespace) -> list[TgMessageGroup]:
     """The open "Saved Messages" with 3 groups (the second is an album); the fake Telegram deletes the messages
     and the list is read again without them / Открытое «Избранное» с тремя группами (вторая - альбом)"""
     groups = [make_group(1), make_group(2, ids=(20, 21, 22)), make_group(3, saved=True)]
@@ -62,7 +64,8 @@ def test_handler_deletes_the_messages_of_saved_messages():
     """The messages go to `client.delete_messages`, the result is the number deleted by Telegram"""
     client = SimpleNamespace(delete_messages=AsyncMock(return_value=[SimpleNamespace(pts_count=2),
                                                                       SimpleNamespace(pts_count=1)]))
-    handler = SimpleNamespace(me=SimpleNamespace(id=ME), client=client, get_entity=lambda dialog_id: f'entity {dialog_id}',
+    handler = SimpleNamespace(me=SimpleNamespace(id=ME), client=client,
+                              get_entity=lambda dialog_id: f'entity {dialog_id}',
                               _run=lambda coro: __import__('asyncio').run(coro))
     assert TelegramHandler.delete_messages(handler, ME, [5, 6, 7]) == 3  # type: ignore[arg-type]
     client.delete_messages.assert_awaited_once_with(f'entity {ME}', [5, 6, 7])
@@ -98,10 +101,10 @@ def test_route_deletes_all_messages_of_the_marked_groups(client: TestClient, tg_
     assert [group.grouped_id for group in tg_handler.current_state.message_group_list] == [favorites[0].grouped_id]
 
 
+@pytest.mark.usefixtures('tg_handler')
 def test_route_keeps_the_copies_in_the_database(client: TestClient, db_handler: DatabaseHandler,
-                                                tg_handler: SimpleNamespace, favorites: list[TgMessageGroup]):
+                                                favorites: list[TgMessageGroup]):
     """The deleted saved group is not saved again and the database is not touched by the deletion"""
-    from database_handler import DbDialog, DbMessageGroup
     saved = favorites[2]
     assert saved.date is not None
     db_handler.session.add(DbDialog(dialog_id=ME, title='Saved Messages', dialog_type_id=1))
@@ -112,8 +115,8 @@ def test_route_keeps_the_copies_in_the_database(client: TestClient, db_handler: 
     assert db_handler.message_group_exists(saved.grouped_id)
 
 
-def test_route_does_nothing_without_marked_groups(client: TestClient, tg_handler: SimpleNamespace,
-                                                  favorites: list[TgMessageGroup]):
+@pytest.mark.usefixtures('favorites')
+def test_route_does_nothing_without_marked_groups(client: TestClient, tg_handler: SimpleNamespace):
     """Nothing is marked (or the mark is of an unknown group): nothing is deleted, the page is not changed"""
     for data in ({}, {CHECKBOX: [f'{GlobalConst.select_in_telegram}1_999']}):
         response = client.post('/tg_delete_selected_messages', data=data)
@@ -150,7 +153,8 @@ def test_route_drops_the_source_filter_of_the_vanished_source(client: TestClient
                 keys.add(group_source.key)
         tg_handler.current_state.source_chat_list = [x for x in [source] if x.key in keys]
         selected = tg_handler.message_sort_filter.selected_source_list
-        return [group for group in left if not selected or ((group_source := group.source) and group_source.key in selected)]
+        return [group for group in left
+                if not selected or ((group_source := group.source) and group_source.key in selected)]
 
     tg_handler.get_message_group_list = MagicMock(side_effect=reload)
     response = client.post('/tg_delete_selected_messages', data=form(favorites[0]))
@@ -171,8 +175,8 @@ def test_saved_groups_have_a_checkbox_only_in_saved_messages(client: TestClient,
     assert 'data-saved' not in html and 'class="tg-message-checkbox"' not in html
 
 
-def test_marked_saved_group_is_not_saved_again(client: TestClient, tg_handler: SimpleNamespace,
-                                               db_handler: DatabaseHandler):
+@pytest.mark.usefixtures('db_handler')
+def test_marked_saved_group_is_not_saved_again(client: TestClient, tg_handler: SimpleNamespace):
     """The save button skips the groups that are saved already (they have a check-box only for the deletion)"""
     group = make_group(1, saved=True)
     tg_handler.current_state.message_group_list = [group]
@@ -198,7 +202,8 @@ def test_action_bar_has_the_radio_buttons_and_do_it(client: TestClient):
     assert 'Save selection to database' not in page and 'Delete selection from Telegram' not in page
 
 
-def test_favorites_checkboxes_have_no_label_and_the_list_has_the_marker(client: TestClient, tg_handler: SimpleNamespace):
+def test_favorites_checkboxes_have_no_label_and_the_list_has_the_marker(client: TestClient,
+                                                                        tg_handler: SimpleNamespace):
     """"Saved Messages": no "Save" label, tooltips (saved: "Delete"), the list marks itself for `syncTgActionModes`;
     other chats keep the label and have no marker"""
     tg_handler.current_state.message_group_list = [make_group(1, saved=True), make_group(2)]
@@ -210,8 +215,9 @@ def test_favorites_checkboxes_have_no_label_and_the_list_has_the_marker(client: 
     assert 'data-favorites="1"' not in page and '<label for="select_in_telegram' in page
 
 
+@pytest.mark.usefixtures('db_handler')
 def test_save_and_delete_saves_first_then_deletes(client: TestClient, tg_handler: SimpleNamespace,
-                                                  db_handler: DatabaseHandler, favorites: list[TgMessageGroup],
+                                                  favorites: list[TgMessageGroup],
                                                   monkeypatch: pytest.MonkeyPatch):
     """The saving goes before the deletion; the response has the lists of both steps"""
     calls: list[str] = []
@@ -251,7 +257,8 @@ def test_save_and_delete_refuses_other_chats_before_saving(client: TestClient, t
     tg_handler.delete_messages.assert_not_called()
 
 
-def test_database_filters_redraw_the_source_select(client: TestClient, db_handler: DatabaseHandler):
+@pytest.mark.usefixtures('db_handler')
+def test_database_filters_redraw_the_source_select(client: TestClient):
     """Applying the filters returns the source select, so it shows the filter the list really has"""
     data = ui(client.post('/db_message_apply_filters', data={}))
     assert forms.db_message_filter.source_filter in data

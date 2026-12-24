@@ -11,6 +11,10 @@ from telegram_saver import ensure_port_free
 
 
 def test_free_port_passes():
+    """
+    A free port does not stop the start
+    Свободный порт не мешает запуску
+    """
     with socket.socket() as probe:
         probe.bind(('127.0.0.1', 0))
         port = probe.getsockname()[1]
@@ -18,6 +22,10 @@ def test_free_port_passes():
 
 
 def test_taken_port_stops_the_start_with_a_clear_message():
+    """
+    A taken port stops the start and the message says why
+    Занятый порт останавливает запуск с понятным сообщением
+    """
     with socket.socket() as holder:
         holder.bind(('127.0.0.1', 0))
         holder.listen()

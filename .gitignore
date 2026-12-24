@@ -188,6 +188,7 @@ media_storage/
 /database/*.db-wal
 /database/*.db-shm
 /database/*.db-journal
+/identifier.sqlite
 /configs/.env_prod
 /database/backup/
 
