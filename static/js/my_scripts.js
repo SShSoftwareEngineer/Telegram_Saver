@@ -449,7 +449,7 @@ function clearFormFields(ids) {
         if (element.tagName === 'TEXTAREA') {
             element.value = '';
         }
-        // Fro Select / Для Select
+        // For Select / Для Select
         if (element.tagName === 'SELECT') {
             // A list loses all selections; a one-line select goes back to its empty item ("All chats"), if it has one
             // Список теряет все выделения; однострочный select возвращается к пустому пункту («All chats»), если он есть

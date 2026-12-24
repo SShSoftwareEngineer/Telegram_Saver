@@ -26,7 +26,8 @@ def make_document(mime_type: str, size: int, thumbs: list | None = None, attribu
                     attributes=attributes or [], thumbs=thumbs)
 
 
-def make_message(media: MessageMediaDocument | MessageMediaPhoto) -> Message:
+def make_message(
+        media: MessageMediaDocument | MessageMediaPhoto | MessageMediaWebPage | MessageMediaContact) -> Message:
     """A real message of Telethon with the media / Настоящее сообщение Telethon с медиа"""
     return Message(id=5, peer_id=PeerUser(1), date=DATE, message='', media=media)
 

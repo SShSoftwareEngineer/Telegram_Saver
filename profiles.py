@@ -188,6 +188,9 @@ def profile_title(profile_name: str, profiles_dir: Path = PROFILES_DIR) -> str:
     return f'{profile_name} ({account_name})' if account_name else profile_name
 
 
+# Every way out of the endless loop below is a `raise`, the IDE does not see it: a false warning
+# Все выходы из бесконечного цикла ниже - это `raise`, IDE этого не видит: ложное предупреждение
+# noinspection PyTypeChecker
 def _ask_new_profile(ask: Callable[[str], str], tell: Callable[[str], None], profiles_dir: Path) -> NoReturn:
     """
     Asks for the name of a new profile until it is valid and free, creates it and exits (the settings file has to be

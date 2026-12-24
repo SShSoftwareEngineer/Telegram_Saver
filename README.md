@@ -55,14 +55,14 @@ The data is invented.
 
 ## Tech stack
 
-| Area             | Tools                                                    |
-|------------------|----------------------------------------------------------|
-| Language         | Python 3.14, type annotations checked by mypy            |
-| Telegram         | Telethon (MTProto client, a user account, not a bot)     |
-| Web              | FastAPI, Uvicorn, Jinja2, vanilla JavaScript and CSS     |
-| Database         | SQLite, SQLAlchemy 2 ORM, Alembic migrations             |
-| Quality          | pytest (more than 600 tests), pylint, mypy               |
-| Delivery         | Poetry, GitHub Actions (checks, release by a version tag) |
+| Area     | Tools                                                     |
+|----------|-----------------------------------------------------------|
+| Language | Python 3.14, type annotations checked by mypy             |
+| Telegram | Telethon (MTProto client, a user account, not a bot)      |
+| Web      | FastAPI, Uvicorn, Jinja2, vanilla JavaScript and CSS      |
+| Database | SQLite, SQLAlchemy 2 ORM, Alembic migrations              |
+| Quality  | pytest (more than 600 tests), pylint, mypy                |
+| Delivery | Poetry, GitHub Actions (checks, release by a version tag) |
 
 ## Architecture
 

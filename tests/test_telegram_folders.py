@@ -36,6 +36,9 @@ def make_tg_dialog(dialog_id: int = 10, title: str = 'Chat', **options: Any) -> 
         is_user=kind == 'user', is_group=kind in ('group', 'supergroup'), is_channel=kind in ('supergroup', 'channel'),
         archived=archived, entity=SimpleNamespace(contact=contact, bot=bot, photo=None),
         dialog=SimpleNamespace(notify_settings=SimpleNamespace(mute_until=mute_until), unread_mark=False))
+    # A stand-in with only the fields that `TgDialog` reads, on purpose instead of a Telethon `Dialog`
+    # Намеренно не `Dialog` из Telethon, а замена только с теми полями, которые читает `TgDialog`
+    # noinspection PyTypeChecker
     return TgDialog(dialog)
 
 
@@ -266,3 +269,14 @@ def test_deleted_account_is_labelled_in_the_list_but_keeps_its_title(client: Tes
     page = ui(client.post('/tg_dialogs'))['tg_dialogs']
     assert 'Deleted account · 1234567890' in page and 'Friend' in page
     assert deleted.title == GlobalConst.dialog_no_title
+
+
+def test_sorting_by_date_puts_a_chat_without_a_date_as_the_oldest() -> None:
+    """A chat without a date of the last message does not break the sorting by date
+    Чат без даты последнего сообщения не ломает сортировку по дате"""
+    dated, undated = make_tg_dialog(1, 'Dated'), make_tg_dialog(2, 'Undated')
+    undated.last_message_date = None
+    dialog_filter = TgDialogSortFilter()
+    dialog_filter.sort_field('1')
+    dialog_filter.sort_order('0')
+    assert dialog_filter.sort_dialog_list([dated, undated]) == [undated, dated]

@@ -308,7 +308,7 @@ class TelegramHandler:  # pylint: disable=too-many-instance-attributes
         if self._loop.is_closed():
             return
         if self._loop_thread.is_alive():
-            client = getattr(self, 'client', None)
+            client: TelegramClient | None = getattr(self, 'client', None)
             if client is not None:
                 # disconnect() creates a task in the loop, so it must be called from inside the loop thread
                 # disconnect() создает задачу в loop, поэтому его нужно вызывать из потока loop

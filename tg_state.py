@@ -35,12 +35,12 @@ class TgDialogSortFilter:
         return x.title
 
     @staticmethod
-    def _sort_by_last_message_date(x: TgDialog) -> datetime | None:
+    def _sort_by_last_message_date(x: TgDialog) -> datetime:
         """
-        Sort by date of last update
-        Функция сортировки по дате последнего обновления
+        Sort by date of last update, a chat without a date counts as the oldest one
+        Функция сортировки по дате последнего обновления, чат без даты считается самым старым
         """
-        return x.last_message_date
+        return x.last_message_date or datetime.min.replace(tzinfo=timezone.utc)
 
     def sort_field(self, value: str) -> None:
         """

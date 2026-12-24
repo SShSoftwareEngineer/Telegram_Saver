@@ -6,6 +6,7 @@ Database access: the handler of the SQLite database (the models are in `db_model
 
 from collections.abc import Iterable
 from contextlib import contextmanager
+from datetime import datetime
 from html import escape
 from pathlib import Path
 from typing import Any, Type, Iterator
@@ -80,7 +81,7 @@ class DatabaseHandler:
         """
         # Checking the record for existence / Проверяем запись на существование
         existing = self.session.query(model_class).filter_by(**filter_fields).first()
-        if filter_fields and existing:
+        if existing is not None and filter_fields:
             # Updating an existing record / Обновляем существующую запись
             for key, value in update_fields.items():
                 if hasattr(existing, key):
@@ -435,7 +436,7 @@ class DatabaseHandler:
         db_details['missing_files'] = [db_file for db_file in (db_details.get('files') or [])
                                        if not db_file.is_exists()
                                        and db_file.file_type_id != MessageFileTypes.CONTENT.type_id]
-        message_date = db_details.get('date')
+        message_date: datetime | None = db_details.get('date')
         message_date_str = ''
         if message_date is not None:
             message_date_str = to_local(message_date).strftime(GlobalConst.message_datetime_format)

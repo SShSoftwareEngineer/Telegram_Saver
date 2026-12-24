@@ -7,6 +7,9 @@ import base64
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable
+# `contextvars` is a part of the standard library, not a package to declare: a false warning
+# `contextvars` входит в стандартную библиотеку, объявлять нечего: ложное предупреждение
+# noinspection PyPackageRequirements
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -281,6 +284,9 @@ def format_files_report(file_type_ids: Iterable[int]) -> str:
     return ', '.join(f'{count} {alt_text}s' if count > 1 else alt_text for alt_text, count in sorted(counts.items()))
 
 
+# The names in `Attributes` below are the public properties of the class, the IDE does not link them: a false warning
+# Имена в `Attributes` ниже - открытые свойства класса, IDE их с ними не связывает: ложное предупреждение
+# noinspection PyUnresolvedReferences
 @dataclass
 class MessageFilterBase:
     """
