@@ -3,9 +3,9 @@ Style test: every module, class and function of the application code has a bilin
 Тест стиля: у каждого модуля, класса и функции кода приложения есть двуязычный docstring и аннотации типов
 
 The rules are described in docs/docstring-style.md; the files not brought to the style yet are listed in `PENDING`
-(see ROADMAP.md, F21).
+(see docs/archive/03_stages_1_11.md, F21).
 Правила описаны в docs/docstring-style.md; файлы, еще не приведенные к стилю, перечислены в `PENDING`
-(см. ROADMAP.md, F21).
+(см. docs/archive/03_stages_1_11.md, F21).
 """
 
 import ast

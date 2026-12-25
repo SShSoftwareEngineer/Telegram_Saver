@@ -16,7 +16,8 @@ GitHub Actions runs `mypy`, `pylint` and the tests (on Ubuntu and Windows) on ev
 
 A release: raise `version` in `pyproject.toml`, merge it into `master`, then push a tag with the same number
 (`git tag v1.2.3`, `git push origin v1.2.3`). `.github/workflows/release.yml` repeats the checks and creates the GitHub
-Release; started by hand, it is a dry run without a release.
+Release; started by hand, it is a dry run without a release. Edit the notes of the release after the workflow has
+created it: a release made in the web interface first is kept as it is, without the automatic notes.
 
 ## Code style
 

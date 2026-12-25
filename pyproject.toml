@@ -41,9 +41,9 @@ dev = [
 # Согласованность секций docstring `Args` / `Returns` / `Raises` с сигнатурой (docs/docstring-style.md)
 load-plugins = ["pylint.extensions.docparams"]
 # Alembic: the names and the signatures of the revisions are required by Alembic itself, `alembic.context` and
-# `alembic.op` are proxies filled at run time (decision of the project owner, see ROADMAP.md F21)
+# `alembic.op` are proxies filled at run time (decision of the project owner, see docs/archive/03_stages_1_11.md F21)
 # Alembic: имена и сигнатуры ревизий требует сам Alembic, `alembic.context` и `alembic.op` - прокси, наполняемые во
-# время работы (решение владельца проекта, см. ROADMAP.md F21)
+# время работы (решение владельца проекта, см. docs/archive/03_stages_1_11.md F21)
 ignore-paths = ["^migrations/versions/.*$"]
 ignored-modules = ["alembic.context", "alembic.op"]
 
